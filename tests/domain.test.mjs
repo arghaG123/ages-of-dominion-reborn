@@ -121,7 +121,7 @@ test('illegal routes and unresolved guards do not spend movement or reroll', () 
   state.adventure.y = guard[1];
   state.adventure.moves = 5;
   state.adventure.visited = [`${guard[0]},${guard[1]}`];
-  state.adventure.pendingEncounter = { id: 'guard-open', cell: guard, status: 'UNRESOLVED_COMBAT_BLOCKED' };
+  state.adventure.pendingEncounter = { id: 'guard-open', cell: guard, origin, status: 'UNRESOLVED_COMBAT_BLOCKED', pack: { stacks: [{ kind: 'creature', type: 'wolf', age: 0, count: 5 }] } };
   const held = structuredClone(state);
   assert.throws(() => act(state, 'leave-guard', 'MOVE', { path: [after] }), /Unresolved encounter/);
   assert.deepEqual(state, held);

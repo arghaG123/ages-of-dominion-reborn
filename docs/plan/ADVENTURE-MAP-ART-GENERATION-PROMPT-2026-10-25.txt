@@ -1,0 +1,258 @@
+ADVENTURE MAP ART, PRESENTATION AND GAMEPLAY CLARITY — ONE EXECUTOR PROMPT — 25 OCTOBER 2026 (REVISED 12:55 IST)
+Status: INSTRUCTIONS ONLY. The planner generated no art, made no provider call and changed no game code. Product remains INCOMPLETE.
+Language/framework/version: JavaScript ES modules + SVG (src/client, src/core), Node 24.19.0; local image processing with the installed Python 3.13.7 + Pillow; image generation with ANY capable image generator available to the executor (see section 2).
+
+OWNER REQUESTS (25 October 2026, verbatim)
+1) "What we need to do for enhanhancing game visual like this for adventure map. We need clean and clear map , every needed item like resources , item ,enemy, structure and hero movement in the terrins , hero look and placement should be clean and clear with perfect like a real game."
+2) "Ok , if possible instruct to make generate art that meet my need."
+3) "don't check for cost as we are not fixed with vertex AI so whatever art needed generate to meet that our requirement we have to do this . My need is to that clear  adventrue map and game play that this should meet actural requirement."
+
+WHAT REQUEST 3 CHANGES (binding for this Adventure work only)
+- Cost is NOT a gate. No pass cap, no affordability check, no budget reconciliation is required before generating art for this work.
+- The executor is NOT restricted to Vertex AI. Use whichever image generator gives the best result (for example the executor's built-in image generation tool, Vertex AI Gemini image models, or another generator the owner provides).
+- The old "exactly 30 rows per batch / one active batch" production rule does not limit this work. Generate as many images, variants and retries as needed until every required asset passes the acceptance criteria.
+- Scope is the REAL requirement: a clean, clear Adventure map AND Adventure gameplay that actually works and is visibly understandable. Art without working gameplay is not completion.
+- Unchanged: offline runtime with zero permissions, original authorship (no copying old-game code), preservation of existing files/saves, no Git/APK/device action unless separately authorized, product stays INCOMPLETE until independent and owner review.
+
+OWNER LOOK TARGET (reference only; copy the look, not the content or HUD rules)
+- docs/plan/references/adventure-owner-mocks-20261025/owner-mock-1-combined-biomes.jpg  sha256 fd4619481d97cac160b47c02087c02d5dbe47c9045e26c3b4696d90a56b9d899
+- docs/plan/references/adventure-owner-mocks-20261025/owner-mock-2-valley-busy.jpg      sha256 f3a3f9f679ce76bf9be37efe5cdb6d8ee4b0cbe24a74341b698f8c0b562621ea
+- docs/plan/references/adventure-owner-mocks-20261025/owner-mock-3-valley-clean.jpg     sha256 e8b9cd1fd23f44467fdb8d60611358b0d599a53cb5b66040095f6865afc57e49
+Take from them: objects that sit on the ground as part of the painting; a clear size ladder (castle > fort > shrine > enemy group > cache); one light direction; small quiet labels; an obvious mounted hero on a road with a dotted route; clear biome zones; a map that fills the screen.
+Do NOT take: the six-resource bar (Mercury/Crystal/Gems), dragons or any creature absent from this game's data, "Lvl 7" style labels, rival lists, duplicated End Turn controls. This game keeps Food/Wood/Stone/Gold and its existing creatures.
+
+RELATIONSHIP TO OTHER DOCUMENTS
+- docs/plan/ADVENTURE-CURRENT-EXECUTOR-CHECKLIST-2026-10-24.md is the mechanics/geometry authority. Its open items are REQUIRED work under this prompt (section 3, part G).
+- This file owns Adventure ART and how objects, hero and states are PRESENTED. On look/size/labels this file wins; on rules/saves the checklist wins.
+- DECISIONS.md 23 October "keep the 12 approved Adventure map designs" still holds: map clean-up (part C) keeps each approved design and geography; it removes misleading clutter, it does not replace the design.
+
+======================================================================
+1. TASK SUMMARY
+======================================================================
+Make the Adventure map look and play like a finished commercial strategy game. Every interactive thing (resource caches, treasure/item pickups, neutral enemy groups, shrines, dwellings/mills/mines/ruins, settlements to capture, region exits) and the hero must be recognizable at a glance, sit naturally on the painted terrain and behave correctly when used. Generate whatever art is needed (any generator, no cost gate), process it into clean runtime assets, change the on-map presentation (no dark discs or pill badges, fixed size ladder, depth sorting, quiet labels, clearly readable and well-placed hero with smooth movement), clean up any map whose painted clutter misleads the player, and complete the open Adventure gameplay items so every visible object does what it shows. Verify with real screenshots and real play of all twelve worlds at 1280×720, 933×424 and 825×375, compared against the owner mocks.
+
+PLANNER DIAGNOSIS (observed 25 October 2026 from current files)
+D1 Wrong camera on current object art: `assets/derivatives/adventure-world-objects-generated-20261020/enemies/bandit-patrol-v1.png` is an eye-level render of three full-size humans; `.../resources/gold-cache-v1.png` is a front-lit studio product shot. The production maps are high three-quarter overhead paintings. This mismatch is the main reason objects look pasted on.
+D2 `paintAdventureAnchor` in `src/client/main.js` (~line 2789) draws two dark ellipses plus a rounded pill badge under every cache and guard; it reads as app UI.
+D3 In `qa/priority-repair-20261023/gemini-high/after-adventure-1280x720.png` the hero is tiny and found only through its "Your hero" label.
+D4 The production maps contain many painted, non-interactive buildings and farms that look like destinations.
+D5 Only two enemy images exist for eight creature types; the twelve region shrines (four types) have no distinct art.
+D6 Gameplay items still open per CURRENT-STATUS 25 October: ten worlds' terrain masks, a walked sealed exit into the next region, a guard battle, a cache collect, hostile-town Defense and the bridge close-up.
+REUSABLE: `assets/derivatives/environment-20261006/sites/adventure-site-mill.png` and `adventure-site-mine.png` already use the correct overhead camera and light. Keep them unless the new set looks inconsistent beside them; then regenerate for consistency.
+
+======================================================================
+2. ENVIRONMENT
+======================================================================
+- Repository C:/dev/ages-of-dominion-reborn, branch codex/rebuild, shared checkout. Preserve concurrent work and user saves. No Git, APK build, device or cleanup action in this pass.
+- Runtime offline, zero permissions. No new npm/pip dependencies in the game. Verify `python --version` and `python -c "import PIL; print(PIL.__version__)"` before processing.
+- Worlds: twelve records in `src/data/adventure-worlds.json`. Production maps `assets/derivatives/adventure-world-maps-generated-20261020/<world>-adventure-v1.png`, source 1672×940, logical grid 16×10 (about 104×94 source px per cell), geometry version 4 bound by SHA-256 in `src/client/adventure-map-source.js`.
+- Regions/shrines: `src/data/adventure-regions.json` (`shrine.type` = skill | spell | kno | xp; `requiredObjectives`). Creatures: `src/data/reference-data.json` CREATURES = wolf (Dire Wolf), bandit, bear (Cave Bear), harpy, golem (Stone Golem), griffin, wyvern, drone (Drone Swarm). Packs come from `makePack` in `src/core/mechanics.js` by AGE, not world.
+- Object constants: ADVENTURE_SITE_ART, ADVENTURE_RESOURCE_ART, ADVENTURE_GUARD_ART in `src/client/main.js` (~lines 86–104). Hero: rigged mount + rider + worn equipment via `drawMount`, `drawStaticMount`, `drawActor` in `src/client/actor.js`, called from `src/client/main.js` (~lines 3360–3410). Adventure commands: `src/core/campaign.js`.
+- Image generation: any capable generator. Use ONE generator per asset family (all caches, all enemies, all shrines, all exits, hero) so styles match; if you switch generator, regenerate the whole family. Use reference-image conditioning (attach a map crop) whenever the generator supports it. If the generator supports true transparent PNG output, use it; otherwise use the flat key-colour method (A5).
+- Respect each provider's own rate limits and terms. Never leave an image job running in an unknown state while starting a duplicate of the same job.
+- Provenance (not a cost check): for every generated image record generator name/model, date, prompt, reference images and output SHA-256 in `qa/adventure-map-art-20261025/provenance.json`. If a paid provider reports usage, record it there for information only.
+- Runtime image format: keep PNG masters; produce runtime files through the current lossless WebP pipeline used in `qa/lossless-webp-20261024`.
+
+======================================================================
+3. INPUTS & OUTPUTS
+======================================================================
+INPUTS
+- Owner mocks (above).
+- Style crops: per world, one 512×512 crop of its production map containing a building, a road and vegetation: `qa/adventure-map-art-20261025/style-crops/<worldId>.png` with SHA-256. Attach the relevant crop to every request; "all worlds" rows use grasslands.
+- Game data listed in section 2.
+
+OUTPUTS (new namespaces only; never overwrite existing files)
+- Native candidates: `qa/adventure-map-art-20261025/native/<assetId>-<n>.png`.
+- Runtime assets: `assets/derivatives/adventure-map-objects-20261025/<category>/<assetId>-v<k>.png` + WebP.
+- Cleaned maps (part C only): `assets/derivatives/adventure-world-maps-clean-20261025/<world>-adventure-v2.png`.
+- Manifest `assets/derivatives/adventure-map-objects-20261025/manifest.json`, an array of
+  {
+    "id": string,
+    "category": "resource" | "pickup" | "enemy" | "shrine" | "site" | "exit" | "settlement" | "hero" | "state",
+    "worlds": string[] | "all",
+    "creature": string | null,          // CREATURES key for enemy assets
+    "shrineType": "skill" | "spell" | "kno" | "xp" | null,
+    "file": string, "sha256": string, "width": integer, "height": integer,
+    "anchor": [integer, integer],       // ground contact point in image pixels
+    "displayHeightAt1280": integer,     // target CSS px at the 1280×720 map-fit view
+    "lightFrom": string, "generator": string,
+    "matteCheck": "PASS" | "FAIL", "status": "READY" | "REJECTED", "notes": string
+  }
+- Review sheet `qa/adventure-map-art-20261025/review/index.html` (every asset over #101010, #F0F0F0 and its world crop at runtime size).
+- Screenshots `qa/adventure-map-art-20261025/screens/<worldId>-<W>x<H>.png` (12 worlds × 3 sizes) plus owner-mock side-by-sides; short screen recordings or frame strips of hero movement and of each interaction in part G.
+- `qa/adventure-map-art-20261025/REPORT.md` with PASS/FAIL and evidence for every criterion in section 6.
+
+ART DIRECTION — apply A1–A6 to every generated object
+A1 Camera: high three-quarter overhead, about 55 degrees looking down from the south, exactly like the map crop. Roofs and tops visible, fronts foreshortened. Never eye level, straight top-down or flat side profile.
+A2 Light: warm sunlight from the upper-left, soft shade lower-right (measure each map; if a world differs, use and record its direction). No studio, rim or spot light.
+A3 Rendering: semi-realistic painterly fantasy strategy art matching the crop's detail, texture and saturation. Not photographic, cartoon, glossy 3D or cel-shaded.
+A4 Isolation: one subject (or one tight creature group) centred with at least 10% margin; no ground plane, grass base, floor shadow, scenery, text, letters, numbers, frame or watermark; one variant per image. Shrines, sites and exits may include their own tight foundation.
+A5 Background: true transparency if the generator supports it; otherwise a perfectly flat key colour — #FF00FF by default, #00C0FF for subjects with pink/magenta/violet. Record which.
+A6 Readability: strong silhouette that reads at 40 px tall; limited palette, one focal colour; no tiny busy detail.
+
+SIZE LADDER — on-screen height at the 1280×720 map-fit view (one cell ≈ 80×72 CSS px)
+Hero with mount and banner 60–72 (clearest and tallest non-structure) · enemy group 48–60 · wyvern 60–70 · resource cache 34–44 · chest/item 28–34 · shrine 56–76 · mill/mine/dwelling/ruin 70–100 · exit gate 72–92 · settlement/fort 100–140 · town 130–170.
+At 825×375 every object stays at least 60% of these heights; hit targets stay at least 44 CSS px via a transparent hit rectangle.
+
+PROMPT TEMPLATE (adapt wording to the generator; attach the style crop)
+"Game asset for a fantasy strategy adventure map: SUBJECT. Match the attached map crop exactly in camera angle (high three-quarter overhead view, about 55 degrees looking down from the south), lighting (warm sunlight from the upper-left, soft shade lower-right), semi-realistic painterly rendering, detail level and colour saturation. One isolated subject, centred with generous margin, on BACKGROUND. No ground, no grass base, no floor shadow, no scenery, no text, no letters, no numbers, no border, no watermark, one subject only. Strong readable silhouette at small size."
+
+REQUIRED ART — part A (minimum list; add anything else part G or the screenshots show is missing)
+Resources (all worlds)
+ R01-food   low heap of tied grain sacks, a wicker basket of bread loaves and a small crate of red apples
+ R02-wood   neat stack of cut logs and sawn planks bound with rope, a hand axe stuck in one log
+ R03-stone  pile of cut grey stone blocks and rubble with a wooden lever bar
+ R04-gold   low heap of gold coins and small ingots spilling from a split leather sack beside a small iron-banded strongbox
+Pickups (all worlds)
+ P01-chest  closed iron-banded wooden treasure chest with brass lock, faint golden sparkle
+ P02-item   if Adventure gives equipment/artifact pickups through the existing loot system: a small weapon-and-shield rack with a helmet; otherwise omit
+Enemy groups (all worlds; one per CREATURES key; shown for the encounter's lead creature)
+ E01-wolf three grey dire wolves, snarling, clustered · E02-bandit three hooded bandits with bow, sword and spear in a ready stance · E03-bear two huge brown cave bears, one rearing slightly · E04-harpy three harpies hovering low, wings half spread · E05-golem two mossy boulder golems with faint glowing cracks · E06-griffin two griffins standing, wings folded · E07-wyvern one large green-bronze wyvern crouched, wings partly raised · E08-drone tight cluster of five brass-and-steel clockwork drones with glowing blue eyes
+Shrines (one per region; type identity by silhouette AND glow colour, distinguishable in grayscale)
+ Type rules: skill = upright flat carved stele, bronze/gold accent, no glow · spell = ring of five rune stones around a font with blue glow · kno = tall slender needle obelisk with violet glyphs and a floating open-book sigil · xp = low altar with orange brazier flame and golden laurel emblem.
+ H01-grasslands-skill inscribed stele with sword-and-crown relief on a round flagstone platform, two short banners
+ H02-tundra-spell frost-covered rune-stone ring, blue glow, icicles
+ H03-haunted-marsh-kno dark obelisk, violet glyphs, floating book sigil, mossy base, low mist
+ H04-desert-volcano-xp stone altar, orange brazier, golden laurel, basalt dais with faint lava glow
+ H05-underworld-spell dark cavern rune-stone ring, blue glow, small cyan mushrooms
+ H06-feywild-skill carved stele with sword relief under a small blooming cherry tree
+ H07-archipelago-kno pearlescent coral-white obelisk, violet glyphs, book sigil, reef-stone base
+ H08-mesa-savanna-xp sun-bleached sandstone altar, orange brazier, golden laurel, terraced dais
+ H09-astral-peaks-spell white marble rune-stone ring with gold inlay, blue starlight glow
+ H10-blood-moon-kno blood-red monolith obelisk, violet glyphs, book sigil, black stone and bones
+ H11-jade-karst-skill green jade pagoda-shaped stele with sword relief on a stone platform
+ H12-sunken-jungle-spell vine-covered golden-stone rune-stone ring, blue glow
+Region exits (open passage with dark empty interior and a short road stub; locked/unlocked drawn by code or as a generated second state if it reads better)
+ X01-temperate fortified stone gatehouse arch with two small towers, open gates (grasslands, mesa-savanna, jade-karst)
+ X02-frozen blue-ice and white-stone gate arch (tundra, astral-peaks)
+ X03-cavern dark rock-cut gate arch, iron braziers (underworld, blood-moon)
+ X04-overgrown vine-covered ancient stone archway with roots (feywild, haunted-marsh, sunken-jungle)
+ X05-sunstone sandstone and black-basalt gate arch with cloth banners (desert-volcano, archipelago)
+
+REQUIRED ART — part B (generate whenever the existing asset fails A1–A6, looks inconsistent beside part A, or is reused identically across worlds where region character matters)
+ Dwelling, ruin, town/settlement (friendly and hostile), hostile camp/fort used by capture or Defense objectives, bridge close-ups that the checklist requires, biome variants of mill/mine/dwelling where the default looks foreign to the world.
+ State art: captured-settlement banner in player colour, cleared camp/ruin aftermath, opened/empty chest if the chest stays visible after looting. Small flags/rings/glows may be local SVG instead.
+
+REQUIRED ART — part C: map clean-up (only where a map fails the clarity test)
+ A map fails if painted non-interactive buildings/props sit where they read as destinations, if roads to interactive objects are unreadable, or if there is not enough clean open ground for objects and the hero. Fix by editing or regenerating the SAME approved design with the same geography, biome zones, rivers, bridges and roads, removing or softening misleading props and opening clean ground at object anchors. Then re-register the map exactly as the checklist requires: new geometry version, new SHA-256, updated source bindings, terrain masks re-surveyed from the new pixels, and every dependent guard/test/migration updated together. No blur, no foreign stamps, no design replacement.
+
+REQUIRED ART — part D: hero
+ Clean, clear, obviously the player's hero at map scale, placed on roads, facing travel, moving smoothly. Prefer the existing rig (it shows worn equipment) after the code fixes in steps 28–30. If at 60–72 px the rig still looks unclear, too small in silhouette or clashes with the overhead camera, generate map-scale mounted hero art per hero class (and mount per age where the game changes mounts), with left/right facing (mirroring allowed) and a walk/bob treatment; keep equipment details visible in the hero panel/inspector. Record which route was chosen and why.
+
+======================================================================
+4. STEP-BY-STEP INSTRUCTIONS
+======================================================================
+Phase 0 — preparation
+1. Read the top banners of AGENTS.md.
+2. Read this file completely.
+3. Read docs/plan/ADVENTURE-CURRENT-EXECUTOR-CHECKLIST-2026-10-24.md.
+4. Open the three owner mocks; write in REPORT.md the visual qualities you will match.
+5. Open all twelve production maps; record camera, light direction and clutter problems per world in `qa/adventure-map-art-20261025/world-notes.json`.
+6. Mark each map PASS or FAIL for the part C clarity test, with the reason.
+7. Create the twelve style crops and record their hashes.
+8. Inspect existing dwelling, ruin, town, site-exit, mill and mine art against A1–A6; record REUSE or REGENERATE.
+9. Confirm CREATURES keys, shrine types and whether Adventure grants equipment/artifact pickups; finalize the part A list.
+10. Choose the generator per asset family; generate one test image per family and check A1–A6 before producing the family.
+
+Phase 1 — generate and process
+11. Generate part A assets.
+12. Generate the part B assets marked REGENERATE.
+13. For each image, remove the background (or confirm true alpha) with despill, 1 px edge feather and speck removal.
+14. Check the matte over #101010, #F0F0F0 and the world crop; FAIL on any visible fringe or remaining key colour.
+15. Trim to the alpha bounding box plus 4 px.
+16. Record the anchor (bottom centre of the footprint; foundations: centre of the front edge).
+17. Resize the runtime master to about three times displayHeightAt1280; keep the native file.
+18. Write the manifest and provenance entries.
+19. Build the review sheet; inspect every asset by eye against A1–A6, the type rules and family consistency; mark READY or REJECTED with a reason.
+20. Regenerate every REJECTED asset with a changed prompt/reference until it is READY.
+
+Phase 2 — maps (only maps marked FAIL in step 6)
+21. Produce the cleaned map from the same design.
+22. Compare it side by side with the original and confirm geography, roads, rivers and bridges are unchanged in layout.
+23. Re-survey terrain masks, roads, bridges, blocked cells and anchors from the new pixels.
+24. Re-register geometry version, hashes and bindings, and update every dependent consumer and test together.
+
+Phase 3 — presentation code
+25. Point the asset constants (or a manifest loader) at READY assets.
+26. In `paintAdventureAnchor` and the site painting, remove the dark ellipses and pill badge.
+27. Draw one soft contact shadow per object (black about 28% alpha, width about 0.6 × sprite width, height about 0.18 × sprite width), slightly lower-right of the anchor.
+28. Scale the hero into 60–72 px at 1280×720 using the existing fit system.
+29. Place the hero's feet at the centre of its legal road cell, never overlapping a site sprite or label; face travel direction; move smoothly along the previewed route with the green dotted path and an end-of-move marker; respect reducedMotion.
+30. Add a soft hero contact shadow, a small player-colour banner and a subtle gold selection ring; remove the permanent "Your hero" label (keep aria-label and inspector text).
+31. Apply part D: keep the rig if it now passes, otherwise integrate the generated hero art.
+32. Size every object from manifest displayHeightAt1280.
+33. Depth-sort sites, objects and hero by ground y.
+34. Labels: only sites, shrines, exits, settlements and enemy threat; cache amounts on hover/focus/tap and in the inspector; keep queueLabel collision avoidance; small plaque or shadowed-text style like the owner mocks.
+35. States: collected caches/chests disappear (or show the opened state); defeated enemies disappear; captured settlements show the player banner; locked exits show a barrier and lock plaque; unlocked exits show light in the passage.
+36. Enemy truth: the map sprite is the lead creature of the stored pack the battle will use. If packs are only rolled at engagement (`makePack` call in `src/core/campaign.js` ~line 1088), make them deterministic and stored before display, following the checklist's save/migration rules.
+37. Keep keyboard focus, aria labels and 44 px hit rectangles.
+
+Phase 4 — gameplay (part G: every visible object must work)
+38. Complete the open checklist items: terrain masks for all twelve worlds, guard battle from the map, cache collect, shrine visit per type, dwelling recruitment, settlement capture, hostile-town Defense, bridge crossing, sealed exit → objectives → unlocked exit → walk into the next region with the same Kingdom/hero/army/resources.
+39. For each interaction, check the visible result: resource total changes and the cache disappears; battle shows the creature drawn on the map; win removes the group, loss/retreat follows existing rules; shrine gives its type's effect once; capture changes the banner; exit state matches the objectives.
+40. Run the existing test suite; fix regressions you caused; add focused tests for new rules (stored packs, exit gating, state persistence after reload).
+
+Phase 5 — verification
+41. Capture the 36 screenshots (twelve worlds × three sizes).
+42. Record hero movement and every part G interaction in at least grasslands, tundra, underworld and sunken-jungle; play one full natural region-to-region journey.
+43. Make owner-mock side-by-sides for grasslands, tundra, desert-volcano, underworld, haunted-marsh and sunken-jungle with written remaining differences.
+44. Run the one-second test and the grayscale test on every 825×375 screenshot.
+45. Measure on-screen heights at 1280×720 for hero, one enemy, one cache, one shrine and one exit.
+46. Repair anything that fails, then repeat steps 41–45 for the affected worlds.
+47. Write REPORT.md with PASS/FAIL per criterion.
+48. Update CURRENT-STATUS.md, docs/SESSION-HANDOFF.md and docs/BUILD-PROGRESS.md.
+
+======================================================================
+5. EDGE CASES & FAILURE MODES
+======================================================================
+- Generator paints a ground patch or floor shadow: remove locally if cleanly separable, otherwise regenerate.
+- Key colour bleeds into the subject: despill; if a fringe is still visible on light or dark, regenerate.
+- Eye-level or side-profile camera: regenerate; camera mismatch cannot be fixed locally.
+- Text, letters, numbers, watermark or a painted checkerboard "transparency": regenerate.
+- Styles drift between assets of one family (different generator or seed): regenerate the outliers so the family matches.
+- Two shrine types look alike in grayscale at 825×375: regenerate the weaker one.
+- Bright vs dark worlds (tundra vs underworld/blood-moon): verify on both; strengthen only the code-drawn contact shadow if needed; no glow outlines on everything.
+- A cleaned map shifts a road, river or bridge: reject it; layout must match the approved design.
+- Geometry version change leaves a consumer on v4: the map blanks or routes break; update every consumer together, never fake the version.
+- A sprite overlaps blocked terrain, a bridge or a junction: move the anchor within legal cells; never change geometry just to fit art.
+- A painted building occupies an interactive anchor spot: move the anchor or clean the map (part C); never stack two buildings.
+- Pack with several creature types: show the lead stack's creature; the inspector lists all stacks.
+- Drone Swarm in early ages is valid game data; keep it.
+- Save made before this change has no stored pack: create it deterministically on load per the checklist migration rules; never change a pack already shown to the player.
+- Generator unavailable or refusing a subject: switch generator and regenerate that whole family for consistency.
+- Mobile weight: keep each object runtime asset at or under 200 KB; report total added bytes.
+
+======================================================================
+6. ACCEPTANCE CRITERIA (PASS/FAIL)
+======================================================================
+[ ] Every part A asset and every part B asset marked REGENERATE is READY, with provenance, manifest anchor and displayHeightAt1280.
+[ ] Every READY asset matches A1 camera, A2 light, A3 rendering and its family style; no text/watermark; clean matte on dark and light.
+[ ] Each enemy sprite is the lead creature of the stored pack the battle uses, including after reload.
+[ ] The four shrine types are distinguishable in grayscale at 825×375; each region shows its own shrine.
+[ ] No dark disc or pill badge under any object in any screenshot.
+[ ] Measured sizes at 1280×720 are inside the size ladder; the hero is the tallest non-structure object.
+[ ] The hero is found within one second in every screenshot without a label, stands on a legal road cell, faces travel direction, moves smoothly along the previewed route with a dotted path, and respects reducedMotion.
+[ ] At least one capture shows the hero correctly occluded by an object lower on screen.
+[ ] Labels never overlap; caches show no permanent amount pills.
+[ ] One-second test: every interactive object category is identified in each world's 825×375 screenshot; the grayscale test passes.
+[ ] Every map marked FAIL in step 6 is cleaned, keeps its approved layout, and is fully re-registered (version, hash, masks, consumers, tests).
+[ ] Part G: every listed interaction works from the map with the correct visible result, and one natural region-to-region journey completes with shared state preserved after reload.
+[ ] Owner-mock side-by-sides exist for the six named worlds with written remaining differences.
+[ ] The map's useful area at 826×375 is at least 80%.
+[ ] The existing test suite passes plus the new focused tests; no existing asset or QA file was overwritten.
+[ ] Status documents updated; the product is still reported INCOMPLETE until independent and owner review.
+
+======================================================================
+7. DO NOT
+======================================================================
+- Do not stop at a cost check, budget reconciliation or a fixed batch size for this work; the owner removed those gates.
+- Do not limit yourself to one generator if another gives a better result; do not mix generators inside one asset family.
+- Do not replace an approved map design; clean-up keeps the same geography.
+- Do not reuse eye-level art (tactical actors, portraits, current bandit-patrol/wild-pack) as map objects.
+- Do not put text, numbers or UI into generated images.
+- Do not add creatures, resources or mechanics to justify art; art follows game data and the checklist.
+- Do not show an enemy picture that differs from the battle the player will get.
+- Do not hide clutter by blurring the map or adding dark vignettes.
+- Do not overwrite existing assets or QA evidence; use new namespaces.
+- Do not claim acceptance from tests, file presence or the manifest alone; inspect actual pixels and play the interactions.
+- Do not build APKs, touch devices, add game dependencies or perform Git actions.

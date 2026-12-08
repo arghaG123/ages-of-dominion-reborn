@@ -72,6 +72,98 @@ export function coverCamera(source, width, height) {
     window: [originX, originY, viewWidth, viewHeight],
   };
 }
+
+// A bounded Adventure camera covers the stage at every zoom. Its offset is
+// shared by terrain, actors, routes and inverse input picking.
+export function adventureCamera(source, width, height, point, zoom = 1) {
+  const base = coverCamera(source, width, height);
+  if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite) || !Number.isFinite(zoom)) {
+    throw new RangeError('Invalid Adventure camera');
+  }
+  const scale = base.scale * clamp(zoom, 1, 3);
+  const offset = [
+    clamp(width / 2 - point[0] * scale, width - source[0] * scale, 0),
+    clamp(height / 2 - point[1] * scale, height - source[1] * scale, 0),
+  ];
+  return { scale, offset, mode: 'adventure-cover', window: [-offset[0] / scale, -offset[1] / scale, width / scale, height / scale] };
+}
+
+// Smooth mouse-wheel zoom anchored at the cursor position so the world point
+// beneath the pointer remains stationary until world boundaries clamp it.
+export function wheelZoomAdventureCamera(source, width, height, currentCenter, currentZoom = 1, cursorStageOffset = null, deltaY = 0) {
+  const z0 = clamp(Number.isFinite(currentZoom) ? currentZoom : 1, 1, 3);
+  const z1 = clamp(z0 * Math.exp(-(Number(deltaY) || 0) * 0.0015), 1, 3);
+  const fit0 = adventureCamera(source, width, height, currentCenter, z0);
+  const cursorX = Array.isArray(cursorStageOffset) && Number.isFinite(cursorStageOffset[0])
+    ? clamp(cursorStageOffset[0], 0, width)
+    : width / 2;
+  const cursorY = Array.isArray(cursorStageOffset) && Number.isFinite(cursorStageOffset[1])
+    ? clamp(cursorStageOffset[1], 0, height)
+    : height / 2;
+  const cursorSource = [
+    clamp((cursorX - fit0.offset[0]) / fit0.scale, 0, source[0]),
+    clamp((cursorY - fit0.offset[1]) / fit0.scale, 0, source[1]),
+  ];
+  const base = coverCamera(source, width, height);
+  const scale1 = base.scale * z1;
+  const desiredCenter = [
+    cursorSource[0] + (width / 2 - cursorX) / scale1,
+    cursorSource[1] + (height / 2 - cursorY) / scale1,
+  ];
+  const fit1 = adventureCamera(source, width, height, desiredCenter, z1);
+  const center = [
+    fit1.window[0] + fit1.window[2] / 2,
+    fit1.window[1] + fit1.window[3] / 2,
+  ];
+  return { zoom: z1, center, fit: fit1, cursorSource };
+}
+
+// Smoothly interpolates the Adventure camera center toward a target point,
+// snapping immediately when reduced motion is enabled or within epsilon.
+export function lerpAdventureCameraCenter(currentCenter, targetCenter, alpha = 0.22, reducedMotion = false, snapEpsilon = 0.5) {
+  if (!Array.isArray(targetCenter) || targetCenter.length !== 2 || !targetCenter.every(Number.isFinite)) {
+    throw new RangeError('Invalid target camera center');
+  }
+  if (reducedMotion || !Array.isArray(currentCenter) || currentCenter.length !== 2 || !currentCenter.every(Number.isFinite)) {
+    return [targetCenter[0], targetCenter[1]];
+  }
+  const dx = targetCenter[0] - currentCenter[0];
+  const dy = targetCenter[1] - currentCenter[1];
+  if (Math.hypot(dx, dy) <= snapEpsilon) {
+    return [targetCenter[0], targetCenter[1]];
+  }
+  const t = clamp(Number.isFinite(alpha) ? alpha : 0.22, 0.01, 1);
+  return [currentCenter[0] + dx * t, currentCenter[1] + dy * t];
+}
+
+// Projects the visible Adventure camera window into grid-space bounds for the minimap frustum indicator.
+export function minimapViewportFrustum(fit, worldToSource, cols = 16, rows = 9) {
+  if (!fit?.window || !Array.isArray(worldToSource) || worldToSource.length < 6) return null;
+  const [wx, wy, ww, wh] = fit.window;
+  if (![wx, wy, ww, wh].every(Number.isFinite) || ww <= 0 || wh <= 0) return null;
+  let corners;
+  try {
+    corners = [
+      inverse(worldToSource, [wx, wy]),
+      inverse(worldToSource, [wx + ww, wy]),
+      inverse(worldToSource, [wx + ww, wy + wh]),
+      inverse(worldToSource, [wx, wy + wh]),
+    ];
+  } catch {
+    return null;
+  }
+  const bounds = boundsOf(corners);
+  const x0 = clamp(bounds.minX, 0, cols);
+  const y0 = clamp(bounds.minY, 0, rows);
+  const x1 = clamp(bounds.maxX, 0, cols);
+  const y1 = clamp(bounds.maxY, 0, rows);
+  return {
+    x: x0,
+    y: y0,
+    width: Math.max(0.25, x1 - x0),
+    height: Math.max(0.25, y1 - y0),
+  };
+}
 export function wideBoardCamera(source, width, height, boardTop, boardBottom) {
   if (width / height < 2) return camera(source, width, height);
   const scale = width / source[0];

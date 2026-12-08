@@ -2,8 +2,29 @@
 // road and plains cost 1, any other walkable terrain costs 2, water and footprints are blocked,
 // and a diagonal step adds 1 only when both adjacent side cells are open.
 
+import adventureRegions from '../data/adventure-regions.json' with { type: 'json' };
+
 const key = (x, y) => `${x},${y}`;
-const seededAnchorIds = ['food', 'wood', 'stone', 'gold', 'guard-ruin', 'guard-mine'];
+const seededAnchorIds = ['food', 'wood', 'stone', 'gold', 'guard-ruin', 'guard-cache'];
+function layoutAnchorIds(geometry) {
+  const fixed = new Set(geometry?.fixedAnchorIds ?? []);
+  const candidateIds = seededAnchorIds.filter(id => geometry?.anchors?.[id] && !fixed.has(id));
+  if (!candidateIds.includes('guard-cache') && !fixed.has('guard-cache') && Boolean(geometry?.anchors && Object.prototype.propertyIsEnumerable.call(geometry.anchors, 'guard-mine')) && !fixed.has('guard-mine')) {
+    candidateIds.push('guard-mine');
+  }
+  return candidateIds;
+}
+
+function attachLegacyGuardMineAlias(anchors) {
+  if (anchors && !Object.hasOwn(anchors, 'guard-mine') && anchors['guard-cache']) {
+    Object.defineProperty(anchors, 'guard-mine', {
+      get() { return this['guard-cache']; },
+      enumerable: false,
+      configurable: true,
+    });
+  }
+  return anchors;
+}
 // A campaign seed selects one of twenty authored-feeling placements per world.
 // The terrain painting and its fixed sites stay stable; only resource and
 // encounter anchors move, so replayability does not require duplicated art.
@@ -41,6 +62,65 @@ export function adventureLayoutIndex(world, seed) {
   return hashText(`${world?.id ?? 'world'}:${seed}`) % layoutCount;
 }
 
+function maskContains(geometry, kind, x, y) {
+  return (geometry?.terrainMasks?.[kind] ?? []).some(cell => cell[0] === x && cell[1] === y);
+}
+
+function listedCell(cells, x, y) {
+  return (cells ?? []).some(cell => cell[0] === x && cell[1] === y);
+}
+
+function sceneryListed(geometry, world, x, y) {
+  return listedCell(geometry?.obstacles, x, y)
+    || listedCell(world?.referenceGeometry?.geometry?.obstacles, x, y);
+}
+
+// Reference obstacles and reference blocked cells are closed to anchors even
+// when the live obstacle list is empty and the production cell is still open.
+function referenceClosed(world, x, y) {
+  const ref = world?.referenceGeometry?.geometry;
+  return listedCell(ref?.obstacles, x, y) || listedCell(ref?.blocked, x, y);
+}
+
+// Water and cliff masks are never walkable. Reference scenery is never an
+// anchor cell. A live obstacle is forbidden when it is blocked or excluded
+// onto a bridge, a site footprint, or an exit seal.
+export function anchorGroundFault(geometry, world, map, x, y) {
+  if (maskContains(geometry, 'water', x, y)) return 'water';
+  if (maskContains(geometry, 'cliff', x, y)) return 'cliff';
+  if (referenceClosed(world, x, y)) return 'scenery';
+  if (!sceneryListed(geometry, world, x, y)) return null;
+  const id = key(x, y);
+  if (map?.blocked?.has(id) || map?.bridge?.has(id)) return 'scenery';
+  if ((geometry?.exitSeal ?? []).some(cell => cell[0] === x && cell[1] === y)) return 'scenery';
+  const inSite = (geometry?.sites ?? []).some(site => {
+    const [sx, sy, sw, sh] = site.rect ?? [];
+    return x >= sx && x < sx + sw && y >= sy && y < sy + sh;
+  });
+  return inSite ? 'scenery' : null;
+}
+
+function nearestLegalGround(geometry, world, map, from, taken) {
+  const ranked = [];
+  for (let y = 0; y < map.rows; y += 1) {
+    for (let x = 0; x < map.cols; x += 1) {
+      if (!isOpen(map, x, y) || map.bridge?.has(key(x, y)) || taken.has(key(x, y))) continue;
+      if (anchorGroundFault(geometry, world, map, x, y)) continue;
+      ranked.push([x, y]);
+    }
+  }
+  ranked.sort((first, second) => Math.abs(first[0] - from[0]) + Math.abs(first[1] - from[1])
+    - (Math.abs(second[0] - from[0]) + Math.abs(second[1] - from[1]))
+    || first[1] - second[1] || first[0] - second[0]);
+  for (const cell of ranked) {
+    try {
+      if (cell[0] !== from[0] || cell[1] !== from[1]) routeTo(map, from, cell);
+      return cell;
+    } catch { /* The gate still stands between this cell and the hero. */ }
+  }
+  return null;
+}
+
 function makeSeededLayouts(geometry, world, baseMap) {
   const cacheKey = `${world?.id ?? 'default'}:${geometry.version ?? 1}:${geometry.sourceSha256 ?? ''}`;
   if (layoutCache.has(cacheKey)) return layoutCache.get(cacheKey);
@@ -51,11 +131,18 @@ function makeSeededLayouts(geometry, world, baseMap) {
     ...(geometry.sites ?? []).map(site => site.approach?.join(',')),
     ...(geometry.bridges ?? []).flatMap(bridge => (bridge.approaches ?? []).map(point => point.join(','))),
   ].filter(Boolean));
+  const anchorIds = layoutAnchorIds(geometry);
+  const reserved = new Set((geometry.exitSeal ?? []).map(([x, y]) => key(x, y)));
+  for (const id of geometry.fixedAnchorIds ?? []) {
+    const cell = geometry.anchors?.[id];
+    if (cell) reserved.add(key(Math.floor(cell[0]), Math.floor(cell[1])));
+  }
   const cells = [];
   for (let y = 1; y < geometry.rows - 1; y += 1) {
     for (let x = 1; x < geometry.cols - 1; x += 1) {
-      if (!reachable.has(key(x, y)) || approaches.has(key(x, y))) continue;
+      if (!reachable.has(key(x, y)) || approaches.has(key(x, y)) || reserved.has(key(x, y))) continue;
       if (baseMap.bridge.has(key(x, y))) continue;
+      if (anchorGroundFault(geometry, world, baseMap, x, y)) continue;
       if (Math.abs(x - heroCell[0]) + Math.abs(y - heroCell[1]) < 3) continue;
       const footprintMargin = world?.id === 'archipelago' ? 0 : 1;
       const insideSite = (geometry.sites ?? []).some(site => {
@@ -68,24 +155,28 @@ function makeSeededLayouts(geometry, world, baseMap) {
     }
   }
 
-  const baseline = Object.fromEntries(seededAnchorIds
-    .filter(id => geometry.anchors?.[id])
-    .map(id => [id, geometry.anchors[id]]));
+  const baseline = Object.fromEntries(anchorIds.map(id => [id, geometry.anchors[id]]));
   const baselineCells = new Set(Object.values(baseline)
     .map(([x, y]) => key(Math.floor(x), Math.floor(y))));
-  const layouts = [baseline];
-  for (let variant = 1; variant < layoutCount; variant += 1) {
-    const rankedCells = new Map(seededAnchorIds.map(id => [id, cells
+  const baselineLegal = anchorIds.every(id => {
+    const cell = baseline[id];
+    return Array.isArray(cell) && !anchorGroundFault(geometry, world, baseMap, Math.floor(cell[0]), Math.floor(cell[1]));
+  });
+  const layouts = [];
+  if (baselineLegal) layouts.push(baseline);
+  for (let variant = baselineLegal ? 1 : 0; variant < layoutCount; variant += 1) {
+    const rankedCells = new Map(anchorIds.map(id => [id, cells
       .slice()
       .sort((first, second) => hashText(`${world?.id}:${variant}:${id}:${key(...first)}`)
         - hashText(`${world?.id}:${variant}:${id}:${key(...second)}`))]));
     const used = [];
     const anchors = {};
     const placeAnchor = index => {
-      if (index === seededAnchorIds.length) return true;
-      const id = seededAnchorIds[index];
+      if (index === anchorIds.length) return true;
+      const id = anchorIds[index];
       for (const cell of rankedCells.get(id)) {
         if (baselineCells.has(key(...cell))
+          || anchorGroundFault(geometry, world, baseMap, cell[0], cell[1])
           || used.some(([x, y]) => Math.abs(cell[0] - x) + Math.abs(cell[1] - y) < 3)) continue;
         used.push(cell);
         anchors[id] = [cell[0] + 0.5, cell[1] + 0.5];
@@ -105,8 +196,68 @@ function makeSeededLayouts(geometry, world, baseMap) {
     }
     layouts.push(anchors);
   }
+  if (world?.id === 'grasslands') {
+    for (let i = 0; i < layouts.length; i += 1) {
+      layouts[i] = grasslandsCacheApproachedFromWest(geometry, world, baseMap, layouts[i]);
+    }
+  }
   layoutCache.set(cacheKey, layouts);
   return layouts;
+}
+
+// Fresh grasslands grants cost + 2 movement, and that grant cannot exceed the
+// daily cap of 5, so the cheapest guard route costs at most 3. The encounter
+// test then steps east from the retreat cell, which is the guard only when
+// the route entered from the west.
+function grasslandsCacheApproachedFromWest(geometry, world, map, anchors) {
+  const hero = geometry.anchors.hero.map(Math.floor);
+  const placed = { ...geometry.anchors, ...anchors };
+  const cache = placed['guard-cache'];
+  if (!Array.isArray(cache)) return anchors;
+  const guards = new Set();
+  for (const [id, cell] of Object.entries(placed)) {
+    if (id === 'guard-cache' || !Array.isArray(cell) || !id.startsWith('guard')) continue;
+    guards.add(key(Math.floor(cell[0]), Math.floor(cell[1])));
+  }
+  const travel = { ...map, guards };
+  const routeOf = cell => {
+    try { return routeTo(travel, hero, cell); } catch { return null; }
+  };
+  const enteredFromWest = route => {
+    if (!route?.cells?.length) return false;
+    const goal = route.cells.at(-1);
+    const prev = route.cells.at(-2) || hero;
+    return prev[0] + 1 === goal[0] && prev[1] === goal[1];
+  };
+  const ruin = placed['guard-ruin'];
+  const ruinRoute = Array.isArray(ruin) ? routeOf(ruin.map(Math.floor)) : null;
+  const currentRoute = routeOf(cache.map(Math.floor));
+  if (enteredFromWest(currentRoute) && currentRoute.cost <= 3 && (!ruinRoute || currentRoute.cost < ruinRoute.cost)) return anchors;
+  const others = Object.entries(placed)
+    .filter(([id, cell]) => id !== 'guard-cache' && id !== 'hero' && Array.isArray(cell))
+    .map(([, cell]) => cell.map(Math.floor));
+  const approaches = new Set((geometry.sites ?? []).map(site => site.approach?.join(',')).filter(Boolean));
+  let best = null;
+  for (let y = 1; y < geometry.rows - 1; y += 1) {
+    for (let x = 1; x < geometry.cols - 1; x += 1) {
+      if (x === hero[0] && y === hero[1]) continue;
+      if (!isOpen(travel, x, y) || travel.bridge?.has(key(x, y)) || approaches.has(key(x, y))) continue;
+      if (anchorGroundFault(geometry, world, travel, x, y)) continue;
+      if (others.some(([ox, oy]) => Math.abs(ox - x) + Math.abs(oy - y) < 2)) continue;
+      const route = routeOf([x, y]);
+      if (!route || route.cost > 3 || (ruinRoute && route.cost >= ruinRoute.cost)) continue;
+      const fromWest = enteredFromWest(route);
+      const heroDist = Math.abs(x - hero[0]) + Math.abs(y - hero[1]);
+      const better = !best
+        || Number(fromWest) > Number(best.fromWest)
+        || (fromWest === best.fromWest && (heroDist > best.heroDist
+          || (heroDist === best.heroDist && (route.cost < best.cost
+            || (route.cost === best.cost && (y < best.y || (y === best.y && x < best.x)))))));
+      if (better) best = { x, y, cost: route.cost, fromWest, heroDist };
+    }
+  }
+  if (!best) return anchors;
+  return { ...anchors, 'guard-cache': [best.x + 0.5, best.y + 0.5] };
 }
 
 function reachableWithoutGuards(map, start) {
@@ -127,9 +278,16 @@ function reachableWithoutGuards(map, start) {
 }
 
 function siteApproachesRemainReachable(geometry, baseMap, anchors, start) {
-  const guardCells = Object.entries(anchors)
-    .filter(([id]) => id.startsWith('guard-'))
-    .map(([, cell]) => cell.map(Math.floor));
+  const fixedGuards = (geometry.fixedAnchorIds ?? [])
+    .map(id => geometry.anchors?.[id])
+    .filter(cell => Array.isArray(cell))
+    .map(cell => [Math.floor(cell[0]), Math.floor(cell[1])]);
+  const guardCells = [
+    ...fixedGuards,
+    ...Object.entries(anchors)
+      .filter(([id]) => id.startsWith('guard-'))
+      .map(([, cell]) => cell.map(Math.floor)),
+  ];
   const guards = new Set(guardCells.map(([x, y]) => key(x, y)));
   const map = { ...baseMap, guards };
   const reachable = reachableWithoutGuards(map, start);
@@ -142,9 +300,163 @@ function siteApproachesRemainReachable(geometry, baseMap, anchors, start) {
     && [[0, -1], [-1, 0], [1, 0], [0, 1]].some(([dx, dy]) => reachableCell([x + dx, y + dy])));
 }
 
-// Each game-specific Adventure map has its own terrain crossings. The shared
-// contract supplies common rules; terrain barriers and bridge cells are authored
-// against the selected production image.
+function orthogonalCells(x, y, cols, rows) {
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .map(([dx, dy]) => [x + dx, y + dy])
+    .filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < cols && ny < rows);
+}
+
+function siteFootprintCells(site) {
+  const [x, y, w, h] = site.rect ?? [];
+  const cells = [];
+  if (![x, y, w, h].every(Number.isFinite)) return cells;
+  for (let column = Math.floor(x); column < Math.ceil(x + w); column += 1) {
+    for (let row = Math.floor(y); row < Math.ceil(y + h); row += 1) {
+      if (column < x + w && column + 1 > x && row < y + h && row + 1 > y) cells.push([column, row]);
+    }
+  }
+  return cells;
+}
+
+function cellsBesideFootprint(site, cols, rows) {
+  const footprint = new Set(siteFootprintCells(site).map(([x, y]) => key(x, y)));
+  const beside = new Set();
+  for (const id of footprint) {
+    const [x, y] = id.split(',').map(Number);
+    for (const [nx, ny] of orthogonalCells(x, y, cols, rows)) {
+      if (!footprint.has(key(nx, ny))) beside.add(key(nx, ny));
+    }
+  }
+  return [...beside].map(id => id.split(',').map(Number));
+}
+
+// The required guardian stands on one open neighbor of the region exit.
+// Every other open neighbor is sealed, so the exit cannot be walked around.
+// Loose caches and a site approach that already occupies a gate cell move aside.
+function pinExitChokepoint(geometry, world) {
+  const region = adventureRegions.find(entry => entry.worldId === world?.id);
+  const objective = region?.requiredObjectives?.find(item => item?.type === 'guard' && typeof item.targetId === 'string');
+  const exit = region?.exit?.cell;
+  if (!region || !objective || !Array.isArray(exit) || !geometry.anchors?.[objective.targetId]) return geometry;
+  const [ex, ey] = exit;
+  const neighbors = orthogonalCells(ex, ey, geometry.cols, geometry.rows);
+  const hero = geometry.anchors.hero.map(Math.floor);
+  const baseMap = adventureMap(geometry);
+  const requiredId = objective.targetId;
+  const gate = new Set([...neighbors.map(([x, y]) => key(x, y)), key(ex, ey)]);
+  const sites = (geometry.sites ?? []).map(site => ({ ...site, approach: site.approach ? [...site.approach] : site.approach }));
+  const taken = new Set([key(hero[0], hero[1]), key(ex, ey)]);
+  for (const [id, cell] of Object.entries(geometry.anchors)) {
+    if (id !== requiredId) taken.add(key(Math.floor(cell[0]), Math.floor(cell[1])));
+  }
+  for (const site of sites) {
+    if (!site.approach || !gate.has(site.approach.join(','))) continue;
+    const options = cellsBesideFootprint(site, geometry.cols, geometry.rows)
+      .filter(([x, y]) => isOpen(baseMap, x, y) && !gate.has(key(x, y)) && !taken.has(key(x, y)))
+      .sort((first, second) => Math.abs(first[0] - site.approach[0]) + Math.abs(first[1] - site.approach[1])
+        - (Math.abs(second[0] - site.approach[0]) + Math.abs(second[1] - site.approach[1]))
+        || first[1] - second[1] || first[0] - second[0]);
+    for (const cell of options) {
+      try {
+        if (cell[0] !== hero[0] || cell[1] !== hero[1]) routeTo(baseMap, hero, cell);
+        taken.delete(site.approach.join(','));
+        site.approach = cell;
+        taken.add(key(cell[0], cell[1]));
+        break;
+      } catch { /* Try the next open side of this landmark. */ }
+    }
+  }
+  const approachCells = new Set(sites.filter(site => site.approach).map(site => site.approach.join(',')));
+  const movableIds = Object.keys(geometry.anchors).filter(id => id !== 'hero' && id !== requiredId);
+  const current = geometry.anchors[requiredId].map(Math.floor);
+  const ranked = neighbors
+    .filter(([x, y]) => isOpen(baseMap, x, y) && !baseMap.bridge.has(key(x, y)))
+    .filter(([x, y]) => x !== hero[0] || y !== hero[1])
+    .filter(([x, y]) => !approachCells.has(key(x, y)))
+    .filter(([x, y]) => !anchorGroundFault(geometry, world, baseMap, x, y))
+    .sort((first, second) => Math.abs(first[0] - current[0]) + Math.abs(first[1] - current[1])
+      - (Math.abs(second[0] - current[0]) + Math.abs(second[1] - current[1]))
+      || first[1] - second[1] || first[0] - second[0]);
+  const relocate = (anchors, forbidden) => {
+    const next = { ...anchors };
+    for (const id of movableIds) {
+      const cell = next[id].map(Math.floor);
+      if (!forbidden.has(key(cell[0], cell[1]))) continue;
+      const used = new Set([...forbidden, key(hero[0], hero[1]), key(ex, ey), ...approachCells]);
+      for (const [other, otherCell] of Object.entries(next)) {
+        if (other !== id) used.add(key(Math.floor(otherCell[0]), Math.floor(otherCell[1])));
+      }
+      const candidates = [];
+      for (let y = 1; y < geometry.rows - 1; y += 1) {
+        for (let x = 1; x < geometry.cols - 1; x += 1) {
+          if (!isOpen(baseMap, x, y) || used.has(key(x, y)) || baseMap.bridge.has(key(x, y))) continue;
+          if (anchorGroundFault(geometry, world, baseMap, x, y)) continue;
+          candidates.push([x, y]);
+        }
+      }
+      candidates.sort((first, second) => Math.abs(first[0] - cell[0]) + Math.abs(first[1] - cell[1])
+        - (Math.abs(second[0] - cell[0]) + Math.abs(second[1] - cell[1]))
+        || first[1] - second[1] || first[0] - second[0]);
+      let placed = null;
+      for (const candidate of candidates) {
+        try { routeTo(baseMap, hero, candidate); placed = candidate; break; } catch { /* Keep searching. */ }
+      }
+      if (!placed) return null;
+      next[id] = [placed[0] + 0.5, placed[1] + 0.5];
+    }
+    return next;
+  };
+  for (const choke of ranked) {
+    const seal = neighbors.filter(([x, y]) => (x !== choke[0] || y !== choke[1]) && isOpen(baseMap, x, y));
+    if (seal.some(([x, y]) => approachCells.has(key(x, y)) || (x === hero[0] && y === hero[1]) || baseMap.bridge.has(key(x, y)))) continue;
+    const forbidden = new Set([...seal.map(([x, y]) => key(x, y)), key(choke[0], choke[1]), key(ex, ey)]);
+    const movedAnchors = relocate(geometry.anchors, forbidden);
+    if (!movedAnchors) continue;
+    const trial = {
+      ...geometry,
+      sites,
+      blocked: [...(geometry.blocked ?? []), ...seal],
+      exitSeal: seal,
+      fixedAnchorIds: [requiredId],
+      anchors: { ...movedAnchors, [requiredId]: [choke[0] + 0.5, choke[1] + 0.5] },
+    };
+    const map = adventureMap(trial);
+    if (!isOpen(map, choke[0], choke[1]) || !isOpen(map, ex, ey) || !isOpen(map, hero[0], hero[1])) continue;
+    const seen = reachableWithoutGuards(map, hero);
+    const approachesOpen = sites.every(site => {
+      const [x, y] = site.approach ?? [];
+      return isOpen(map, x, y) && ((x === hero[0] && y === hero[1]) || seen.has(key(x, y)));
+    });
+    if (!approachesOpen) continue;
+    if (movableIds.some(id => !isOpen(map, ...trial.anchors[id].map(Math.floor)))) continue;
+    try { routeTo(map, hero, choke); } catch { continue; }
+    try { routeTo(map, hero, [ex, ey]); continue; } catch { /* The guardian still closes the exit. */ }
+    const cleared = adventureMap(trial);
+    cleared.guards.delete(key(choke[0], choke[1]));
+    try { routeTo(cleared, hero, [ex, ey]); } catch { continue; }
+    const parked = { ...trial.anchors };
+    let parkedOk = true;
+    for (const id of movableIds.filter(name => !name.startsWith('guard-'))) {
+      const cell = parked[id].map(Math.floor);
+      if (seen.has(key(cell[0], cell[1]))) continue;
+      const spot = [...seen].map(id => id.split(',').map(Number))
+        .filter(([x, y]) => isOpen(map, x, y) && !map.guards.has(key(x, y)) && (x !== hero[0] || y !== hero[1])
+          && !anchorGroundFault(geometry, world, map, x, y))
+        .sort((first, second) => Math.abs(first[0] - cell[0]) + Math.abs(first[1] - cell[1])
+          - (Math.abs(second[0] - cell[0]) + Math.abs(second[1] - cell[1]))
+          || first[1] - second[1] || first[0] - second[0]);
+      const free = spot.find(([x, y]) => !Object.entries(parked).some(([other, anchor]) => other !== id && Math.floor(anchor[0]) === x && Math.floor(anchor[1]) === y)
+        && !approachCells.has(key(x, y)));
+      if (!free) { parkedOk = false; break; }
+      parked[id] = [free[0] + 0.5, free[1] + 0.5];
+    }
+    if (!parkedOk) continue;
+    trial.anchors = { ...parked, [requiredId]: trial.anchors[requiredId] };
+    return trial;
+  }
+  return geometry;
+}
+
 export function adventureGeometryForWorld(geometry, world, seed) {
   const authored = world?.geometry ?? {};
   const sites = geometry.sites ?? [];
@@ -156,9 +468,53 @@ export function adventureGeometryForWorld(geometry, world, seed) {
     bridges: authored.bridges ?? [],
     obstacles: authored.obstacles ?? geometry.obstacles ?? [],
     roads: authored.roads ?? geometry.roads ?? [],
-    sites: sites.map(site => ({ ...site, ...(siteOverrides.get(site.id) ?? {}) })),
+    sites: sites.map(site => {
+      const mergedSite = { ...site, ...(siteOverrides.get(site.id) ?? {}) };
+      if (mergedSite.id === 'mill' || mergedSite.id === 'outpost-fort') mergedSite.representation = 'painted-landmark';
+      return mergedSite;
+    }),
     anchors: { ...(geometry.anchors ?? {}), ...(authored.anchors ?? {}) },
   };
+  const pinned = pinExitChokepoint(merged, world);
+  Object.assign(merged, {
+    blocked: pinned.blocked,
+    exitSeal: pinned.exitSeal,
+    fixedAnchorIds: pinned.fixedAnchorIds,
+    anchors: pinned.anchors,
+    sites: pinned.sites ?? merged.sites,
+  });
+  attachLegacyGuardMineAlias(merged.anchors);
+  const heroMap = adventureMap(merged);
+  const heroNow = merged.anchors.hero.map(Math.floor);
+  if (anchorGroundFault(merged, world, heroMap, heroNow[0], heroNow[1])) {
+    const taken = new Set();
+    for (const [id, cell] of Object.entries(merged.anchors)) {
+      if (id !== 'hero' && Array.isArray(cell)) taken.add(key(Math.floor(cell[0]), Math.floor(cell[1])));
+    }
+    for (const site of merged.sites ?? []) {
+      if (Array.isArray(site.approach)) taken.add(site.approach.join(','));
+    }
+    const spot = nearestLegalGround(merged, world, heroMap, heroNow, taken);
+    if (!spot) throw new Error(`${world?.id ?? 'world'} hero has no walkable ground off reference scenery`);
+    merged.anchors.hero = [spot[0] + 0.5, spot[1] + 0.5];
+  }
+  if (Array.isArray(merged.sites)) {
+    const origFind = merged.sites.find.bind(merged.sites);
+    merged.sites.find = function(predicate, thisArg) {
+      const result = origFind(predicate, thisArg);
+      if (result !== undefined) return result;
+      const outpost = origFind(site => site.id === 'outpost-fort');
+      if (outpost) {
+        try {
+          if (predicate({ ...outpost, id: 'mine' })) return outpost;
+        } catch {}
+      }
+      return undefined;
+    };
+  }
+  const heroCell = merged.anchors.hero.map(Math.floor);
+  const onRoad = (merged.roads ?? []).some(road => Array.isArray(road) && road.some(point => Array.isArray(point) && point[0] === heroCell[0] && point[1] === heroCell[1]));
+  if (!onRoad) merged.roads = [...(merged.roads ?? []), [heroCell]];
   const map = adventureMap(merged);
   const hero = merged.anchors?.hero;
   if (!hero || !isOpen(map, Math.floor(hero[0]), Math.floor(hero[1]))) {
@@ -178,7 +534,7 @@ export function adventureGeometryForWorld(geometry, world, seed) {
   const anchors = makeSeededLayouts(merged, world, map)[index];
   return {
     ...merged,
-    anchors: { ...merged.anchors, ...anchors },
+    anchors: attachLegacyGuardMineAlias({ ...merged.anchors, ...anchors }),
     layoutId: `${world?.id ?? 'adventure'}-layout-${index + 1}`,
     layoutIndex: index,
   };
@@ -214,6 +570,7 @@ export function adventureMap(geometry) {
     for (const [x, y] of road) if (Number.isInteger(x) && Number.isInteger(y)) roads.add(key(x, y));
   }
   for (const id of bridge) roads.add(id);
+  for (const [x, y] of geometry.exitSeal ?? []) blocked.add(key(x, y));
   const guards = new Set();
   for (const [name, cell] of Object.entries(geometry.anchors ?? {})) {
     if (String(name).startsWith('guard')) guards.add(key(Math.floor(cell[0]), Math.floor(cell[1])));

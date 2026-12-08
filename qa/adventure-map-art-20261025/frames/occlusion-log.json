@@ -1,0 +1,176 @@
+{
+  "guardWalk": {
+    "ok": true,
+    "reason": "arrived",
+    "after": {
+      "title": "Sunlit Riverlands",
+      "copy": "4 moves left.",
+      "selected": "Sunlit Riverlands · 4 moves",
+      "world": "grasslands",
+      "view": "adventure",
+      "mode": "mounted",
+      "choices": [
+        "adventure-anchor:guard-ruin",
+        "adventure-anchor:food",
+        "adventure-anchor:wood",
+        "adventure-anchor:guard-mine",
+        "adventure-site:town",
+        "adventure-site:mill",
+        "adventure-site:shrine",
+        "adventure-site:dwelling",
+        "adventure-site:ruin",
+        "adventure-site:exit",
+        "new-campaign",
+        "open-world-preview"
+      ]
+    },
+    "attempts": [
+      {
+        "day": 0,
+        "cost": 16,
+        "moves": 5,
+        "copy": "16 needed · a day allows 5. Choose a closer step.",
+        "open": true,
+        "route": "6,6 6,7 5,7 4,7 3,7 3,6 3,5 3,4 4,4 4,3 4,2 4,1 3,1 2,1 1,1 1,2"
+      },
+      {
+        "day": 1,
+        "cost": 11,
+        "moves": 5,
+        "copy": "11 needed · a day allows 5. Choose a closer step.",
+        "open": true,
+        "route": "3,6 3,5 3,4 4,4 4,3 4,2 4,1 3,1 2,1 1,1 1,2"
+      },
+      {
+        "day": 2,
+        "cost": 6,
+        "moves": 5,
+        "copy": "6 needed · a day allows 5. Choose a closer step.",
+        "open": true,
+        "route": "4,2 4,1 3,1 2,1 1,1 1,2"
+      },
+      {
+        "day": 3,
+        "cost": 1,
+        "moves": 5,
+        "copy": "Cost 1 · 5 moves left · Confirm to travel.",
+        "open": true,
+        "route": "1,2"
+      }
+    ]
+  },
+  "beforeFight": {
+    "title": "Sunlit Riverlands",
+    "copy": "4 moves left.",
+    "selected": "Sunlit Riverlands · 4 moves",
+    "world": "grasslands",
+    "view": "adventure",
+    "mode": "mounted",
+    "choices": [
+      "adventure-anchor:guard-ruin",
+      "adventure-anchor:food",
+      "adventure-anchor:wood",
+      "adventure-anchor:guard-mine",
+      "adventure-site:town",
+      "adventure-site:mill",
+      "adventure-site:shrine",
+      "adventure-site:dwelling",
+      "adventure-site:ruin",
+      "adventure-site:exit",
+      "new-campaign",
+      "open-world-preview"
+    ]
+  },
+  "fight": true,
+  "auto": true,
+  "settled": true,
+  "afterBattle": {
+    "title": "Sunlit Riverlands",
+    "copy": "4 moves left.",
+    "selected": "Sunlit Riverlands · 4 moves",
+    "world": "grasslands",
+    "view": "adventure",
+    "mode": "mounted",
+    "choices": [
+      "adventure-anchor:food",
+      "adventure-anchor:wood",
+      "adventure-anchor:guard-mine",
+      "adventure-site:town",
+      "adventure-site:mill",
+      "adventure-site:shrine",
+      "adventure-site:dwelling",
+      "adventure-site:ruin",
+      "adventure-site:exit",
+      "new-campaign",
+      "open-world-preview",
+      "open-load"
+    ]
+  },
+  "exitWalk": {
+    "ok": true,
+    "reason": "arrived",
+    "after": {
+      "title": "Sunlit Riverlands",
+      "copy": "4 moves left.",
+      "selected": "Sunlit Riverlands · 4 moves",
+      "world": "grasslands",
+      "view": "adventure",
+      "mode": "mounted",
+      "choices": [
+        "adventure-anchor:guard-mine",
+        "adventure-site:town",
+        "adventure-anchor:food",
+        "adventure-anchor:wood",
+        "adventure-site:mill",
+        "adventure-site:shrine",
+        "adventure-site:dwelling",
+        "adventure-site:ruin",
+        "adventure-site:exit",
+        "new-campaign",
+        "open-world-preview",
+        "open-load"
+      ]
+    },
+    "attempts": [
+      {
+        "day": 0,
+        "cost": 1,
+        "moves": 5,
+        "copy": "Cost 1 · 5 moves left · Confirm to travel.",
+        "open": true,
+        "route": "1,3"
+      }
+    ]
+  },
+  "overlap": {
+    "items": [
+      {
+        "area": 2482,
+        "id": "exit",
+        "after": true
+      }
+    ]
+  },
+  "atExit": {
+    "title": "Sunlit Riverlands",
+    "copy": "4 moves left.",
+    "selected": "Sunlit Riverlands · 4 moves",
+    "world": "grasslands",
+    "view": "adventure",
+    "mode": "mounted",
+    "choices": [
+      "adventure-anchor:guard-mine",
+      "adventure-site:town",
+      "adventure-anchor:food",
+      "adventure-anchor:wood",
+      "adventure-site:mill",
+      "adventure-site:shrine",
+      "adventure-site:dwelling",
+      "adventure-site:ruin",
+      "adventure-site:exit",
+      "new-campaign",
+      "open-world-preview",
+      "open-load"
+    ]
+  }
+}

@@ -545,9 +545,9 @@ button[data-anchor="tutorial"] {
 }
 #dock {
   position: absolute;
-  left: 14px;
+  left: 78px;
   right: auto;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - 92px);
   bottom: 72px;
   z-index: 7;
   display: flex;
@@ -845,19 +845,22 @@ button.cost-action .cost-amount {
   display: block;
   pointer-events: none;
 }
-#nav { display: flex; gap: 10px; overflow: visible; }
+#nav { display: flex; flex-direction: column; gap: 5px; overflow: visible; }
 #nav button.icon-medallion {
   flex-shrink: 0;
-  width: 54px;
-  height: 54px;
-  min-width: 54px;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 0;
-  line-height: 0;
+  width: 48px;
+  height: 50px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 2px;
+  border-radius: 10px;
+  font-size: 8px;
+  line-height: 9px;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
   overflow: hidden;
   background: radial-gradient(circle at 50% 30%, #2e3f49 0%, #172329 70%, #0e161a 100%);
   border: 1.5px solid rgba(201, 163, 91, 0.72);
@@ -869,11 +872,11 @@ button.cost-action .cost-amount {
   box-shadow: 0 0 16px rgba(201, 163, 91, 0.6), inset 0 1px 0 rgba(255, 242, 190, 0.45);
 }
 #nav button.icon-medallion img {
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  object-position: center top;
-  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 3px;
   pointer-events: none;
 }
 #scene-ui.hero .portrait-choice img { object-position: center top; }
@@ -1065,7 +1068,7 @@ button.cost-action .cost-amount {
   stroke-width: 4;
   filter: drop-shadow(0 0 6px #70b9c5);
 }
-.fog { fill: rgba(16, 23, 27, 0.35); stroke: none; }
+.fog { fill: #071018; stroke: none; }
 .water { fill: rgba(61, 109, 136, 0.27); stroke: none; }
 .site { fill: rgba(64, 84, 74, 0.08); stroke: none; }
 .site.selected, .site:focus-visible { stroke: #e6d3a1; stroke-width: 2; }
@@ -1087,7 +1090,7 @@ button.cost-action .cost-amount {
   #nav { gap: 8px; }
   #nav button.icon-medallion { width: 48px; height: 48px; min-width: 48px; }
   #nav button.icon-medallion img { width: 34px; height: 34px; }
-  #dock { left: 10px; bottom: 68px; }
+  #dock { left: 76px; bottom: 68px; }
   #app[data-view="kingdom"] #dock { left: auto; right: 10px; bottom: 12px; }
   #resources { font-size: 13px; gap: 4px; }
   #resources .resource-chip { height: 28px; padding: 0 6px; gap: 3px; }
@@ -1262,6 +1265,16 @@ button.cost-action .cost-amount {
 }
 .adventure-resource-marker,
 .adventure-enemy-marker { cursor: pointer; }
+.adventure-enemy-marker image,
+.adventure-enemy-marker[data-flyer="1"] image,
+.adventure-resource-marker image,
+.adventure-site[data-site-id="shrine"][data-claimed="false"],
+.adventure-exit [data-exit-seal],
+.adventure-exit [data-exit-portal],
+[data-player-banner] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
 .adventure-resource-marker:focus-visible image,
 .adventure-enemy-marker:focus-visible image,
 .adventure-site:focus-visible image {
@@ -1269,4 +1282,233 @@ button.cost-action .cost-amount {
 }
 .adventure-road-network,
 .adventure-channel,
-.adventure-bridge { user-select: none; }
+.adventure-bridge { -webkit-user-select: none; user-select: none; }
+#app[data-view="adventure"] #stage-field,
+#app[data-view="adventure"] #world {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+#adventure-minimap .minimap-frustum {
+  fill: rgba(255, 244, 214, 0.04);
+  stroke: rgba(245, 215, 142, 0.62);
+  stroke-width: 0.08;
+  stroke-dasharray: none;
+}
+.adventure-guard-badge,
+.adventure-turn-threshold {
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* === Milestone M4: Tactical Arena, Low-Profile HUD, Floating 8-Spell Grimoire & First Aid Results === */
+#app[data-view="tactical"] > header #resources,
+#app[data-view="tactical"] > header h1,
+#app[data-view="tactical"] > header #status {
+  display: none;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tactical-obstacle,
+.tactical-weather-layer,
+.tactical-fireball-aoe,
+.tactical-trajectory-arc,
+.tactical-targeting-arc,
+.tactical-melee-slash {
+  pointer-events: none;
+}
+
+#app[data-view="tactical"] .initiative {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: none;
+  scroll-axis-lock: none;
+  scrollbar-width: thin;
+}
+
+#tactical-grimoire {
+  width: min(452px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(320px, calc(100vh - 24px));
+  margin: auto;
+  padding: 0;
+  border: 1.5px solid rgba(201, 163, 91, 0.8);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(16, 23, 30, 0.97) 0%, rgba(9, 13, 18, 0.99) 100%);
+  color: #f4ebd8;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 235, 175, 0.2);
+  overflow: hidden;
+  z-index: 30;
+}
+
+#tactical-grimoire::backdrop {
+  background: rgba(6, 10, 14, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+#tactical-grimoire[data-positioned="1"] {
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  transform: none;
+}
+
+#tactical-grimoire .drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(201, 163, 91, 0.35);
+  background: linear-gradient(180deg, rgba(31, 41, 50, 0.96), rgba(17, 24, 30, 0.98));
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#tactical-grimoire .drag-handle:active,
+#tactical-grimoire .drag-handle.dragging {
+  cursor: grabbing;
+}
+
+.grimoire-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.grimoire-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  color: #f2dfb2;
+}
+
+.grimoire-mana {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8fd2ff;
+  white-space: nowrap;
+}
+
+#grimoire-close {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.grimoire-status {
+  margin: 0;
+  padding: 5px 12px 0;
+  font-size: 11px;
+  color: #d6c8a8;
+}
+
+#grimoire-spells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 10px 10px;
+  overflow-y: auto;
+}
+
+.grimoire-spell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 5px 6px;
+  border: 1px solid rgba(196, 165, 107, 0.48);
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(28, 38, 46, 0.94), rgba(14, 20, 26, 0.98));
+  text-align: left;
+}
+
+.grimoire-spell img {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 224, 152, 0.35);
+}
+
+.grimoire-spell-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.grimoire-spell-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #f5e6c4;
+}
+
+.grimoire-spell-copy small {
+  font-size: 10px;
+  color: #9ed4ff;
+}
+
+.grimoire-spell-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  color: #c5bba2;
+}
+
+.grimoire-spell[aria-pressed="true"] {
+  border-color: #ffd875;
+  box-shadow: 0 0 10px rgba(255, 216, 117, 0.42);
+}
+
+.grimoire-spell:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  #grimoire-spells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.result-forces[data-battalion-count="7"],
+.result-forces[data-battalion-count="8"] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.result-first-aid {
+  color: #7ee3a8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.result-first-aid-summary {
+  margin: 0;
+  color: #8feeb6;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#world image[data-grounded="1"] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}

@@ -74,21 +74,21 @@ test('the adventure inset stays fog-bound and traces only a previewed route', ()
 
 test('resolved Adventure guards disappear from the world and minimap markers', () => {
   const geometry = contract.geometry.adventure;
-  const guard = geometry.anchors['guard-mine'];
+  const guard = geometry.anchors['guard-cache'];
   const guardCell = `${Math.floor(guard[0])},${Math.floor(guard[1])}`;
   const heroAnchor = geometry.anchors.hero;
   const heroCell = `${Math.floor(heroAnchor[0])},${Math.floor(heroAnchor[1])}`;
   const visited = [heroCell, guardCell];
   const unresolved = { atTown: false, x: 10, y: 5, moves: 0, visited, resolvedGuards: [] };
-  assert.ok(visibleAdventureAnchors(geometry, unresolved).some(point => point.id === 'guard-mine'));
+  assert.ok(visibleAdventureAnchors(geometry, unresolved).some(point => point.id === 'guard-cache'));
   assert.equal(visibleAdventureAnchors(geometry, unresolved).some(point => point.id === 'hero'), false, 'the live traveler replaces the fixed spawn anchor');
   const unresolvedMap = adventureMinimap(geometry, unresolved);
-  assert.ok(unresolvedMap.pointsOfInterest.some(point => point.id === 'guard-mine' && point.kind === 'guard'));
+  assert.ok(unresolvedMap.pointsOfInterest.some(point => point.id === 'guard-cache' && point.kind === 'guard'));
   assert.equal(unresolvedMap.pointsOfInterest.some(point => point.id === 'hero'), false);
 
   const resolved = { ...unresolved, resolvedGuards: [guardCell] };
-  assert.equal(visibleAdventureAnchors(geometry, resolved).some(point => point.id === 'guard-mine'), false);
-  assert.equal(adventureMinimap(geometry, resolved).pointsOfInterest.some(point => point.id === 'guard-mine'), false);
+  assert.equal(visibleAdventureAnchors(geometry, resolved).some(point => point.id === 'guard-cache'), false);
+  assert.equal(adventureMinimap(geometry, resolved).pointsOfInterest.some(point => point.id === 'guard-cache'), false);
 });
 
 test('Adventure uses the on-foot hero at a committed site approach without changing travel rules', () => {

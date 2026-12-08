@@ -1,0 +1,38 @@
+✔ Adventure covers every landscape stage and clamps all map edges at every zoom (1.8942ms)
+✔ Adventure edge-to-edge camera never stretches terrain or accepts invalid dimensions (0.3922ms)
+✔ Adventure Defense rejects unknown, friendly, remote and guard-blocked sites atomically (46.5758ms)
+✔ captured strongholds cannot pay again under a fresh transaction or forged second result (5.8225ms)
+✔ every specialized shrine command checks its region-defined type (180.5857ms)
+✔ Wisdom generic visit offers study, preserves the offer on reload and grants only once (2.43ms)
+✔ invalid and unsupported exit requirements stay locked (0.8203ms)
+✔ archived regions receive full validation before encode or import promotion (7.8547ms)
+✔ Knowledge bonus must match distinct completed Knowledge-shrine sources (2.2247ms)
+✔ retreat can recover along legal terrain without clearing or rerolling the guard (10.625ms)
+✔ a bounded travel receipt survives reload without replaying or double charging movement (1.4467ms)
+✔ legacy generic shrine claims do not gain or lose Knowledge during migration (2.0017ms)
+✔ a final-region scenario cannot claim completion of all twelve realms (91.6817ms)
+✔ A01: all 12 Adventure regions are defined and form a connected 12-world progression (1.5223ms)
+✔ A02: region exit is locked until regional guardian is defeated (27.4774ms)
+✔ A02 & A04: region travel forward preserves movement points and loads target region (152.5827ms)
+✔ A01 & A05: backtracking restores visited region progress without resetting caches or guards (2.4771ms)
+✔ A09: distinct shrines grant permanent Knowledge preserving progression invariant, Wisdom, XP, and skills (29.4003ms)
+✔ A07 & A08: defeat in tactical combat clears pending encounter and retreats safely without softlock (7.502ms)
+✔ A07 & A08: registered hostile settlement capture on victory (17.71ms)
+✔ A01: multi-region campaign save and reload preserves full state across regions (15.3387ms)
+✔ A09: Knowledge shrine increases mana cap by +10 without silently refilling mana (1.2524ms)
+✔ A02: Final region (sunken-jungle) has no next region and rejects invalid forward travel (13.9346ms)
+✔ A01 & A09: Cross-region shrine and dwelling offers do not pollute or bypass other regions (5.1667ms)
+✔ A07 & A08: Remote hostile stronghold rejects RETURN_TOWN and can be captured via Siege Defense (1.9845ms)
+✔ A07 & A08: Tactical retreat retreats hero to origin, preserves unresolved encounter, and allows re-engaging guard (6.0128ms)
+✔ A09: Wisdom shrine at rank 3 refuses study without burning the shrine, and OFFER_ADVENTURE_SHRINE_WISDOM supports skill offers (2.0283ms)
+✔ A01: Malformed data in adventureRegions or defense.adventureOrigin throws validation error (1.7721ms)
+✔ A01: adoptProgress safely migrates multi-region legacy saves to geometry v4 (8.1554ms)
+✔ A08: Backtracking to previous realm is supported from accessible settlement approach as well as entrance (1.4793ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 461.9027

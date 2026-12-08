@@ -1,5 +1,7 @@
 let ctx, music, sfx, musicTimer, appSuspended = false;
 let musicStarts = 0, sfxStarts = 0;
+let soundMuted = true;
+let soundVolume = 0;
 export const MUSIC_MOTIF = [196, 247, 294, 247, 220, 247, 330, 294];
 export const BLIP_HZ = 523;
 export function audioCounts() { return { musicStarts, sfxStarts, timer: Boolean(musicTimer), suspended: appSuspended, state: ctx?.state ?? 'closed' }; }
@@ -31,6 +33,11 @@ function startMusic() {
   pulse();
   musicTimer = setInterval(pulse, 420);
 }
+function rememberSound(settings) {
+  if (!settings) return;
+  soundVolume = Number(settings.sfx);
+  soundMuted = settings.muted === true || !(soundVolume > 0);
+}
 export function arm(settings) {
   if (!ctx) {
     ctx = new AudioContext();
@@ -39,6 +46,7 @@ export function arm(settings) {
     music.connect(ctx.destination);
     sfx.connect(ctx.destination);
   }
+  rememberSound(settings);
   music.gain.value = settings.music;
   sfx.gain.value = settings.sfx;
   if (!appSuspended && settings.music > 0 && ctx.state === 'running') startMusic();
@@ -46,6 +54,7 @@ export function arm(settings) {
 }
 export function applySettings(settings) {
   if (!music || !settings) return;
+  rememberSound(settings);
   music.gain.value = settings.music;
   sfx.gain.value = settings.sfx;
   if (settings.music <= 0 && musicTimer) { clearInterval(musicTimer); musicTimer = null; }
@@ -71,3 +80,23 @@ export function blip() {
   tone.start();
   tone.stop(ctx.currentTime + 0.06);
 }
+function playTone(hz, seconds, shape) {
+  if (soundMuted || !(soundVolume > 0)) return;
+  if (!ctx || ctx.state !== 'running' || appSuspended || !sfx || sfx.gain.value <= 0) return;
+  sfxStarts += 1;
+  const tone = ctx.createOscillator();
+  const env = ctx.createGain();
+  tone.type = shape;
+  tone.frequency.value = hz;
+  env.gain.setValueAtTime(0.0001, ctx.currentTime);
+  env.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.015);
+  env.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + seconds);
+  tone.connect(env);
+  env.connect(sfx);
+  tone.start();
+  tone.stop(ctx.currentTime + seconds + 0.02);
+}
+export function hoofTick() { playTone(146, 0.05, 'triangle'); }
+export function pickupSound() { playTone(659, 0.09, 'sine'); }
+export function shrineSound() { playTone(392, 0.18, 'triangle'); }
+export function guardWarning() { playTone(110, 0.14, 'sawtooth'); }

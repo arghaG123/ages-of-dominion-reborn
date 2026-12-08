@@ -24,6 +24,7 @@
   <section id="stage">
     <div id="stage-field">
     <div id="frame">
+      <canvas id="adventure-fx" aria-hidden="true"></canvas>
       <img id="terrain" alt="">
       <svg id="world" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Campaign scene"></svg>
     </div>
@@ -68,6 +69,17 @@
         <button type="button" id="build-commit">Confirm construction</button>
       </div>
     </div>
+    <dialog id="tactical-grimoire" closedby="any" aria-labelledby="grimoire-title" hidden>
+      <header class="drag-handle" tabindex="0" aria-label="Spellbook header — drag or use Arrow keys to move">
+        <div class="grimoire-heading">
+          <h2 id="grimoire-title">Spellbook Grimoire</h2>
+          <span id="grimoire-mana" class="grimoire-mana" aria-live="polite">Mana 0</span>
+        </div>
+        <button type="button" id="grimoire-close" aria-label="Close Spellbook">×</button>
+      </header>
+      <p id="grimoire-status" class="grimoire-status"></p>
+      <div id="grimoire-spells" role="group" aria-label="Battle spells"></div>
+    </dialog>
   </section>
   <footer>
     <nav id="nav" aria-label="Screens"></nav>

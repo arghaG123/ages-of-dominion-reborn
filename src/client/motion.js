@@ -33,23 +33,99 @@ export function createFrameClock({ paused, onFrame, requestFrame = globalThis.re
   };
 }
 
+const CORNER_BLEND = 0.35;
+
+function travelFacing(points, index) {
+  const last = points.length - 2;
+  let cursor = index;
+  if (cursor < 0) cursor = 0;
+  if (cursor > last) cursor = last;
+  for (let i = cursor; i >= 0; i -= 1) {
+    const dx = points[i + 1][0] - points[i][0];
+    if (dx < 0) return -1;
+    if (dx > 0) return 1;
+  }
+  for (let i = cursor + 1; i <= last; i += 1) {
+    const dx = points[i + 1][0] - points[i][0];
+    if (dx < 0) return -1;
+    if (dx > 0) return 1;
+  }
+  return 1;
+}
+
+function cornerCuts(prev, corner, next) {
+  const inX = corner[0] - prev[0];
+  const inY = corner[1] - prev[1];
+  const outX = next[0] - corner[0];
+  const outY = next[1] - corner[1];
+  if ((inX === 0 && inY === 0) || (outX === 0 && outY === 0)) return false;
+  const cross = inX * outY - inY * outX;
+  const dot = inX * outX + inY * outY;
+  return !(cross <= 1e-9 && cross >= -1e-9 && dot > 0);
+}
+
 export function travelSample(points, u) {
   if (!Array.isArray(points) || points.length === 0) throw new Error('Empty travel');
   const start = points[0];
-  if (points.length === 1 || u <= 0) return { x: start[0] + 0.5, y: start[1] + 0.5, facing: 1, moving: false, index: 0 };
-  const clamped = Math.min(0.999999, u);
   const span = points.length - 1;
+  if (points.length === 1 || u <= 0) {
+    return {
+      x: start[0] + 0.5,
+      y: start[1] + 0.5,
+      facing: span > 0 ? travelFacing(points, 0) : 1,
+      moving: false,
+      index: 0,
+    };
+  }
+  const last = points[span];
+  if (u >= 1) {
+    return {
+      x: last[0] + 0.5,
+      y: last[1] + 0.5,
+      facing: travelFacing(points, span - 1),
+      moving: false,
+      index: span - 1,
+    };
+  }
+  const clamped = u > 0.999999 ? 0.999999 : u;
   const scaled = clamped * span;
   const index = Math.min(span - 1, Math.floor(scaled));
-  const f = scaled - index;
-  const a = points[index];
-  const b = points[index + 1];
-  const dx = b[0] - a[0];
+  let x = 0;
+  let y = 0;
+  let cut = false;
+  if (span > 1) {
+    for (let joint = 1; joint < span; joint += 1) {
+      const delta = scaled - joint;
+      const gap = delta < 0 ? -delta : delta;
+      if (gap > CORNER_BLEND) continue;
+      const prev = points[joint - 1];
+      const corner = points[joint];
+      const next = points[joint + 1];
+      if (!cornerCuts(prev, corner, next)) continue;
+      const t = (scaled - (joint - CORNER_BLEND)) / (CORNER_BLEND * 2);
+      const omt = 1 - t;
+      const q0x = corner[0] + (prev[0] - corner[0]) * CORNER_BLEND;
+      const q0y = corner[1] + (prev[1] - corner[1]) * CORNER_BLEND;
+      const q1x = corner[0] + (next[0] - corner[0]) * CORNER_BLEND;
+      const q1y = corner[1] + (next[1] - corner[1]) * CORNER_BLEND;
+      x = omt * omt * q0x + 2 * omt * t * corner[0] + t * t * q1x;
+      y = omt * omt * q0y + 2 * omt * t * corner[1] + t * t * q1y;
+      cut = true;
+      break;
+    }
+  }
+  if (!cut) {
+    const f = scaled - index;
+    const a = points[index];
+    const b = points[index + 1];
+    x = a[0] + (b[0] - a[0]) * f;
+    y = a[1] + (b[1] - a[1]) * f;
+  }
   return {
-    x: a[0] + 0.5 + dx * f,
-    y: a[1] + 0.5 + (b[1] - a[1]) * f,
-    facing: dx < 0 ? -1 : 1,
-    moving: f > 0 && f < 1 || u < 1,
+    x: x + 0.5,
+    y: y + 0.5,
+    facing: travelFacing(points, index),
+    moving: true,
     index,
   };
 }
@@ -57,4 +133,12 @@ export function travelSample(points, u) {
 export function travelProgress(started, now, duration) {
   if (!(duration > 0)) return 1;
   return Math.max(0, Math.min(1, (now - started) / duration));
+}
+
+// Slow to leave and slow to arrive. Exact identity at 0, 1/4, 1/2, 3/4, and 1
+// so a straight sample at those clock points stays on the linear position.
+export function heroTravelEase(u) {
+  const t = u > 0 ? (u < 1 ? u : 1) : 0;
+  const bend = t * (t - 0.25) * (t - 0.5) * (t - 0.75) * (t - 1);
+  return t - (32 / 3) * bend;
 }

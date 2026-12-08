@@ -232,13 +232,15 @@ test('J06 Site/guard: encounter initiation, battle state entry, persistence with
   state = act(state, 'ENTER_ADVENTURE', {});
   
   // Setup pending encounter guard
+  const guardCell = selectedAdventureGeometry(state).anchors['guard-ruin'].map(Math.floor);
   state.adventure.pendingEncounter = {
-    id: 'guard-10,5',
-    cell: [10, 5],
-    origin: [10, 6],
+    id: 'guard-' + guardCell.join(','),
+    cell: guardCell,
+    origin: [state.adventure.x, state.adventure.y],
     status: 'UNRESOLVED',
     pack: makePack(state, data, state.age, { boss: false, row: 2 }),
   };
+  [state.adventure.x, state.adventure.y] = guardCell;
   
   // Trigger guard encounter
   state = act(state, 'BEGIN_ENCOUNTER', {});
@@ -259,13 +261,15 @@ test('J06 Site/guard: encounter initiation, battle state entry, persistence with
 test('J07 Tactical interaction: unit selection, initiative queue, legal actions, battle log', () => {
   let state = newCampaign(contract, data, 1_000_000);
   state = act(state, 'ENTER_ADVENTURE', {});
+  const guardCell = selectedAdventureGeometry(state).anchors['guard-ruin'].map(Math.floor);
   state.adventure.pendingEncounter = {
-    id: 'guard-10,5',
-    cell: [10, 5],
-    origin: [10, 6],
+    id: 'guard-' + guardCell.join(','),
+    cell: guardCell,
+    origin: [state.adventure.x, state.adventure.y],
     status: 'UNRESOLVED',
     pack: makePack(state, data, state.age, { boss: false, row: 2 }),
   };
+  [state.adventure.x, state.adventure.y] = guardCell;
   state = act(state, 'BEGIN_ENCOUNTER', {});
   
   const activeId = activeStackId(state.battle);

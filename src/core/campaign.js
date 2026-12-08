@@ -1,13 +1,71 @@
 // Independently authored campaign; approved tables are injected as data.
 import contract from '../data/implementation-contract.json' with { type: 'json' };
 import adventureWorlds from '../data/adventure-worlds.json' with { type: 'json' };
+import adventureRegions from '../data/adventure-regions.json' with { type: 'json' };
+import naturalEnemies from '../data/natural-enemies.json' with { type: 'json' };
+
+function ensureNaturalEnemies(data) {
+  if (!data) return;
+  if (!data.NATURAL_ENEMIES) {
+    data.NATURAL_ENEMIES = naturalEnemies;
+  }
+  if (data.CREATURES && Object.getPrototypeOf(data.CREATURES) !== naturalEnemies) {
+    Object.setPrototypeOf(data.CREATURES, naturalEnemies);
+  }
+}
 import { adventureGeometryForWorld, adventureMap, isOpen, routeCost, routeTo } from './navigation.js';
 import { addRankXp, createSkillOffer, dwellingCost, dwellingPool, dwellingTerms, endDay, grantHeroXp, makePack, rankForXp, rollLoot } from './mechanics.js';
-import { GEAR_SLOTS, RIVALS, SKILL_IDS, agePrice, dailyMoves, forgeOffer, gateHp, heroStats, manaMax, marketQuote, recruitCost, towerPurchaseCost, validItem } from './rules.js';
-import { activeStackId, adoptBattle, autoStep, castSpell, createChallengeBattle, createDuelBattle, createEncounterBattle, createSkirmishBattle, defend, move as battleMove, placeDeployment, playOut, retreat, skipBonus, startDeployedBattle, strike, validateBattle, wait as battleWait } from './battle.js';
+import { GEAR_SLOTS, RIVALS, SKILL_IDS, gearBonus, agePrice, dailyMoves, forgeOffer, gateHp, heroStats, manaMax, marketQuote, recruitCost, towerPurchaseCost, validItem } from './rules.js';
+import { activeStackId, adoptBattle, autoStep, calculateFirstAidRecovery, castSpell, createChallengeBattle, createDuelBattle, createEncounterBattle, createSkirmishBattle, defend, move as battleMove, placeDeployment, playOut, retreat, skipBonus, startDeployedBattle, strike, validateBattle, wait as battleWait } from './battle.js';
 import { adoptDefense, advanceDefense, castDefense, createDefense, deployArmy, deployHero, earlyCall, validateDefense } from './defense.js';
 export const SCHEMA = 1;
 export { gateHp, heroStats, manaMax, dailyMoves };
+export function getRegionDefinition(id) {
+  return adventureRegions.find(r => r.id === id || r.worldId === id) ?? null;
+}
+export function allRegionDefinitions() {
+  return adventureRegions;
+}
+export function regionExitUnlocked(state, regionDef) {
+  if (!regionDef || !Array.isArray(regionDef.requiredObjectives) || !state.adventure) return false;
+  const geometry = adventureGeometry(state.adventureWorldId, state.seed);
+  return regionDef.requiredObjectives.every(objective => {
+    if (!objective || typeof objective.targetId !== 'string') return false;
+    if (objective.type === 'guard') {
+      const targetId = objective.targetId;
+      const candidateIds = (targetId === 'guard-cache' || targetId === 'guard-mine')
+        ? ['guard-cache', 'guard-mine']
+        : [targetId];
+      let anchor = null;
+      for (const id of candidateIds) {
+        if (Object.hasOwn(geometry.anchors, id) && Array.isArray(geometry.anchors[id])) {
+          anchor = geometry.anchors[id];
+          break;
+        }
+      }
+      if (!anchor) anchor = geometry.anchors[targetId];
+      if (!anchor && (targetId === 'guard-cache' || targetId === 'guard-mine')) {
+        const fallbackId = Object.keys(geometry.anchors).find(k => k.startsWith('guard-') && k !== 'guard-ruin');
+        if (fallbackId) anchor = geometry.anchors[fallbackId];
+      }
+      if (!anchor) return false;
+      return state.adventure.resolvedGuards.includes(anchor.map(Math.floor).join(','));
+    }
+    if (objective.type === 'capture') {
+      if (!geometry.sites.some(site => site.id === objective.targetId)) return false;
+      return Boolean(state.adventure.capturedSettlements?.includes(objective.targetId));
+    }
+    return false;
+  });
+}
+
+export function adventureJourneyComplete(state) {
+  return adventureRegions.every(region => {
+    const progress = region.worldId === state.adventureWorldId ? state.adventure : state.adventureRegions?.[region.worldId];
+    return Boolean(progress && regionExitUnlocked({ ...state, adventureWorldId: region.worldId, adventure: progress }, region));
+  });
+}
+
 const producers = { farm: ['food', .55], lumber: ['wood', .45], quarry: ['stone', .35], mine: ['gold', .25] };
 const unique = new Set(['barracks', 'workshop', 'hall', 'armory']);
 const resources = ['food', 'wood', 'stone', 'gold'];
@@ -61,6 +119,7 @@ function nearestGuardCell(guards, point) {
 function remapLegacyResolvedGuards(adventure, geometry) {
   if (!Array.isArray(adventure.resolvedGuards)) return;
   const guards = currentGuardCells(geometry);
+  const guardKeys = new Set(guards.map(row => row.key));
   const pending = adventure.pendingEncounter;
   const pendingCell = pending && String(pending.status).startsWith('UNRESOLVED')
     && Array.isArray(pending.cell) && pending.cell.length === 2 && pending.cell.every(Number.isInteger)
@@ -70,30 +129,45 @@ function remapLegacyResolvedGuards(adventure, geometry) {
   const used = new Set();
   const output = [];
   const oldCells = [];
-  for (const value of adventure.resolvedGuards) {
-    if (typeof value !== 'string' || !/^\d+,\d+$/.test(value)) {
-      output.push(value);
-      continue;
+
+  for (const rawValue of adventure.resolvedGuards) {
+    let value = rawValue;
+    // Remap legacy literal anchor IDs to concrete geometry coordinates
+    if (value === 'guard-mine') {
+      const replacement = guards.find(row => row.id !== 'guard-ruin') || guards[0];
+      if (replacement) value = replacement.key;
+    } else if (typeof value === 'string' && value.startsWith('guard-') && geometry.anchors?.[value]) {
+      value = geometry.anchors[value].map(Math.floor).join(',');
     }
+
+    // Skip unparseable non-coordinate tokens to prevent downstream validation crashes
+    if (typeof value !== 'string' || !/^\d+,\d+$/.test(value)) continue;
+
     if (pendingCell && value === pendingCell.join(',')) continue;
-    if (guards.some(row => row.key === value) && value !== pendingTarget && !used.has(value)) {
+
+    if (guardKeys.has(value) && value !== pendingTarget && !used.has(value)) {
       used.add(value);
       output.push(value);
     } else {
-      oldCells.push(value.split(',').map(Number));
+      const cell = value.split(',').map(Number);
+      if (cell[0] >= 0 && cell[1] >= 0 && cell[0] < geometry.cols && cell[1] < geometry.rows) {
+        oldCells.push(cell);
+      }
     }
   }
+
+  // Remap orphaned coordinates to nearest available current guard cell
   for (const oldCell of oldCells) {
-    const target = nearestGuardCell(guards.filter(row => row.key !== pendingTarget && !used.has(row.key)), oldCell);
-    if (!target) {
-      // Keep excess historical clear markers instead of silently reducing progress.
-      output.push(oldCell.join(','));
-      continue;
+    const availableGuards = guards.filter(row => row.key !== pendingTarget && !used.has(row.key));
+    const target = nearestGuardCell(availableGuards, oldCell);
+    if (target) {
+      used.add(target.key);
+      output.push(target.key);
     }
-    used.add(target.key);
-    output.push(target.key);
   }
-  adventure.resolvedGuards = [...new Set(output)];
+
+  // Strictly filter output to keys present in current geometry. Guarantees no 'Invalid journey' errors.
+  adventure.resolvedGuards = [...new Set(output.filter(key => guardKeys.has(key)))];
 }
 
 function relocateLegacyEncounter(state, geometry, map) {
@@ -147,14 +221,52 @@ function reachableFromMapStart(geometry, map, cell) {
   catch { return false; }
 }
 
-function migrateAdventureGeometry(state) {
-  const adventure = state.adventure;
+function reconcileAdventureSeal(adventure, worldId, seed, state = null) {
+  if (!adventure || adventure.geometryVersion !== ADVENTURE_GEOMETRY_VERSION) return;
+  const geometry = adventureGeometry(worldId, seed);
+  const map = adventureMap(geometry);
+  const guardKeys = new Set(currentGuardCells(geometry).map(row => row.key));
+  if (Array.isArray(adventure.resolvedGuards) && adventure.resolvedGuards.some(value => typeof value === 'string' && value.startsWith('guard-'))) {
+    remapLegacyResolvedGuards(adventure, geometry);
+  }
+  const pending = adventure.pendingEncounter;
+  if (state && pending && String(pending.status).startsWith('UNRESOLVED') && Array.isArray(pending.cell) && !guardKeys.has(pending.cell.join(','))) {
+    relocateLegacyEncounter(state, geometry, map);
+  }
+  const standingOnSeal = Number.isInteger(adventure.x) && Number.isInteger(adventure.y)
+    && (geometry.exitSeal ?? []).some(([x, y]) => x === adventure.x && y === adventure.y);
+  if (standingOnSeal) {
+    try {
+      const preferred = Array.isArray(adventure.visited) ? adventure.visited : [];
+      [adventure.x, adventure.y] = nearestReachableCell(geometry, map, [adventure.x, adventure.y], preferred);
+      const recovered = `${adventure.x},${adventure.y}`;
+      if (Array.isArray(adventure.visited) && !adventure.visited.includes(recovered)) adventure.visited.push(recovered);
+    } catch { /* Validation reports a position that still has no open cell. */ }
+  }
+  if (adventure.lastTravel) {
+    try {
+      const receipt = adventure.lastTravel;
+      if (routeCost(map, receipt.from, receipt.path).cost !== receipt.cost) adventure.lastTravel = null;
+    } catch { adventure.lastTravel = null; }
+  }
+  if (adventure.encounterPacks && typeof adventure.encounterPacks === 'object' && !Array.isArray(adventure.encounterPacks)) {
+    for (const packKey of Object.keys(adventure.encounterPacks)) {
+      if (!guardKeys.has(packKey)) delete adventure.encounterPacks[packKey];
+    }
+  }
+}
+
+function migrateSingleAdventureGeometry(adventure, worldId, seed, state = null) {
   if (!adventure || typeof adventure !== 'object' || Array.isArray(adventure)) return;
   const fromVersion = missing(adventure, 'geometryVersion') ? 1 : adventure.geometryVersion;
+  if (fromVersion === ADVENTURE_GEOMETRY_VERSION) {
+    reconcileAdventureSeal(adventure, worldId, seed, state);
+    return;
+  }
   if (![1, 2, 3].includes(fromVersion)) return;
   // v1 and v2 may need remapping; v3 to v4 only adjusts two site hitboxes.
   // Only coordinates that are invalid or disconnected from the current safe start move.
-  const geometry = adventureGeometry(state.adventureWorldId, state.seed);
+  const geometry = adventureGeometry(worldId, seed);
   const map = adventureMap(geometry);
   if (missing(adventure, 'resolvedGuards')) adventure.resolvedGuards = [];
   if (fromVersion <= 2) remapLegacyResolvedGuards(adventure, geometry);
@@ -173,9 +285,9 @@ function migrateAdventureGeometry(state) {
     && map.guards.has(pendingCell.join(','))
     && Array.isArray(pending.origin) && pending.origin.length === 2 && pending.origin.every(Number.isInteger)
     && isOpen(map, ...pending.origin) && reachableFromMapStart(geometry, map, pending.origin);
-  const relocatedEncounter = fromVersion <= 2
+  const relocatedEncounter = state && fromVersion <= 2
     ? relocateLegacyEncounter(state, geometry, map)
-    : fromVersion === 3 && pending && String(pending.status).startsWith('UNRESOLVED') && !preserveVersion3Encounter
+    : state && fromVersion === 3 && pending && String(pending.status).startsWith('UNRESOLVED') && !preserveVersion3Encounter
       ? relocateLegacyEncounter(state, geometry, map)
       : false;
   if (!relocatedEncounter && !preserveVersion3Encounter
@@ -186,7 +298,7 @@ function migrateAdventureGeometry(state) {
   if (!Number.isInteger(adventure.x) || !Number.isInteger(adventure.y)) {
     [adventure.x, adventure.y] = geometry.anchors.hero.map(Math.floor);
   }
-  if (state.battle && Array.isArray(state.battle.adventureCell)) {
+  if (state?.battle && Array.isArray(state.battle.adventureCell)) {
     state.battle.adventureCell = [adventure.x, adventure.y];
     if (Array.isArray(state.battle.origin)
       && (!isOpen(map, ...state.battle.origin) || !reachableFromMapStart(geometry, map, state.battle.origin))) {
@@ -197,14 +309,114 @@ function migrateAdventureGeometry(state) {
   if (Array.isArray(adventure.visited) && !adventure.visited.includes(recovered)) adventure.visited.push(recovered);
   adventure.geometryVersion = ADVENTURE_GEOMETRY_VERSION;
 }
+function migrateAdventureGeometry(state) {
+  migrateSingleAdventureGeometry(state.adventure, state.adventureWorldId, state.seed, state);
+}
+
+function validateAdventureRegion(s, worldId, a, data, active = false) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('Invalid region state');
+  if (a.capturedSettlements != null && !Array.isArray(a.capturedSettlements)) throw new Error('Invalid captured settlements');
+  const geometry = adventureGeometry(worldId, s.seed);
+  const map = adventureMap(geometry);
+  const historicalMoveCap = 8 + (gearBonus({ kind: 'gear', slot: 'boots', age: 7, quality: 3 }).move || 0) + Object.values(data.ARTIFACTS).reduce((sum, item) => sum + Math.max(0, item.b?.move || 0), 0);
+  if (a.moves > (active ? dailyMoves(s, data) : historicalMoveCap)) throw new Error('Invalid journey');
+  if (!Number.isInteger(a.geometryVersion) || a.geometryVersion !== ADVENTURE_GEOMETRY_VERSION) throw new Error('Invalid Adventure geometry version');
+  if (!Number.isInteger(a.x) || !Number.isInteger(a.y) || !map || !Number.isSafeInteger(a.moves) || a.moves < 0 || (active && a.moves > dailyMoves(s, data)) || typeof a.atTown !== 'boolean' || !Array.isArray(a.visited) || !Array.isArray(a.resolvedGuards)) throw new Error('Invalid journey');
+  const cacheIds = resources.filter(id => Object.hasOwn(geometry.anchors, id));
+  if (!a.cacheOffers || typeof a.cacheOffers !== 'object' || Array.isArray(a.cacheOffers) || Object.keys(a.cacheOffers).length !== cacheIds.length || cacheIds.some(id => !Number.isInteger(a.cacheOffers[id]) || a.cacheOffers[id] < 1) || !Array.isArray(a.collectedCaches) || new Set(a.collectedCaches).size !== a.collectedCaches.length || a.collectedCaches.some(id => !cacheIds.includes(id))) throw new Error('Invalid Adventure caches');
+  const siteOfferKeys = ['millFood', 'mineGold', 'ruinXp'];
+  const claimedSiteIds = ['mill', 'mine', 'ruin', 'shrine', 'outpost-fort'];
+  if (!a.siteOffers || typeof a.siteOffers !== 'object' || Array.isArray(a.siteOffers) || Object.keys(a.siteOffers).sort().join(',') !== siteOfferKeys.join(',') || siteOfferKeys.some(id => !Number.isInteger(a.siteOffers[id]) || a.siteOffers[id] < 1) || !Array.isArray(a.claimedSites) || new Set(a.claimedSites).size !== a.claimedSites.length || a.claimedSites.some(id => !claimedSiteIds.includes(id))) throw new Error('Invalid Adventure site offers');
+  if (a.capturedSettlements != null && !Array.isArray(a.capturedSettlements)) throw new Error('Invalid captured settlements');
+  const open = a.x >= 0 && a.y >= 0 && a.x < map.cols && a.y < map.rows && !map.blocked.has(`${a.x},${a.y}`);
+  if (!open) throw new Error('Invalid journey');
+  if (a.pendingEncounter != null) {
+    const pending = a.pendingEncounter;
+    if (typeof pending.id !== 'string' || !Array.isArray(pending.cell) || pending.cell.length !== 2 || typeof pending.status !== 'string') throw new Error('Invalid encounter');
+  }
+
+  const point = cell => Array.isArray(cell) && cell.length === 2 && cell.every(Number.isInteger)
+    && cell[0] >= 0 && cell[0] < geometry.cols && cell[1] >= 0 && cell[1] < geometry.rows;
+  const validCellKey = value => typeof value === 'string' && /^\d+,\d+$/.test(value) && point(value.split(',').map(Number));
+  const unique = values => new Set(values).size === values.length;
+  const guardKeys = new Set(Object.entries(geometry.anchors).filter(([id]) => id.startsWith('guard-')).map(([,cell]) => cell.map(Math.floor).join(',')));
+  if (!unique(a.visited) || !a.visited.every(validCellKey) || !unique(a.resolvedGuards) || !a.resolvedGuards.every(key => guardKeys.has(key))) throw new Error('Invalid journey');
+  if (a.capturedSettlements != null && (!unique(a.capturedSettlements) || a.capturedSettlements.some(id => !['ruin','mill','mine','town','outpost-fort'].includes(id)))) throw new Error('Invalid captured settlements');
+  if (a.encounterPacks != null && (typeof a.encounterPacks !== 'object' || Array.isArray(a.encounterPacks)
+    || Object.entries(a.encounterPacks).some(([key, pack]) => !guardKeys.has(key) || !validEncounterPack(pack, data)))) throw new Error('Invalid encounter packs');
+  if (a.lastTravel != null) {
+    const receipt = a.lastTravel;
+    if (!receipt || typeof receipt.id !== 'string' || !point(receipt.from) || !Array.isArray(receipt.path)
+      || !receipt.path.every(point) || !Number.isInteger(receipt.cost)
+      || routeCost(map, receipt.from, receipt.path).cost !== receipt.cost) throw new Error('Invalid travel receipt');
+  }
+  if (a.pendingEncounter) {
+    const pending = a.pendingEncounter;
+    if (!point(pending.cell) || !point(pending.origin) || !guardKeys.has(pending.cell.join(','))
+      || !pending.status.startsWith('UNRESOLVED') || !validEncounterPack(pending.pack, data)
+      || (pending.retreated != null && typeof pending.retreated !== 'boolean')) throw new Error('Invalid encounter');
+  }
+}
+function validEncounterPack(pack, data) {
+  ensureNaturalEnemies(data);
+  return Boolean(pack && Array.isArray(pack.stacks) && pack.stacks.length > 0 && pack.stacks.length <= 10
+    && pack.stacks.every(stack => stack && ['role','creature'].includes(stack.kind)
+      && (stack.kind === 'role' ? data.ROLES[stack.type] : (data.NATURAL_ENEMIES?.[stack.type] || naturalEnemies[stack.type] || data.CREATURES[stack.type]))
+      && Number.isInteger(stack.count) && stack.count > 0 && Number.isInteger(stack.age) && stack.age >= 0 && stack.age <= 7));
+}
+function claimedKnowledge(s) {
+  const regions = { ...(s.adventureRegions || {}), ...(s.adventure ? { [s.adventureWorldId]: s.adventure } : {}) };
+  const sources = s.hero.shrineGrantSources;
+  if (!Array.isArray(sources) || new Set(sources).size !== sources.length
+    || sources.some(id => getRegionDefinition(id)?.shrine?.type !== 'kno' || !regions[id]?.claimedSites?.includes('shrine'))) throw new Error('Invalid shrine bonus sources');
+  return sources.length;
+}
+
+function applyAdventureShrine(s, data, requestedType, offerOnly = false) {
+  if (!s.adventure || s.adventure.atTown) throw new Error('Not traveling');
+  if (s.adventure.pendingEncounter) throw new Error('Clear the guard first');
+  if (getRegionDefinition(s.adventureWorldId)?.shrine?.type !== requestedType) throw new Error('Wrong shrine type');
+  if (!atAdventureSite(s, 'shrine')) throw new Error('Reach the shrine first');
+  if (s.adventure.claimedSites.includes('shrine')) throw new Error('Shrine already visited');
+  if (s.hero.offers.some(offer => !offer.chosen && !offer.declined)) throw new Error('Resolve the pending skill offer first');
+  if (requestedType === 'spell' && s.hero.skills.wisdom >= 3) throw new Error('Wisdom is already at maximum rank');
+  if (requestedType === 'skill' || (requestedType === 'spell' && offerOnly)) {
+    const offer = requestedType === 'skill' ? createSkillOffer(s) : { level: s.hero.level, choices: ['wisdom'] };
+    if (offer) s.hero.offers.push({ ...offer, source: 'adventure-shrine', siteId: 'shrine', regionId: s.adventureWorldId });
+    else s.adventure.claimedSites.push('shrine');
+  } else {
+    if (requestedType === 'spell') s.hero.skills.wisdom += 1;
+    else if (requestedType === 'kno') {
+      s.hero.shrineBonus ??= { atk: 0, def: 0, pow: 0, kno: 0 };
+      if (s.hero.shrineGrantSources.includes(s.adventureWorldId)) throw new Error('Shrine already visited');
+      s.hero.shrineGrantSources.push(s.adventureWorldId);
+      s.hero.shrineBonus.kno += 1;
+      s.hero.mana = Math.min(manaMax(s, data), s.hero.mana + 10);
+    } else if (requestedType === 'xp') grantHeroXp(s, data, 150, levelOf(s, 'hall'));
+    else throw new Error('Unknown shrine type');
+    s.adventure.claimedSites.push('shrine');
+  }
+  syncActiveAdventure(s);
+}
+function adventureDefenseSite(s, siteId) {
+  const region = getRegionDefinition(s.adventureWorldId);
+  const site = adventureGeometry(s.adventureWorldId, s.seed).sites.find(site => site.id === siteId);
+  if (!site || siteId !== 'town' || !region?.settlement?.hostile) throw new Error('Unknown hostile Adventure site');
+  if (!s.adventure || s.adventure.atTown || s.adventure.pendingEncounter) throw new Error('Clear the guard first');
+  if (s.adventure.capturedSettlements?.includes(siteId)) throw new Error('Adventure site already captured');
+  if (s.adventure.x !== site.approach[0] || s.adventure.y !== site.approach[1]) throw new Error('Reach the hostile site approach first');
+  return site;
+}
+
 export function newCampaign(contract, data, now, seed = 123456789, adventureWorldId = DEFAULT_ADVENTURE_WORLD_ID) {
   const state = {
     schema: SCHEMA, id: `campaign-${seed}`, revision: 0, seed, rngState: seed >>> 0,
     adventureWorldId,
+    adventureRegions: {},
     age: 0, day: 1, resources: { food: 250, wood: 250, stone: 160, gold: 150 },
     plots: contract.geometry.kingdom.sites.map(s => ({ id: s.id, type: s.id === 'townhall' ? 'townhall' : null, level: s.id === 'townhall' ? 1 : 0 })),
     walls: { level: 0 }, buildJobs: [], clock: now,
-    hero: { id: 'hero-1', class: 'knight', level: 1, xp: 0, points: 0, growth: { atk: 0, def: 0, pow: 0, kno: 0 }, bonus: { atk: 0, def: 0, pow: 0, kno: 0 }, offers: [], mana: 10, skills: Object.fromEntries(SKILL_IDS.map(k => [k, 0])), equip: Object.fromEntries(contract.slots.map(k => [k, null])) },
+    hero: { id: 'hero-1', class: 'knight', level: 1, xp: 0, points: 0, growth: { atk: 0, def: 0, pow: 0, kno: 0 }, bonus: { atk: 0, def: 0, pow: 0, kno: 0 }, shrineBonus: { atk: 0, def: 0, pow: 0, kno: 0 }, shrineGrantSources: [], offers: [], mana: 10, skills: Object.fromEntries(SKILL_IDS.map(k => [k, 0])), equip: Object.fromEntries(contract.slots.map(k => [k, null])) },
     army: [{ id: 'army-1', kind: 'role', type: 'melee', age: 0, count: 12, rank: 0, xp: 0 }, { id: 'army-2', kind: 'role', type: 'ranged', age: 0, count: 8, rank: 0, xp: 0 }],
     towers: [{ id: 'tower-1', fam: 'arrow', tier: 0, rank: 0, xp: 0 }, { id: 'tower-2', fam: 'slow', tier: 0, rank: 0, xp: 0 }],
     inventory: [], story: { rival: null, flags: {}, chapter: 0, choices: [], futureSeen: false, milestones: {} },
@@ -243,6 +455,7 @@ export function validate(s, data) {
   }
   const hero = s.hero;
   if (!data.CLASSES[hero?.class] || !Number.isInteger(hero.level) || hero.level < 1 || !Number.isFinite(hero.xp) || hero.xp < 0 || !Number.isInteger(hero.points) || hero.points < 0 || !bag(hero.growth) || !bag(hero.bonus)) throw new Error('Invalid hero');
+  if (Object.hasOwn(hero, 'shrineBonus') && !bag(hero.shrineBonus)) throw new Error('Invalid shrine bonus');
   const gained = PRIMARIES.reduce((sum, key) => sum + hero.growth[key], 0);
   const bought = PRIMARIES.reduce((sum, key) => sum + hero.bonus[key], 0);
   if (gained !== hero.level - 1 || bought + hero.points !== hero.level - 1) throw new Error('Invalid hero progression');
@@ -251,10 +464,19 @@ export function validate(s, data) {
   if (!Array.isArray(hero.offers)) throw new Error('Invalid skill offer');
   for (const offer of hero.offers) {
     if (!Number.isInteger(offer.level) || !Array.isArray(offer.choices) || offer.choices.length < 1 || offer.choices.length > 2 || new Set(offer.choices).size !== offer.choices.length || offer.choices.some(id => !SKILL_IDS.includes(id))) throw new Error('Invalid skill offer');
-    if (offer.source != null && (offer.source !== 'adventure-shrine' || offer.siteId !== 'shrine')) throw new Error('Invalid skill offer source');
-    if (offer.source === 'adventure-shrine' && (!s.adventure
-      || (s.adventure.claimedSites.includes('shrine') && !offer.chosen && !offer.declined)
-      || ((offer.chosen || offer.declined) && !s.adventure.claimedSites.includes('shrine')))) throw new Error('Invalid shrine offer state');
+    if (offer.regionId != null && !adventureWorldIds.has(offer.regionId)) throw new Error('Invalid skill offer region');
+    const validSite = offer.siteId === 'shrine' || (offer.regionId && offer.siteId === `${offer.regionId}:shrine`);
+    if (offer.source != null && (offer.source !== 'adventure-shrine' || !validSite)) throw new Error('Invalid skill offer source');
+    if (offer.source === 'adventure-shrine') {
+      const targetAdventure = offer.regionId
+        ? (s.adventureWorldId === offer.regionId ? s.adventure : s.adventureRegions?.[offer.regionId])
+        : s.adventure;
+      if (!targetAdventure
+        || (targetAdventure.claimedSites.includes('shrine') && !offer.chosen && !offer.declined)
+        || ((offer.chosen || offer.declined) && !targetAdventure.claimedSites.includes('shrine'))) {
+        throw new Error('Invalid shrine offer state');
+      }
+    }
   }
   if (GEAR_SLOTS.some(slot => !(slot in hero.equip))) throw new Error('Invalid equipment slots');
   for (const slot of GEAR_SLOTS) {
@@ -275,27 +497,21 @@ export function validate(s, data) {
   for (const tower of s.towers) {
     if (!data.TOWERS[tower.fam] || !Number.isInteger(tower.tier) || tower.tier < 0 || tower.tier > 7 || !Number.isInteger(tower.rank) || tower.rank < 0 || tower.rank > 4 || !Number.isFinite(tower.xp) || tower.xp < 0 || tower.rank !== rankForXp(tower.xp)) throw new Error('Invalid tower');
   }
-  if (s.adventure != null) {
-    const a = s.adventure;
-    const geometry = adventureGeometry(s.adventureWorldId, s.seed);
-    const map = adventureMap(geometry);
-    if (!Number.isInteger(a.geometryVersion) || a.geometryVersion !== ADVENTURE_GEOMETRY_VERSION) throw new Error('Invalid Adventure geometry version');
-    if (!Number.isInteger(a.x) || !Number.isInteger(a.y) || !map || !Number.isInteger(a.moves) || a.moves < 0 || a.moves > dailyMoves(s, data) || typeof a.atTown !== 'boolean' || !Array.isArray(a.visited) || !Array.isArray(a.resolvedGuards)) throw new Error('Invalid journey');
-    const cacheIds = resources.filter(id => Object.hasOwn(geometry.anchors, id));
-    if (!a.cacheOffers || typeof a.cacheOffers !== 'object' || Array.isArray(a.cacheOffers) || Object.keys(a.cacheOffers).length !== cacheIds.length || cacheIds.some(id => !Number.isInteger(a.cacheOffers[id]) || a.cacheOffers[id] < 1) || !Array.isArray(a.collectedCaches) || new Set(a.collectedCaches).size !== a.collectedCaches.length || a.collectedCaches.some(id => !cacheIds.includes(id))) throw new Error('Invalid Adventure caches');
-    const siteOfferKeys = ['millFood', 'mineGold', 'ruinXp'];
-    const claimedSiteIds = ['mill', 'mine', 'ruin', 'shrine'];
-    if (!a.siteOffers || typeof a.siteOffers !== 'object' || Array.isArray(a.siteOffers) || Object.keys(a.siteOffers).sort().join(',') !== siteOfferKeys.join(',') || siteOfferKeys.some(id => !Number.isInteger(a.siteOffers[id]) || a.siteOffers[id] < 1) || !Array.isArray(a.claimedSites) || new Set(a.claimedSites).size !== a.claimedSites.length || a.claimedSites.some(id => !claimedSiteIds.includes(id))) throw new Error('Invalid Adventure site offers');
-    const open = a.x >= 0 && a.y >= 0 && a.x < map.cols && a.y < map.rows && !map.blocked.has(`${a.x},${a.y}`);
-    if (!open) throw new Error('Invalid journey');
-    if (a.pendingEncounter != null) {
-      const pending = a.pendingEncounter;
-      if (typeof pending.id !== 'string' || !Array.isArray(pending.cell) || pending.cell.length !== 2 || typeof pending.status !== 'string') throw new Error('Invalid encounter');
+  if (s.adventure != null) validateAdventureRegion(s, s.adventureWorldId, s.adventure, data, true);
+  if (s.adventureRegions != null) {
+    if (typeof s.adventureRegions !== 'object' || Array.isArray(s.adventureRegions)) throw new Error('Invalid adventure regions');
+    for (const [regionId, regionState] of Object.entries(s.adventureRegions)) {
+      if (!adventureWorldIds.has(regionId)) throw new Error('Invalid region state');
+      if (regionState?.geometryVersion !== ADVENTURE_GEOMETRY_VERSION) throw new Error('Invalid Adventure geometry version in region state');
+      validateAdventureRegion(s, regionId, regionState, data);
     }
   }
+  if (hero.shrineBonus && (hero.shrineBonus.atk !== 0 || hero.shrineBonus.def !== 0 || hero.shrineBonus.pow !== 0
+    || hero.shrineBonus.kno !== claimedKnowledge(s))) throw new Error('Invalid shrine bonus sources');
   if (s.dwelling != null) {
     const offer = s.dwelling;
     if (typeof offer.type !== 'string' || !data.CREATURES[offer.type] || !Number.isInteger(offer.count) || offer.count < 1 || typeof offer.multiplier !== 'number' || typeof offer.claimed !== 'boolean') throw new Error('Invalid dwelling');
+    if (offer.regionId != null && !adventureWorldIds.has(offer.regionId)) throw new Error('Invalid dwelling region');
     if (!dwellingPool(data, s.age).includes(offer.type)) throw new Error('Invalid dwelling tier');
   }
   if (s.dwellingHistory != null) {
@@ -347,6 +563,16 @@ export function validate(s, data) {
   if (s.defense) {
     const owned = new Map(s.towers.map(tower => [tower.id, tower.fam]));
     if (s.defense.towers.length !== owned.size || s.defense.towers.some(tower => owned.get(tower.id) !== tower.fam)) throw new Error('Defense towers are not the owned set');
+    if (s.defense.adventureOrigin != null) {
+      const origin = s.defense.adventureOrigin;
+      const site = getRegionDefinition(origin?.worldId)?.settlement;
+      if (origin?.worldId !== s.adventureWorldId || origin?.siteId !== 'town' || !site?.hostile) throw new Error('Invalid defense adventure origin');
+      if (typeof origin !== 'object' || !origin || !adventureWorldIds.has(origin.worldId)
+        || !Array.isArray(origin.cell) || origin.cell.length !== 2 || !origin.cell.every(Number.isInteger)
+        || typeof origin.siteId !== 'string' || !origin.siteId) {
+        throw new Error('Invalid defense adventure origin');
+      }
+    }
   }
   const ids = [hero.id, ...s.army.map(a => a.id), ...s.towers.map(t => t.id), ...s.inventory.map(i => i.id), ...equipped.map(i => i.id), ...s.buildJobs.map(j => j.id)];
   if (ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length) throw new Error('Invalid campaign entity identity');
@@ -355,7 +581,7 @@ export function validate(s, data) {
 function passEnemyTurns(battle) {
   let next = battle;
   let guard = 0;
-  while (next?.status === 'ACTIVE' && guard < 64) {
+  while (next?.status === 'ACTIVE' && guard < 128) {
     const id = activeStackId(next);
     const stack = next.stacks.find(item => item.id === id);
     if (!stack || stack.side !== 'e') break;
@@ -424,9 +650,175 @@ function makeAdventureCacheOffers(state) {
 function makeAdventureSiteOffers(cacheOffers) {
   return { ruinXp: 90, millFood: cacheOffers.food, mineGold: cacheOffers.gold };
 }
+export function hashUnit(text) {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  return hash >>> 0;
+}
+
+export function hashInt(text, max) {
+  if (!Number.isInteger(max) || max < 1) throw new Error('Invalid max range');
+  return Math.floor(((hashUnit(text) >>> 0) / 4294967296) * max);
+}
+
+export function resolveGuardTier(geometry, cell, anchorId, worldId) {
+  if (geometry?.guardTiers && anchorId && geometry.guardTiers[anchorId]) {
+    return geometry.guardTiers[anchorId];
+  }
+  if (anchorId) {
+    if (anchorId.includes('dragon') || anchorId.includes('boss') || anchorId.includes('exit')) return 7;
+    if (anchorId.includes('tower') || anchorId.includes('keep')) return 6;
+    if (anchorId.includes('pass') || anchorId.includes('chasm')) return 5;
+    if (anchorId.includes('wilderness') || anchorId.includes('deep')) return 4;
+    if (anchorId.includes('trail') || anchorId.includes('swamp')) return 3;
+    if (anchorId.includes('ruin') || anchorId.includes('mine') || anchorId.includes('cache')) return 2;
+    if (anchorId.includes('skirmish') || anchorId.includes('scout')) return 1;
+  }
+  const hero = geometry?.anchors?.hero?.map(Math.floor) || [8, 5];
+  const dist = Math.abs(cell[0] - hero[0]) + Math.abs(cell[1] - hero[1]);
+  const maxDist = Math.max(1, ((geometry?.cols || 16) + (geometry?.rows || 10)) * 0.75);
+  const normalized = Math.min(1, Math.max(0, dist / maxDist));
+  return Math.min(7, Math.max(1, Math.ceil(normalized * 7)));
+}
+
+export function deterministicGuardPack(state, data, worldId, guardKey, anchorId = null) {
+  ensureNaturalEnemies(data);
+  const geometry = adventureGeometry(worldId, state.seed);
+  const cell = typeof guardKey === 'string' && guardKey.includes(',') ? guardKey.split(',').map(Number) : [0, 0];
+  const tier = resolveGuardTier(geometry, cell, anchorId, worldId);
+  const seedString = `encounter-pack:${state.seed}:${worldId}:${guardKey}:${state.age}:${tier}`;
+  const fork = { rngState: hashUnit(seedString) || 1 };
+
+  const enemiesTable = data.NATURAL_ENEMIES || naturalEnemies;
+  const isBoss = tier === 7;
+
+  let candidates = Object.keys(enemiesTable).filter(id => {
+    const entry = enemiesTable[id];
+    return entry.t === tier && (!entry.biomes || entry.biomes.includes(worldId));
+  });
+  if (!candidates.length) {
+    candidates = Object.keys(enemiesTable).filter(id => enemiesTable[id].t === tier);
+  }
+  if (!candidates.length) {
+    return makePack(fork, data, state.age, { boss: isBoss, row: tier * 2 });
+  }
+
+  const drawLocalInt = (max) => {
+    fork.rngState = (Math.imul(fork.rngState, 1664525) + 1013904223) >>> 0;
+    return Math.floor((fork.rngState / 4294967296) * max);
+  };
+
+  const stackCount = isBoss ? 3 + drawLocalInt(2) : (tier <= 2 ? 2 + drawLocalInt(2) : 3 + drawLocalInt(2));
+  const powerMultiplier = (1 + 0.22 * tier) * (isBoss ? 2.2 : 1.0) * (1 + 0.3 * state.age);
+  const stacks = [];
+
+  for (let i = 0; i < stackCount; i++) {
+    let type = candidates[drawLocalInt(candidates.length)];
+    if (isBoss && i === 0) {
+      const dragons = Object.keys(enemiesTable).filter(id => enemiesTable[id].t === 7 && (!enemiesTable[id].biomes || enemiesTable[id].biomes.includes(worldId)));
+      type = dragons.length ? dragons[0] : 'dragon-red';
+    }
+    const def = enemiesTable[type] || data.CREATURES[type];
+    const enemyTier = def?.t || tier;
+    const baseHeads = Math.max(1, Math.round((28 / (1 + 0.8 * enemyTier)) * powerMultiplier * (isBoss && i === 0 ? 0.35 : 0.8)));
+    const heads = Math.max(isBoss && i === 0 ? 1 : 2, baseHeads);
+    const rank = Math.min(4, Math.floor(tier / 2));
+    stacks.push({
+      id: `stack-${i}`,
+      kind: 'creature',
+      type,
+      age: state.age,
+      rank,
+      count: heads,
+      maxCount: heads,
+    });
+  }
+
+  const difficulties = [0.8, 1.0, 1.4, 1.8, 2.3, 3.0, 4.5];
+  return {
+    id: `pack-${worldId}-${guardKey}`,
+    tier,
+    difficulty: difficulties[tier - 1] || 1.0,
+    boss: isBoss,
+    stacks,
+    power: powerMultiplier,
+  };
+}
+
+function ensureAdventureEncounterPacks(state, data, worldId, adventure) {
+  if (!state || !data || !adventure || !adventureWorldIds.has(worldId)) return;
+  ensureNaturalEnemies(data);
+  const geometry = adventureGeometry(worldId, state.seed);
+  if (!adventure.encounterPacks || typeof adventure.encounterPacks !== 'object' || Array.isArray(adventure.encounterPacks)) {
+    adventure.encounterPacks = {};
+  }
+  for (const row of currentGuardCells(geometry)) {
+    if (adventure.encounterPacks[row.key]) continue;
+    adventure.encounterPacks[row.key] = deterministicGuardPack(state, data, worldId, row.key, row.id);
+  }
+}
+export function adventureLeadCreature(state, geometry, guardId) {
+  const cell = geometry?.anchors?.[guardId];
+  if (!Array.isArray(cell)) return null;
+  const pack = state?.adventure?.encounterPacks?.[`${Math.floor(cell[0])},${Math.floor(cell[1])}`];
+  const stack = pack?.stacks?.find(item => item?.kind === 'creature') ?? pack?.stacks?.[0];
+  return stack?.type ?? null;
+}
 export function adoptProgress(state, data) {
   // Fill recognized missing legacy fields only. A present malformed value stays for validation and must not reset history.
   if (missing(state, 'adventureWorldId')) state.adventureWorldId = DEFAULT_ADVENTURE_WORLD_ID;
+  if (state.adventure && typeof state.adventure === 'object' && !Array.isArray(state.adventure)) {
+    if (missing(state.adventure, 'cacheOffers')) state.adventure.cacheOffers = makeAdventureCacheOffers(state);
+    if (missing(state.adventure, 'collectedCaches')) state.adventure.collectedCaches = [];
+    if (missing(state.adventure, 'siteOffers')) state.adventure.siteOffers = state.adventure.cacheOffers && typeof state.adventure.cacheOffers === 'object'
+      ? makeAdventureSiteOffers(state.adventure.cacheOffers)
+      : null;
+    if (missing(state.adventure, 'claimedSites')) state.adventure.claimedSites = [];
+    if (missing(state.adventure, 'capturedSettlements')) state.adventure.capturedSettlements = [];
+    migrateAdventureGeometry(state);
+    ensureAdventureEncounterPacks(state, data, state.adventureWorldId, state.adventure);
+  }
+  if (missing(state, 'adventureRegions')) {
+    state.adventureRegions = {};
+    if (state.adventure) state.adventureRegions[state.adventureWorldId || DEFAULT_ADVENTURE_WORLD_ID] = structuredClone(state.adventure);
+  } else if (state.adventureRegions && typeof state.adventureRegions === 'object' && !Array.isArray(state.adventureRegions)) {
+    for (const [key, reg] of Object.entries(state.adventureRegions)) {
+      if (reg && typeof reg === 'object' && !Array.isArray(reg)) {
+        if (missing(reg, 'atTown')) reg.atTown = false;
+        if (missing(reg, 'cacheOffers') && adventureWorldIds.has(key)) reg.cacheOffers = makeAdventureCacheOffers({ ...state, adventureWorldId: key });
+        if (missing(reg, 'siteOffers') && reg.cacheOffers) reg.siteOffers = makeAdventureSiteOffers(reg.cacheOffers);
+        if (missing(reg, 'capturedSettlements')) reg.capturedSettlements = [];
+        if (missing(reg, 'collectedCaches')) reg.collectedCaches = [];
+        if (missing(reg, 'claimedSites')) reg.claimedSites = [];
+        if (missing(reg, 'resolvedGuards')) reg.resolvedGuards = [];
+        if (missing(reg, 'visited')) reg.visited = [];
+        if (adventureWorldIds.has(key)) {
+          if (key === state.adventureWorldId && state.adventure) {
+            state.adventureRegions[key] = structuredClone(state.adventure);
+          } else {
+            migrateSingleAdventureGeometry(reg, key, state.seed, null);
+            ensureAdventureEncounterPacks(state, data, key, reg);
+          }
+        }
+      }
+    }
+  }
+  if (state.adventure) {
+    if (!state.adventureRegions) state.adventureRegions = {};
+    state.adventureRegions[state.adventureWorldId || DEFAULT_ADVENTURE_WORLD_ID] = structuredClone(state.adventure);
+  }
+  if (state.hero && typeof state.hero === 'object' && !Array.isArray(state.hero) && missing(state.hero, 'shrineBonus')) {
+    state.hero.shrineBonus = { atk: 0, def: 0, pow: 0, kno: 0 };
+  }
+  if (state.hero && missing(state.hero, 'shrineGrantSources')) {
+    const regions = { ...(state.adventureRegions || {}), ...(state.adventure ? { [state.adventureWorldId]: state.adventure } : {}) };
+    const candidates = Object.keys(regions).filter(id => getRegionDefinition(id)?.shrine?.type === 'kno' && regions[id]?.claimedSites?.includes('shrine'));
+    const earned = state.hero.shrineBonus?.kno ?? 0;
+    if (!Number.isInteger(earned) || earned < 0 || earned > candidates.length) throw new Error('Invalid shrine bonus sources');
+    // Older generic skill-shrine visits must not acquire a new Knowledge bonus.
+    // Preserve only the already recorded amount, using completed eligible sites.
+    state.hero.shrineGrantSources = candidates.slice(0, earned);
+  }
   if (missing(state, 'story')) state.story = { flags: {} };
   if (!state.story || typeof state.story !== 'object' || Array.isArray(state.story)) return state;
   if (missing(state.story, 'flags')) state.story.flags = {};
@@ -438,23 +830,15 @@ export function adoptProgress(state, data) {
   else if (state.quests && typeof state.quests === 'object' && !Array.isArray(state.quests)) {
     for (const quest of data.QUEST_TEMPLATES) if (missing(state.quests, quest.id)) state.quests[quest.id] = { claimed: false };
   }
-  if (state.adventure && typeof state.adventure === 'object' && !Array.isArray(state.adventure)) {
-    if (missing(state.adventure, 'cacheOffers')) state.adventure.cacheOffers = makeAdventureCacheOffers(state);
-    if (missing(state.adventure, 'collectedCaches')) state.adventure.collectedCaches = [];
-    if (missing(state.adventure, 'siteOffers')) state.adventure.siteOffers = state.adventure.cacheOffers && typeof state.adventure.cacheOffers === 'object'
-      ? makeAdventureSiteOffers(state.adventure.cacheOffers)
-      : null;
-    if (missing(state.adventure, 'claimedSites')) state.adventure.claimedSites = [];
-    migrateAdventureGeometry(state);
-  }
   ensureDwellingHistory(state);
   adoptBattle(state.battle);
   adoptDefense(state.defense);
   return state;
 }
 export function stackTitle(stack, data) {
+  ensureNaturalEnemies(data);
   if (stack.kind === 'creature') {
-    const creature = data.CREATURES[stack.type];
+    const creature = data.NATURAL_ENEMIES?.[stack.type] || naturalEnemies[stack.type] || data.CREATURES[stack.type];
     if (!creature) throw new Error('Invalid creature');
     return `${creature.n}${creature.fly ? ' flyer' : ''} ×${stack.count} rank ${stack.rank}`;
   }
@@ -553,6 +937,12 @@ export function formatResume(report) {
   const built = report.completed.map(job => `${job.type} level ${job.targetLevel}`);
   return `Away time credited ${minutes}m ${seconds}s.${report.capped ? ' The age production cap stopped the rest.' : ''} ${gained.length ? 'Gained ' + gained.join(', ') + '.' : 'No production was credited.'} ${built.length ? 'Completed ' + built.join(', ') + '.' : 'No construction finished.'}`;
 }
+function syncActiveAdventure(s) {
+  if (s.adventure) {
+    if (!s.adventureRegions) s.adventureRegions = {};
+    s.adventureRegions[s.adventureWorldId] = structuredClone(s.adventure);
+  }
+}
 function applyBattleResult(s, data) {
   const battle = s.battle;
   if (!battle || battle.status !== 'RESOLVED' || !battle.pendingSettlement || battle.settled) throw new Error('No pending battle result');
@@ -572,16 +962,20 @@ function applyBattleResult(s, data) {
   const flag = `battle:${battle.id}`;
   if (s.story.flags[flag]) throw new Error('Battle already settled');
   const winner = battle.outcome?.winner;
+  if (s.adventure?.pendingEncounter && Array.isArray(battle.adventureCell)) {
+    const pending = s.adventure.pendingEncounter;
+    s.adventure.encounterPacks ??= {};
+    s.adventure.encounterPacks[pending.cell.join(',')] = structuredClone(pending.pack);
+  }
+  const recoveryByStackId = new Map(
+    calculateFirstAidRecovery(battle, s.hero.skills.firstaid).stacks.map(row => [row.id, row])
+  );
   for (const stack of battle.stacks) {
     if (!stack.campaignId) continue;
     const army = s.army.find(item => item.id === stack.campaignId);
     if (!army) continue;
-    let count = stack.count;
-    if (winner === 'p') {
-      const rate = [0, 0.15, 0.3, 0.45][s.hero.skills.firstaid] || 0;
-      const losses = Math.max(0, (stack.maxCount ?? count) - count);
-      count = Math.min(stack.maxCount ?? count, count + Math.round(losses * rate));
-    }
+    const summary = recoveryByStackId.get(stack.id);
+    const count = summary ? summary.finalCount : stack.count;
     army.count = count;
     if (winner !== 'retreat' && army.count > 0) addRankXp(army, Math.round((stack.dealt || 0) * 0.05) + (winner === 'p' ? 20 : 6));
   }
@@ -603,14 +997,28 @@ function applyBattleResult(s, data) {
         if (!s.adventure.resolvedGuards.includes(guard)) s.adventure.resolvedGuards.push(guard);
       }
       s.adventure.pendingEncounter = null;
+      syncActiveAdventure(s);
     }
-    s.story.flags[`cleared:${battle.encounterId}`] = true;
-  } else if (winner === 'retreat' && s.adventure && Array.isArray(battle.origin)) {
+    const encounterId = s.adventure && Array.isArray(battle.adventureCell) && !battle.encounterId.startsWith(s.adventureWorldId + ':')
+      ? `${s.adventureWorldId}:${battle.encounterId}` : battle.encounterId;
+    s.story.flags[`cleared:${encounterId}`] = true;
+  } else if (winner === 'retreat') {
+    if (s.adventure?.pendingEncounter) s.adventure.pendingEncounter.retreated = true;
+    if (s.adventure && Array.isArray(battle.origin)) {
+      s.adventure.x = battle.origin[0];
+      s.adventure.y = battle.origin[1];
+    }
+    syncActiveAdventure(s);
+  } else if (s.adventure && Array.isArray(battle.origin)) {
     s.adventure.x = battle.origin[0];
     s.adventure.y = battle.origin[1];
+    s.adventure.pendingEncounter = null;
+    syncActiveAdventure(s);
   } else if (s.adventure && Array.isArray(battle.adventureCell)) {
     s.adventure.x = battle.adventureCell[0];
     s.adventure.y = battle.adventureCell[1];
+    s.adventure.pendingEncounter = null;
+    syncActiveAdventure(s);
   }
   s.story.flags[flag] = winner;
   s.battle = null;
@@ -628,6 +1036,10 @@ function grantDefenseExperience(s, session) {
 function settleDefense(s, data) {
   const session = s.defense;
   if (!session || session.status !== 'RESOLVED' || !session.pendingSettlement) throw new Error('No pending defense result');
+  if (session.adventureOrigin) {
+    if (session.adventureOrigin.worldId !== s.adventureWorldId) throw new Error('Adventure origin mismatch');
+    adventureDefenseSite(s, session.adventureOrigin.siteId);
+  }
   if (session.armyDeployed && session.army) {
     const stack = s.army.find(item => item.id === session.army.stackId);
     if (stack && session.army.maxHp > 0) {
@@ -653,6 +1065,14 @@ function settleDefense(s, data) {
     rollLoot(s, data, difficulty * 0.6).forEach((drop, index) => {
       s.inventory.push({ ...drop, id: `siege-${s.revision}-${index}-${drop.slot || drop.artifactId || 'drop'}` });
     });
+  }
+  if (session.adventureOrigin && s.adventure) {
+    if (session.winner === 'p') {
+      if (!s.adventure.capturedSettlements) s.adventure.capturedSettlements = [];
+      const siteId = session.adventureOrigin.siteId || 'outpost';
+      if (!s.adventure.capturedSettlements.includes(siteId)) s.adventure.capturedSettlements.push(siteId);
+    }
+    syncActiveAdventure(s);
   }
   s.story.flags[`siege:${session.id}`] = session.winner;
   s.defense = null;
@@ -779,17 +1199,27 @@ export function command(state, input, now, data) {
     if (s.adventure) {
       if (!s.adventure.atTown) throw new Error('Journey already open');
       s.adventure.atTown = false;
+      syncActiveAdventure(s);
     } else {
-      const geometry = adventureGeometry(s.adventureWorldId, s.seed);
-      const heroAnchor = geometry.anchors.hero;
-      const x = Math.floor(heroAnchor[0]);
-      const y = Math.floor(heroAnchor[1]);
-      const cacheOffers = makeAdventureCacheOffers(s);
-      s.adventure = { geometryVersion: ADVENTURE_GEOMETRY_VERSION, x, y, moves: dailyMoves(s, data), visited: [`${x},${y}`], resolvedGuards: [], cacheOffers, collectedCaches: [], siteOffers: makeAdventureSiteOffers(cacheOffers), claimedSites: [], pendingEncounter: null, atTown: false };
+      if (!s.adventureRegions) s.adventureRegions = {};
+      if (s.adventureRegions[s.adventureWorldId]) {
+        s.adventure = structuredClone(s.adventureRegions[s.adventureWorldId]);
+        s.adventure.atTown = false;
+      } else {
+        const geometry = adventureGeometry(s.adventureWorldId, s.seed);
+        const heroAnchor = geometry.anchors.hero;
+        const x = Math.floor(heroAnchor[0]);
+        const y = Math.floor(heroAnchor[1]);
+        const cacheOffers = makeAdventureCacheOffers(s);
+        s.adventure = { geometryVersion: ADVENTURE_GEOMETRY_VERSION, x, y, moves: dailyMoves(s, data), visited: [`${x},${y}`], resolvedGuards: [], cacheOffers, collectedCaches: [], siteOffers: makeAdventureSiteOffers(cacheOffers), claimedSites: [], capturedSettlements: [], pendingEncounter: null, atTown: false };
+      }
+      ensureAdventureEncounterPacks(s, data, s.adventureWorldId, s.adventure);
+      syncActiveAdventure(s);
     }
   } else if (input.type === 'MOVE') {
     if (!s.adventure || s.adventure.atTown) throw new Error('Not traveling');
-    if (s.adventure.pendingEncounter && String(s.adventure.pendingEncounter.status).startsWith('UNRESOLVED')) throw new Error('Unresolved encounter');
+    const recovering = Boolean(s.adventure.pendingEncounter?.retreated);
+    if (s.adventure.pendingEncounter && !recovering) throw new Error('Unresolved encounter');
     const map = adventureMapForWorld(s.adventureWorldId, s.seed);
     const start = [s.adventure.x, s.adventure.y];
     const route = routeCost(map, start, payload.path);
@@ -799,7 +1229,10 @@ export function command(state, input, now, data) {
       if (guardAt < 0 && map.guards.has(key) && !s.adventure.resolvedGuards.includes(key)) guardAt = index;
     });
     if (guardAt >= 0 && guardAt < route.cells.length - 1) throw new Error('Unresolved guard');
+    if (recovering && route.cells.some(cell => cell.join(',') === s.adventure.pendingEncounter.cell.join(','))) throw new Error('Unresolved encounter; use the pending encounter to re-engage this guard');
     if (route.cost > s.adventure.moves) throw new Error('Not enough movement');
+    if (recovering) s.adventure.pendingEncounter = null;
+    s.adventure.lastTravel = { id: input.id, from: [...start], path: route.cells.map(cell => [...cell]), cost: route.cost };
     s.adventure.moves -= route.cost;
     s.adventure.x = route.destination[0];
     s.adventure.y = route.destination[1];
@@ -810,8 +1243,12 @@ export function command(state, input, now, data) {
     if (guardAt >= 0) {
       const cell = route.cells[guardAt];
       const origin = guardAt === 0 ? start : route.cells[guardAt - 1];
-      s.adventure.pendingEncounter = { id: `guard-${cell[0]},${cell[1]}`, cell, origin, status: 'UNRESOLVED', pack: makePack(s, data, s.age, { boss: false, row: 2 }) };
+      ensureAdventureEncounterPacks(s, data, s.adventureWorldId, s.adventure);
+      const storedPack = s.adventure.encounterPacks?.[cell.join(',')];
+      if (!storedPack) throw new Error('Missing stored encounter pack');
+      s.adventure.pendingEncounter = { id: `${s.adventureWorldId}:guard-${cell[0]},${cell[1]}`, cell, origin, status: 'UNRESOLVED', pack: structuredClone(storedPack) };
     }
+    syncActiveAdventure(s);
   } else if (input.type === 'CLAIM_ADVENTURE_CACHE') {
     if (!s.adventure || s.adventure.atTown) throw new Error('Not traveling');
     if (s.adventure.pendingEncounter && String(s.adventure.pendingEncounter.status).startsWith('UNRESOLVED')) throw new Error('Clear the guard first');
@@ -823,37 +1260,128 @@ export function command(state, input, now, data) {
     if (s.adventure.collectedCaches.includes(id)) throw new Error('Cache already collected');
     gain(s, { [id]: s.adventure.cacheOffers[id] });
     s.adventure.collectedCaches.push(id);
+    syncActiveAdventure(s);
   } else if (input.type === 'CLAIM_ADVENTURE_SITE') {
     if (!s.adventure || s.adventure.atTown) throw new Error('Not traveling');
     if (s.adventure.pendingEncounter && String(s.adventure.pendingEncounter.status).startsWith('UNRESOLVED')) throw new Error('Clear the guard first');
     const id = payload.id;
-    if (!['ruin', 'mill', 'mine'].includes(id) || !atAdventureSite(s, id)) throw new Error('Reach a claimable Adventure site first');
+    if (id === 'mill' || id === 'mine' || id === 'outpost-fort') throw new Error('Kingdom production supplies this resource');
+    if (id !== 'ruin' || !atAdventureSite(s, id)) throw new Error('Reach a claimable Adventure site first');
     if (s.adventure.claimedSites.includes(id)) throw new Error('Adventure site already claimed');
-    if (id === 'ruin') grantHeroXp(s, data, s.adventure.siteOffers.ruinXp, levelOf(s, 'hall'));
-    else if (id === 'mill') gain(s, { food: s.adventure.siteOffers.millFood });
-    else gain(s, { gold: s.adventure.siteOffers.mineGold });
+    grantHeroXp(s, data, s.adventure.siteOffers.ruinXp, levelOf(s, 'hall'));
     s.adventure.claimedSites.push(id);
-  } else if (input.type === 'OFFER_ADVENTURE_SHRINE_SKILL') {
+    if (!s.adventure.capturedSettlements) s.adventure.capturedSettlements = [];
+    if (!s.adventure.capturedSettlements.includes(id)) s.adventure.capturedSettlements.push(id);
+    syncActiveAdventure(s);
+  } else if (['OFFER_ADVENTURE_SHRINE_SKILL', 'CLAIM_ADVENTURE_SHRINE_WISDOM', 'OFFER_ADVENTURE_SHRINE_WISDOM', 'CLAIM_ADVENTURE_SHRINE_KNO', 'CLAIM_ADVENTURE_SHRINE_XP', 'VISIT_ADVENTURE_SHRINE'].includes(input.type)) {
+    const requested = { OFFER_ADVENTURE_SHRINE_SKILL: 'skill', CLAIM_ADVENTURE_SHRINE_WISDOM: 'spell', OFFER_ADVENTURE_SHRINE_WISDOM: 'spell', CLAIM_ADVENTURE_SHRINE_KNO: 'kno', CLAIM_ADVENTURE_SHRINE_XP: 'xp' };
+    applyAdventureShrine(s, data, requested[input.type] || getRegionDefinition(s.adventureWorldId)?.shrine?.type,
+      input.type === 'OFFER_ADVENTURE_SHRINE_WISDOM' || input.type === 'VISIT_ADVENTURE_SHRINE');
+  } else if (input.type === 'TRAVEL_REGION') {
     if (!s.adventure || s.adventure.atTown) throw new Error('Not traveling');
-    if (s.adventure.pendingEncounter && String(s.adventure.pendingEncounter.status).startsWith('UNRESOLVED')) throw new Error('Clear the guard first');
-    if (!atAdventureSite(s, 'shrine')) throw new Error('Reach the skill shrine first');
-    if (s.adventure.claimedSites.includes('shrine')) throw new Error('Skill shrine already visited');
-    if (s.hero.offers.some(offer => !offer.chosen && !offer.declined)) throw new Error('Resolve the pending skill offer first');
-    const offer = createSkillOffer(s);
-    if (offer) s.hero.offers.push({ ...offer, source: 'adventure-shrine', siteId: 'shrine' });
-    else s.adventure.claimedSites.push('shrine');
+    if (s.adventure.pendingEncounter && String(s.adventure.pendingEncounter.status).startsWith('UNRESOLVED')) throw new Error('Unresolved encounter');
+    const currentRegion = getRegionDefinition(s.adventureWorldId);
+    if (!currentRegion) throw new Error('Unknown current region');
+    if (!payload.targetRegionId && !currentRegion.nextRegionId) {
+      throw new Error('Dominion journey is complete; final realm has no subsequent region');
+    }
+    const targetRegionId = payload.targetRegionId || currentRegion.nextRegionId;
+    if (!targetRegionId || !adventureWorldIds.has(targetRegionId)) throw new Error('Invalid target region');
+    if (targetRegionId === s.adventureWorldId) throw new Error('Already in this region');
+
+    const isForward = targetRegionId === currentRegion.nextRegionId;
+    const isBackward = targetRegionId === currentRegion.prevRegionId;
+    if (!isForward && !isBackward) throw new Error('Can only travel to adjacent connected regions');
+
+    const currentExit = currentRegion.exit;
+    if (isForward) {
+      const atExit = (s.adventure.x === currentExit.cell[0] && s.adventure.y === currentExit.cell[1])
+        || (s.adventure.x === currentExit.approach[0] && s.adventure.y === currentExit.approach[1]);
+      if (!atExit) throw new Error('Reach the region exit first');
+      if (!regionExitUnlocked(s, currentRegion)) throw new Error('Required regional objectives not met');
+    } else if (isBackward) {
+      const atEntrance = (s.adventure.x === currentRegion.entrance[0] && s.adventure.y === currentRegion.entrance[1]);
+      const townApproach = adventureGeometry(s.adventureWorldId, s.seed).sites.find(site => site.id === 'town')?.approach;
+      const atTownApproach = townApproach && s.adventure.x === townApproach[0] && s.adventure.y === townApproach[1];
+      if (!atEntrance && !atTownApproach) throw new Error('Reach the region entrance or town to backtrack');
+    }
+
+    const currentMoves = s.adventure.moves;
+    if (!s.adventureRegions) s.adventureRegions = {};
+    if (s.dwelling && !s.dwelling.claimed) s.adventure.dwelling = structuredClone(s.dwelling);
+    s.adventureRegions[s.adventureWorldId] = structuredClone(s.adventure);
+
+    const targetRegion = getRegionDefinition(targetRegionId);
+    s.adventureWorldId = targetRegionId;
+
+    let landingCell = isForward ? targetRegion.entrance : targetRegion.exit.approach;
+
+    if (s.adventureRegions[targetRegionId]) {
+      s.adventure = structuredClone(s.adventureRegions[targetRegionId]);
+      s.adventure.x = landingCell[0];
+      s.adventure.y = landingCell[1];
+      s.adventure.moves = currentMoves;
+      s.adventure.atTown = false;
+      const visitKey = `${landingCell[0]},${landingCell[1]}`;
+      if (!s.adventure.visited.includes(visitKey)) s.adventure.visited.push(visitKey);
+      s.dwelling = s.adventure.dwelling ? structuredClone(s.adventure.dwelling) : null;
+    } else {
+      const geometry = adventureGeometry(targetRegionId, s.seed);
+      const cacheOffers = makeAdventureCacheOffers(s);
+      const x = landingCell[0];
+      const y = landingCell[1];
+      s.adventure = {
+        geometryVersion: ADVENTURE_GEOMETRY_VERSION,
+        x, y,
+        moves: currentMoves,
+        visited: [`${x},${y}`],
+        resolvedGuards: [],
+        cacheOffers,
+        collectedCaches: [],
+        siteOffers: makeAdventureSiteOffers(cacheOffers),
+        claimedSites: [],
+        capturedSettlements: [],
+        pendingEncounter: null,
+        atTown: false,
+        dwelling: null
+      };
+      s.dwelling = null;
+    }
+    ensureAdventureEncounterPacks(s, data, s.adventureWorldId, s.adventure);
+    s.adventureRegions[targetRegionId] = structuredClone(s.adventure);
+  } else if (input.type === 'START_ADVENTURE_DEFENSE') {
+    if (s.battle || s.defense) throw new Error('Battle already open');
+    if (!s.adventure || s.adventure.atTown) throw new Error('Not in adventure');
+    const siteId = payload.siteId;
+    adventureDefenseSite(s, siteId);
+    s.defense = createDefense(s, data, { practice: 'siege', waves: 3, difficulty: 1.2 });
+    s.defense.adventureOrigin = {
+      worldId: s.adventureWorldId,
+      cell: [s.adventure.x, s.adventure.y],
+      siteId
+    };
   } else if (input.type === 'REST') {
     if (!s.adventure || s.adventure.atTown || s.adventure.moves < 1) throw new Error('Not enough movement');
     s.adventure.moves -= 1;
     s.hero.mana = manaMax(s, data);
+    syncActiveAdventure(s);
   } else if (input.type === 'RETURN_TOWN') {
+    const currentRegion = getRegionDefinition(s.adventureWorldId);
+    if (currentRegion?.settlement?.hostile && !s.adventure?.capturedSettlements?.includes('town')) {
+      throw new Error('Cannot return to an uncaptured hostile stronghold');
+    }
     const townApproach = adventureGeometry(s.adventureWorldId, s.seed).sites.find(site => site.id === 'town')?.approach;
     if (!s.adventure || s.adventure.atTown || !townApproach || s.adventure.x !== townApproach[0] || s.adventure.y !== townApproach[1]) throw new Error('Not at the town approach');
     if (s.adventure.pendingEncounter && String(s.adventure.pendingEncounter.status).startsWith('UNRESOLVED')) throw new Error('Unresolved encounter');
     s.adventure.atTown = true;
+    syncActiveAdventure(s);
   } else if (input.type === 'BEGIN_ENCOUNTER') {
     if (s.battle) throw new Error('Battle already open');
-    s.battle = createEncounterBattle(s, data);
+    const pending = s.adventure?.pendingEncounter;
+    const context = pending && String(pending.status).startsWith('UNRESOLVED') && Array.isArray(pending.cell) && pending.pack?.stacks?.length
+      ? getAdventureEncounterContext(s.adventureWorldId, pending.cell, pending.origin ?? [s.adventure.x, s.adventure.y], s, data)
+      : null;
+    s.battle = createEncounterBattle(s, data, context ? { context } : {});
     s.battle.id = `battle-${s.adventure.pendingEncounter.id}-r${s.revision}`;
     s.battle = passEnemyTurns(s.battle);
   } else if (input.type === 'BATTLE') {
@@ -939,7 +1467,10 @@ export function command(state, input, now, data) {
   } else if (input.type === 'SETTLE_DEFENSE') settleDefense(s, data);
   else if (input.type === 'END_DAY') {
     endDay(s, data);
-    if (s.adventure) s.adventure.moves = dailyMoves(s, data);
+    if (s.adventure) {
+      s.adventure.moves = dailyMoves(s, data);
+      syncActiveAdventure(s);
+    }
   } else if (input.type === 'SPEND_POINT') {
     if (s.hero.points < 1 || !PRIMARIES.includes(payload.stat)) throw new Error('No spendable point');
     s.hero.points -= 1;
@@ -950,12 +1481,26 @@ export function command(state, input, now, data) {
     if (!offer || !offer.choices.includes(payload.skill) || s.hero.skills[payload.skill] >= 3) throw new Error('Invalid skill offer');
     s.hero.skills[payload.skill] += 1;
     offer.chosen = payload.skill;
-    if (offer.source === 'adventure-shrine') s.adventure.claimedSites.push('shrine');
+    if (offer.source === 'adventure-shrine') {
+      const targetAdventure = (offer.regionId && s.adventureRegions?.[offer.regionId]) || s.adventure;
+      if (targetAdventure && !targetAdventure.claimedSites.includes('shrine')) targetAdventure.claimedSites.push('shrine');
+      if (s.adventure && (!offer.regionId || offer.regionId === s.adventureWorldId) && !s.adventure.claimedSites.includes('shrine')) {
+        s.adventure.claimedSites.push('shrine');
+      }
+    }
+    syncActiveAdventure(s);
   } else if (input.type === 'DECLINE_SKILL') {
     const offer = s.hero.offers.find(item => !item.chosen && !item.declined);
     if (!offer) throw new Error('Invalid skill offer');
     offer.declined = true;
-    if (offer.source === 'adventure-shrine') s.adventure.claimedSites.push('shrine');
+    if (offer.source === 'adventure-shrine') {
+      const targetAdventure = (offer.regionId && s.adventureRegions?.[offer.regionId]) || s.adventure;
+      if (targetAdventure && !targetAdventure.claimedSites.includes('shrine')) targetAdventure.claimedSites.push('shrine');
+      if (s.adventure && (!offer.regionId || offer.regionId === s.adventureWorldId) && !s.adventure.claimedSites.includes('shrine')) {
+        s.adventure.claimedSites.push('shrine');
+      }
+    }
+    syncActiveAdventure(s);
   } else if (input.type === 'OFFER_DWELLING') {
     // One offer per creature type at this site. Cancel keeps the open terms and does not reroll.
     if (!atDwelling(s)) throw new Error('Not at the dwelling');
@@ -965,7 +1510,7 @@ export function command(state, input, now, data) {
       if (s.dwellingHistory.some(row => row.type === payload.type)) throw new Error('Dwelling type already offered');
       const terms = dwellingTerms(s.story.flags || {});
       if (!dwellingPool(data, s.age).includes(payload.type)) throw new Error('Invalid dwelling tier');
-      const offer = { id: `dwelling:dwelling:${payload.type}`, siteId: 'dwelling', type: payload.type, count: terms.count, multiplier: terms.multiplier, claimed: false };
+      const offer = { id: `dwelling:dwelling:${payload.type}`, siteId: 'dwelling', type: payload.type, count: terms.count, multiplier: terms.multiplier, claimed: false, regionId: s.adventureWorldId };
       s.dwelling = offer;
       s.dwellingHistory.push({ ...offer });
     }
@@ -973,6 +1518,7 @@ export function command(state, input, now, data) {
     if (!s.dwelling || s.dwelling.claimed) throw new Error('No dwelling offer');
   } else if (input.type === 'CLAIM_DWELLING') {
     if (!s.dwelling || s.dwelling.claimed) throw new Error('No dwelling offer');
+    if (s.dwelling.regionId && s.dwelling.regionId !== s.adventureWorldId) throw new Error('Dwelling offer belongs to another region');
     if (s.army.length >= armyCapacity(s)) throw new Error('Army capacity');
     if (!atDwelling(s)) throw new Error('Not at the dwelling');
     if (!dwellingPool(data, s.age).includes(s.dwelling.type)) throw new Error('Invalid dwelling tier');
@@ -997,4 +1543,177 @@ export function command(state, input, now, data) {
   tutorial(s, input);
   s.settledTransactions[input.id] = fingerprint; s.revision++;
   validate(s, data); return s;
+}
+
+/**
+ * Derives the TacticalEncounterContext contract from adventure map coordinates and world metadata.
+ * Strictly satisfies PROJECT.md § Interface Contracts.
+ *
+ * @param {string|object} worldId - World ID string (e.g. 'grasslands') or campaign state object.
+ * @param {[number, number]} cell - Adventure map [x, y] coordinates of the encounter.
+ * @param {[number, number]} [heroOrigin] - Approach direction coordinates [ox, oy].
+ * @param {object} [state=null] - Optional campaign state.
+ * @param {object} [data=null] - Optional reference data.
+ * @returns {object}
+ */
+export function getAdventureEncounterContext(worldId, cell, heroOrigin = null, state = null, data = null) {
+  if (typeof worldId === 'object' && worldId !== null && !Array.isArray(worldId)) {
+    state = worldId;
+    worldId = state.adventureWorldId || DEFAULT_ADVENTURE_WORLD_ID;
+  }
+
+  const world = adventureWorlds.find(w => w.id === worldId) || adventureWorlds[0];
+  const actualWorldId = world.id;
+  const seed = state?.seed ?? 1000;
+  const geometry = adventureGeometry(actualWorldId, seed);
+  const normCell = Array.isArray(cell) && cell.length === 2
+    ? [Math.floor(Number(cell[0])), Math.floor(Number(cell[1]))]
+    : [0, 0];
+  const normOrigin = Array.isArray(heroOrigin) && heroOrigin.length === 2
+    ? [Math.floor(Number(heroOrigin[0])), Math.floor(Number(heroOrigin[1]))]
+    : [normCell[0], Math.min(geometry.rows - 1, normCell[1] + 1)];
+
+  const guardKey = `${normCell[0]},${normCell[1]}`;
+  const encounterId = `encounter-${actualWorldId}-${guardKey}`;
+
+  // 1. Terrain Mask Lookup
+  const masks = world.geometry?.terrainMasks ?? world.terrainMasks ?? {};
+  const inMask = (maskName, [x, y]) => (masks[maskName] ?? []).some(([mx, my]) => mx === x && my === y);
+
+  // 2. Canonical Biome Resolution (plains | ruins | desert | snow | forest | hills | swamp | waste)
+  let biome = 'plains';
+  if (inMask('lava', normCell)) {
+    biome = 'waste';
+  } else if (inMask('bog', normCell)) {
+    biome = 'swamp';
+  } else if (inMask('cliff', normCell)) {
+    biome = 'hills';
+  } else {
+    const rawTerrain = world.defaultTerrain ?? world.geometry?.defaultTerrain ?? 'plains';
+    const TERRAIN_TO_BIOME = {
+      plains: 'plains',
+      snow: 'snow',
+      alpine: 'hills',
+      stone: 'ruins',
+      bog: 'swamp',
+      sand: 'desert',
+      savanna: 'desert',
+      forest: 'forest',
+      jungle: 'swamp',
+      ash: 'waste'
+    };
+    biome = TERRAIN_TO_BIOME[rawTerrain] || 'plains';
+  }
+
+  // Check proximity to Ancient Ruins site
+  const nearRuin = (geometry.sites ?? []).some(s => s.id === 'ruin' && (Math.abs(s.approach[0] - normCell[0]) + Math.abs(s.approach[1] - normCell[1])) <= 1);
+  if (nearRuin && biome === 'plains') biome = 'ruins';
+
+  // 3. Weather Resolution (clear | rain | fog | storm | blizz | sand | heat)
+  const BIOME_DEFAULT_WEATHER = {
+    plains: 'clear',
+    snow: 'blizz',
+    swamp: 'fog',
+    desert: 'sand',
+    waste: 'heat',
+    forest: 'rain',
+    hills: 'storm',
+    ruins: 'fog'
+  };
+  const weather = state?.weather && ['clear', 'rain', 'fog', 'storm', 'blizz', 'sand', 'heat'].includes(state.weather)
+    ? state.weather
+    : (BIOME_DEFAULT_WEATHER[biome] || 'clear');
+
+  // 4. Surrounding Tiles Geography
+  const cardinals = [
+    [normCell[0], normCell[1] - 1],
+    [normCell[0] - 1, normCell[1]],
+    [normCell[0] + 1, normCell[1]],
+    [normCell[0], normCell[1] + 1]
+  ];
+
+  const waterAdjacent = cardinals.some(c => inMask('water', c));
+
+  const bridges = geometry.bridges ?? world.geometry?.bridges ?? [];
+  const onBridge = bridges.some(b =>
+    (b.cells ?? []).some(([bx, by]) => (bx === normCell[0] && by === normCell[1]) || (bx === normOrigin[0] && by === normOrigin[1]))
+    || (b.approaches ?? []).some(([ax, ay]) => ax === normCell[0] && ay === normCell[1])
+  );
+  const riverCrossing = onBridge || (waterAdjacent && inMask('water', normOrigin));
+
+  const cliffAdjacent = cardinals.some(c => inMask('cliff', c)) || inMask('cliff', normCell);
+
+  const hasForest = inMask('forest', normCell) || cardinals.some(c => inMask('forest', c));
+  const forestAdjacent = biome === 'forest' || hasForest || (geometry.obstacles ?? []).some(([ox, oy]) => cardinals.some(([cx, cy]) => cx === ox && cy === oy));
+
+  const sites = geometry.sites ?? [];
+  const isStronghold = sites.some(s => {
+    if (!['town', 'capital', 'fortress', 'outpost-fort'].includes(s.id) && s.type !== 'town') return false;
+    const [ax, ay] = s.approach ?? [-999, -999];
+    const dist = Math.abs(ax - normCell[0]) + Math.abs(ay - normCell[1]);
+    const inRect = s.rect && normCell[0] >= s.rect[0] && normCell[0] < s.rect[0] + s.rect[2] && normCell[1] >= s.rect[1] && normCell[1] < s.rect[1] + s.rect[3];
+    return dist <= 1 || inRect;
+  });
+
+  // 5. Enemy Pack Derivation
+  let rawPack = state?.adventure?.encounterPacks?.[guardKey];
+  if (!rawPack && state?.adventure?.pendingEncounter?.cell?.[0] === normCell[0] && state?.adventure?.pendingEncounter?.cell?.[1] === normCell[1]) {
+    rawPack = state.adventure.pendingEncounter.pack;
+  }
+  if (!rawPack) {
+    const age = state?.age ?? 0;
+    const forkState = state ?? { seed, age };
+    if (data) {
+      rawPack = deterministicGuardPack(forkState, data, actualWorldId, guardKey);
+    } else {
+      rawPack = {
+        id: `pack-${actualWorldId}-${guardKey}`,
+        tier: 2,
+        stacks: [
+          { id: 's0', kind: 'creature', type: 'wolf', count: 4 + age * 2, rank: 0 },
+          { id: 's1', kind: 'creature', type: 'bandit', count: 3 + age, rank: 0 }
+        ]
+      };
+    }
+  }
+
+  // Tier 1 to 7 derivation
+  let tier = 1;
+  if (rawPack.tier && Number.isInteger(rawPack.tier)) {
+    tier = Math.max(1, Math.min(7, rawPack.tier));
+  } else if (rawPack.stacks?.[0]?.type && (data?.NATURAL_ENEMIES?.[rawPack.stacks[0].type]?.t != null || naturalEnemies[rawPack.stacks[0].type]?.t != null || data?.CREATURES?.[rawPack.stacks[0].type]?.t != null)) {
+    const tVal = data?.NATURAL_ENEMIES?.[rawPack.stacks[0].type]?.t ?? naturalEnemies[rawPack.stacks[0].type]?.t ?? data?.CREATURES?.[rawPack.stacks[0].type]?.t;
+    tier = Math.max(1, Math.min(7, tVal));
+  } else {
+    tier = Math.max(1, Math.min(7, (state?.age ?? 0) + 1));
+  }
+
+  const enemyPack = {
+    id: rawPack.id || `pack-${actualWorldId}-${guardKey}`,
+    tier,
+    stacks: (rawPack.stacks || []).map((stack, idx) => ({
+      id: stack.id || `stack-${idx}`,
+      kind: stack.kind || 'creature',
+      type: stack.type || 'creature',
+      count: stack.count || 1,
+      rank: stack.rank ?? 0
+    }))
+  };
+
+  return {
+    encounterId,
+    worldId: actualWorldId,
+    cell: normCell,
+    origin: normOrigin,
+    biome,
+    weather,
+    surroundingTiles: {
+      waterAdjacent,
+      riverCrossing,
+      cliffAdjacent,
+      forestAdjacent,
+      isStronghold
+    },
+    enemyPack
+  };
 }

@@ -1,0 +1,446 @@
+[
+  {
+    "id": "grasslands",
+    "worldId": "grasslands",
+    "order": 1,
+    "title": "Sunlit Riverlands",
+    "realm": "Haven",
+    "entrance": [6, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [1, 3],
+      "approach": [1, 3],
+      "landmark": "Glacial Pass Arch",
+      "targetRegionId": "tundra"
+    },
+    "shrine": {
+      "type": "skill",
+      "title": "Skill Monument",
+      "description": "An ancient inscribed stone granting insight into knightly and leadership arts."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Riverlands Guardian",
+        "targetId": "guard-ruin",
+        "description": "Clear the hostile guardian blocking the mountain pass."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Citadel of Haven",
+      "isHome": true,
+      "hostile": false
+    },
+    "nextRegionId": "tundra",
+    "prevRegionId": null
+  },
+  {
+    "id": "tundra",
+    "worldId": "tundra",
+    "order": 2,
+    "title": "Frostpeak Tundra",
+    "realm": "Glacial Highlands",
+    "entrance": [7, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [2, 1],
+      "approach": [2, 1],
+      "landmark": "Marshland Causeways Arch",
+      "targetRegionId": "haunted-marsh"
+    },
+    "shrine": {
+      "type": "spell",
+      "title": "Arcane Wisdom Shrine",
+      "description": "Frost-etched runes offering study of the arcane Wisdom discipline."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Frostpeak Guardian",
+        "targetId": "guard-ruin",
+        "description": "Overcome the northern beast guarding the crossing."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Frostpeak Citadel",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "haunted-marsh",
+    "prevRegionId": "grasslands"
+  },
+  {
+    "id": "haunted-marsh",
+    "worldId": "haunted-marsh",
+    "order": 3,
+    "title": "Haunted Marshlands",
+    "realm": "Sunken Moor",
+    "entrance": [8, 6],
+    "exit": {
+      "id": "exit",
+      "cell": [13, 1],
+      "approach": [13, 1],
+      "landmark": "Ashfall Gorge Arch",
+      "targetRegionId": "desert-volcano"
+    },
+    "shrine": {
+      "type": "kno",
+      "title": "Knowledge Obelisk",
+      "description": "An eerie obelisk imparting permanent mystical Knowledge (+1 Knowledge, +10 max mana and +10 current mana, capped)."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Marsh Warden",
+        "targetId": "guard-cache",
+        "description": "Dispel the dark marsh warden guarding the volcanic rift."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Moorland Stronghold",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "desert-volcano",
+    "prevRegionId": "tundra"
+  },
+  {
+    "id": "desert-volcano",
+    "worldId": "desert-volcano",
+    "order": 4,
+    "title": "Ashfall Basin",
+    "realm": "Volcanic Wastes",
+    "entrance": [7, 6],
+    "exit": {
+      "id": "exit",
+      "cell": [3, 2],
+      "approach": [3, 2],
+      "landmark": "Abyssal Chasm Portal",
+      "targetRegionId": "underworld"
+    },
+    "shrine": {
+      "type": "xp",
+      "title": "Sanctuary of Valor",
+      "description": "A radiant altar in the caldera rewarding hero valor with +150 XP."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Ashfall Behemoth",
+        "targetId": "guard-ruin",
+        "description": "Defeat the fiery behemoth pacing before the descent."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Basin Fortress",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "underworld",
+    "prevRegionId": "haunted-marsh"
+  },
+  {
+    "id": "underworld",
+    "worldId": "underworld",
+    "order": 5,
+    "title": "Abyssal Chasm",
+    "realm": "Nether Depths",
+    "entrance": [4, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [14, 8],
+      "approach": [14, 8],
+      "landmark": "Sylvan Root Arch",
+      "targetRegionId": "feywild"
+    },
+    "shrine": {
+      "type": "spell",
+      "title": "Arcane Wisdom Shrine",
+      "description": "Deep cavern runes teaching advanced Wisdom and high-circle spells."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Nether Guardian",
+        "targetId": "guard-cache",
+        "description": "Defeat the nether horror guarding the root portal."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Abyssal Stronghold",
+      "isHome": false,
+      "hostile": true
+    },
+    "nextRegionId": "feywild",
+    "prevRegionId": "desert-volcano"
+  },
+  {
+    "id": "feywild",
+    "worldId": "feywild",
+    "order": 6,
+    "title": "Enchanted Sylvan Wilds",
+    "realm": "Fey Realm",
+    "entrance": [7, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [7, 2],
+      "approach": [7, 2],
+      "landmark": "Sunken Lagoon Gateway",
+      "targetRegionId": "archipelago"
+    },
+    "shrine": {
+      "type": "skill",
+      "title": "Skill Monument",
+      "description": "A blooming tree sanctuary whispering lessons of swift tactics and logistics."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Sylvan Guardian",
+        "targetId": "guard-ruin",
+        "description": "Conquer the wild guardian protecting the lagoon passage."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Elderwood Sanctuary",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "archipelago",
+    "prevRegionId": "underworld"
+  },
+  {
+    "id": "archipelago",
+    "worldId": "archipelago",
+    "order": 7,
+    "title": "Sunken Atolls",
+    "realm": "Tropical Isles",
+    "entrance": [7, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [11, 6],
+      "approach": [11, 6],
+      "landmark": "Highland Ascent Portal",
+      "targetRegionId": "mesa-savanna"
+    },
+    "shrine": {
+      "type": "kno",
+      "title": "Knowledge Obelisk",
+      "description": "A pearlescent reef obelisk imparting ancient sea Knowledge (+1 Knowledge, +10 max mana and +10 current mana, capped)."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Reef Corsair",
+        "targetId": "guard-cache",
+        "description": "Defeat the corsair stack barring the sea portal."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Atoll Haven",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "mesa-savanna",
+    "prevRegionId": "feywild"
+  },
+  {
+    "id": "mesa-savanna",
+    "worldId": "mesa-savanna",
+    "order": 8,
+    "title": "Sunstone Highlands",
+    "realm": "Canyon Mesa",
+    "entrance": [5, 3],
+    "exit": {
+      "id": "exit",
+      "cell": [14, 6],
+      "approach": [14, 6],
+      "landmark": "Aetheria Skybridge Arch",
+      "targetRegionId": "astral-peaks"
+    },
+    "shrine": {
+      "type": "xp",
+      "title": "Sanctuary of Valor",
+      "description": "A sun-drenched mesa sanctuary granting +150 Hero XP."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Canyon Guardian",
+        "targetId": "guard-ruin",
+        "description": "Vanquish the highland predator watching the skybridge."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Sunstone Bastion",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "astral-peaks",
+    "prevRegionId": "archipelago"
+  },
+  {
+    "id": "astral-peaks",
+    "worldId": "astral-peaks",
+    "order": 9,
+    "title": "Aetheria Heights",
+    "realm": "Celestial Spires",
+    "entrance": [5, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [14, 8],
+      "approach": [14, 8],
+      "landmark": "Eclipse Gateway",
+      "targetRegionId": "blood-moon"
+    },
+    "shrine": {
+      "type": "spell",
+      "title": "Arcane Wisdom Shrine",
+      "description": "Starlight monolith revealing deepest Wisdom and celestial magic."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Celestial Vanguard",
+        "targetId": "guard-cache",
+        "description": "Break through the starborne vanguard before the eclipse gate."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Aetheria Citadel",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "blood-moon",
+    "prevRegionId": "mesa-savanna"
+  },
+  {
+    "id": "blood-moon",
+    "worldId": "blood-moon",
+    "order": 10,
+    "title": "Crimson Expanse",
+    "realm": "Eclipse Wastes",
+    "entrance": [7, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [14, 8],
+      "approach": [14, 8],
+      "landmark": "Jade Karst Portal",
+      "targetRegionId": "jade-karst"
+    },
+    "shrine": {
+      "type": "kno",
+      "title": "Knowledge Obelisk",
+      "description": "A blood-hued monolith granting forbidden Knowledge (+1 Knowledge, +10 max mana and +10 current mana, capped)."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Bloodmoon Warlord",
+        "targetId": "guard-ruin",
+        "description": "Slay the eclipse warlord defending the Karst portal."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Crimson Fortress",
+      "isHome": false,
+      "hostile": true
+    },
+    "nextRegionId": "jade-karst",
+    "prevRegionId": "astral-peaks"
+  },
+  {
+    "id": "jade-karst",
+    "worldId": "jade-karst",
+    "order": 11,
+    "title": "Emerald Peaks",
+    "realm": "Jade Karst",
+    "entrance": [7, 5],
+    "exit": {
+      "id": "exit",
+      "cell": [1, 1],
+      "approach": [1, 1],
+      "landmark": "Ziggurat Valley Gate",
+      "targetRegionId": "sunken-jungle"
+    },
+    "shrine": {
+      "type": "skill",
+      "title": "Skill Monument",
+      "description": "A carved jade pagoda stele imparting ancient martial masteries."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Karst Sentinel",
+        "targetId": "guard-cache",
+        "description": "Overthrow the jade sentinel standing upon the path to the ziggurat."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Jade Palace Sanctuary",
+      "isHome": false,
+      "hostile": false
+    },
+    "nextRegionId": "sunken-jungle",
+    "prevRegionId": "blood-moon"
+  },
+  {
+    "id": "sunken-jungle",
+    "worldId": "sunken-jungle",
+    "order": 12,
+    "title": "Sunken Ziggurat",
+    "realm": "Golden Canopy",
+    "entrance": [7, 3],
+    "exit": {
+      "id": "exit",
+      "cell": [12, 6],
+      "approach": [12, 6],
+      "landmark": "Sanctum of the Dominion",
+      "targetRegionId": null
+    },
+    "shrine": {
+      "type": "spell",
+      "title": "Arcane Wisdom Shrine",
+      "description": "The golden ziggurat apex offering supreme Wisdom mastery."
+    },
+    "requiredObjectives": [
+      {
+        "id": "guard-exit",
+        "type": "guard",
+        "label": "Defeat the Ziggurat Overlord",
+        "targetId": "guard-ruin",
+        "description": "Defeat the ancient overlord of the Dominion."
+      }
+    ],
+    "settlement": {
+      "id": "town",
+      "name": "Ziggurat Temple Citadel",
+      "isHome": false,
+      "hostile": true
+    },
+    "nextRegionId": null,
+    "prevRegionId": "jade-karst"
+  }
+]

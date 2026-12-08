@@ -114,10 +114,80 @@ export function clipAngles(clip, t, reduced = false) {
 }
 
 export function mountGait(t, reduced = false) {
-  const u = reduced ? 0 : ((t % 1) + 1) % 1;
-  return [0, 0.5, 0.25, 0.75].map(phase => {
-    const local = (u - phase + 1) % 1;
-    return !reduced && local > 0.12 && local < 0.42 ? -32 : 6;
+  if (reduced) return [6, 6, 6, 6];
+  const u = ((t % 1) + 1) % 1;
+  const turn = Math.PI * 2;
+  return [0, 0.5, 0.25, 0.75].map(phase => 6 + Math.sin((u - phase) * turn) * 22);
+}
+
+const croppedSheets = new Map();
+const sheetPixels = new Map();
+
+function absoluteSheet(href) {
+  const resolved = resolveAssetUrl(href);
+  if (typeof document !== 'undefined' && document.baseURI) return new URL(resolved, document.baseURI).href;
+  return new URL(`../../${resolved}`, import.meta.url).href;
+}
+
+// A data-URL SVG cannot load the sheet, so Chrome draws a broken-image icon.
+// Crop the part to its own bitmap. Until that bitmap is ready, show the sheet
+// through the same viewBox, then swap the live image down to the part box.
+function rememberCrop(key, sheet, box) {
+  if (croppedSheets.has(key) || typeof document === 'undefined') return;
+  croppedSheets.set(key, null);
+  let loading = sheetPixels.get(sheet);
+  if (!loading) {
+    loading = new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('sheet'));
+      image.src = sheet;
+    });
+    sheetPixels.set(sheet, loading);
+  }
+  const [bx, by, bw, bh] = box;
+  loading.then(image => {
+    const canvas = document.createElement('canvas');
+    canvas.width = bw;
+    canvas.height = bh;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, bx, by, bw, bh, 0, 0, bw, bh);
+    if (sheet.includes('mounts/horse-body.png')) {
+      const cutY = Math.max(0, 637 - by);
+      if (cutY < bh) ctx.clearRect(0, cutY, bw, bh - cutY);
+      const imgData = ctx.getImageData(0, 0, bw, Math.min(bh, cutY || bh));
+      const d = imgData.data;
+      for (let p = 0; p < d.length; p += 4) {
+        if (d[p + 3] > 20 && d[p] > 65 && d[p + 2] > 55 && d[p + 1] < d[p] * 0.65 && d[p + 1] < d[p + 2] * 0.65) {
+          d[p + 3] = 0;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } else if (sheet.includes('mounts/horse.png')) {
+      const imgData = ctx.getImageData(0, 0, bw, bh);
+      const d = imgData.data;
+      for (let p = 0; p < d.length; p += 4) {
+        if (d[p + 3] > 20 && d[p] > 65 && d[p + 2] > 55 && d[p + 1] < d[p] * 0.62 && d[p + 1] < d[p + 2] * 0.62) {
+          d[p + 3] = 0;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+    const url = canvas.toDataURL('image/png');
+    croppedSheets.set(key, url);
+    const view = `${bx} ${by} ${bw} ${bh}`;
+    for (const node of document.querySelectorAll('svg')) {
+      if (node.getAttribute('viewBox') !== view) continue;
+      const painted = node.querySelector('image');
+      if (!painted) continue;
+      painted.setAttribute('href', url);
+      painted.setAttribute('x', String(bx));
+      painted.setAttribute('y', String(by));
+      painted.setAttribute('width', String(bw));
+      painted.setAttribute('height', String(bh));
+    }
+  }).catch(() => {
+    croppedSheets.delete(key);
   });
 }
 
@@ -126,7 +196,16 @@ function sheetCrop(element, href, box, pivot) {
   const [px, py] = pivot;
   const group = element('g', { transform: `translate(${-bw * px} ${-bh * py})` });
   const crop = element('svg', { x: 0, y: 0, width: bw, height: bh, viewBox: `${bx} ${by} ${bw} ${bh}`, overflow: 'hidden', preserveAspectRatio: 'none' });
-  crop.append(actorImage(element, { href: new URL(`../../${resolveAssetUrl(href)}`, import.meta.url).href, x: 0, y: 0, width: 1024, height: 1024 }));
+  const sheet = absoluteSheet(href);
+  const key = `${sheet}|${bx}|${by}|${bw}|${bh}`;
+  const cropped = croppedSheets.get(key);
+  if (cropped) crop.append(actorImage(element, { href: cropped, x: bx, y: by, width: bw, height: bh }));
+  else {
+    const fallbackAttrs = { href: sheet, x: 0, y: 0, width: 1024, height: 1024 };
+    if (sheet.includes('mounts/horse-body.png')) fallbackAttrs.style = 'clip-path: inset(0 0 37.8% 0)';
+    crop.append(actorImage(element, fallbackAttrs));
+    rememberCrop(key, sheet, box);
+  }
   group.append(crop);
   return { node: group, length: bh * (1 - py) };
 }
@@ -391,7 +470,7 @@ function paintWornBootPair(body, element, worn, box, feet) {
 
 const JOINTS = ['head', 'torso', 'arm', 'forearm', 'thigh', 'shin', 'foot'];
 
-export function drawActor(world, element, classId, { x, y, scale = 0.2, facing = 1, clip = 'idle', time = 0, reduced = false, worn = null } = {}) {
+export function drawActor(world, element, classId, { x, y, scale = 0.2, facing = 1, clip = 'idle', time = 0, reduced = false, worn = null, rigShadow = true } = {}) {
   const spec = atlas.classes[classId] || atlas.classes.knight;
   const limbs = spec?.parts || {};
   if (!atlas.worldReady || JOINTS.some(name => !limbs[name])) return null;
@@ -408,7 +487,7 @@ export function drawActor(world, element, classId, { x, y, scale = 0.2, facing =
     'data-thigh': String(pose.thighL),
     'data-shin': String(pose.shinL),
   });
-  root.append(element('ellipse', { cx: 0, cy: 6, rx: 70, ry: 16, fill: '#00000066' }));
+  if (rigShadow) root.append(element('ellipse', { cx: 0, cy: 6, rx: 70, ry: 16, fill: '#00000066', 'data-contact-shadow': 'actor' }));
   const body = element('g', { transform: `rotate(${pose.spine})`, 'data-joint': 'spine' });
   const torso = spec.parts.torso;
   const farFoot = chain(element, body, spec, spec.file, ['thigh', 'shin', 'foot'], [pose.thighL, pose.shinL, 0], marks.farHip[0], marks.farHip[1]);
@@ -463,8 +542,38 @@ export function mountReview() {
   return reviewMount;
 }
 
+function appendMountBiomeAccent(host, element, mountId, headX, headY, backX, backY, scaleUnit = 1) {
+  if (!mountId || mountId === 'mount-warhorse') return;
+  const s = scaleUnit;
+  if (mountId === 'mount-stag') {
+    host.append(element('path', {
+      d: `M ${headX} ${headY} C ${headX - 3 * s} ${headY - 8 * s}, ${headX - 8 * s} ${headY - 14 * s}, ${headX - 7 * s} ${headY - 20 * s} M ${headX - 4 * s} ${headY - 10 * s} L ${headX - 1 * s} ${headY - 15 * s} M ${headX - 6 * s} ${headY - 15 * s} L ${headX - 10 * s} ${headY - 18 * s} M ${headX + 2 * s} ${headY} C ${headX + 4 * s} ${headY - 7 * s}, ${headX + 9 * s} ${headY - 13 * s}, ${headX + 8 * s} ${headY - 19 * s} M ${headX + 5 * s} ${headY - 9 * s} L ${headX + 2 * s} ${headY - 14 * s}`,
+      fill: 'none', stroke: '#ecd9b2', 'stroke-width': String(Math.max(1.3, 2.0 * s)), 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'data-mount-accent': 'stag-antlers', 'pointer-events': 'none',
+    }));
+  } else if (mountId === 'mount-camel') {
+    host.append(element('path', {
+      d: `M ${backX - 12 * s} ${backY + 5 * s} Q ${backX} ${backY - 11 * s} ${backX + 12 * s} ${backY + 5 * s} C ${backX + 8 * s} ${backY + 8 * s}, ${backX - 8 * s} ${backY + 8 * s}, ${backX - 12 * s} ${backY + 5 * s} Z`,
+      fill: '#c2924a', stroke: '#613b12', 'stroke-width': String(Math.max(1, 1.4 * s)), 'stroke-linejoin': 'round',
+      'data-mount-accent': 'camel-caparison', 'pointer-events': 'none',
+    }));
+  } else if (mountId === 'mount-swamp-beast') {
+    host.append(element('path', {
+      d: `M ${backX - 12 * s} ${backY + 3 * s} L ${backX - 9 * s} ${backY - 6 * s} L ${backX - 5 * s} ${backY + 1 * s} L ${backX - 1 * s} ${backY - 8 * s} L ${backX + 3 * s} ${backY + 1 * s} L ${backX + 7 * s} ${backY - 6 * s} L ${backX + 10 * s} ${backY + 3 * s} Z`,
+      fill: '#2e5842', stroke: '#12261a', 'stroke-width': String(Math.max(1, 1.4 * s)), 'stroke-linejoin': 'round',
+      'data-mount-accent': 'swamp-crest', 'pointer-events': 'none',
+    }));
+  } else if (mountId === 'mount-sea-steed') {
+    host.append(element('path', {
+      d: `M ${headX - 1 * s} ${headY + 1 * s} Q ${backX - 4 * s} ${backY - 12 * s} ${backX + 13 * s} ${backY + 3 * s} C ${backX + 6 * s} ${backY - 2 * s}, ${backX - 2 * s} ${backY - 4 * s}, ${headX - 1 * s} ${headY + 1 * s} Z`,
+      fill: 'rgba(56, 189, 248, 0.45)', stroke: '#38bdf8', 'stroke-width': String(Math.max(1, 1.4 * s)), 'stroke-linejoin': 'round',
+      'data-mount-accent': 'sea-fin', 'pointer-events': 'none',
+    }));
+  }
+}
+
 // One painted horse image. Hooves are not separate parts, so the gait stays a still pose plus a small bob.
-export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, reduced = false, moving = false } = {}) {
+export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, reduced = false, moving = false, mountId = 'mount-warhorse' } = {}) {
   if (reviewMount.status !== 'BOUNDED_REVIEW_SAMPLE_RESIDUAL_HAIRLINE' || reviewMount.gait !== 'single-pose') return null;
   const [x0, y0, x1, y1] = reviewMount.tightBBox;
   const bboxW = x1 - x0;
@@ -472,9 +581,11 @@ export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, re
   const pixel = reviewMount.displayHeight / bboxH;
   const bob = moving && !reduced ? Math.sin((((time % 1) + 1) % 1) * Math.PI * 2) * 1.5 : 0;
   const mirror = reviewMount.sourceFaces === 'left' ? -facing : facing;
+  const resolvedMountId = mountId || 'mount-warhorse';
   const root = element('g', {
     transform: `translate(${x} ${y}) scale(${mirror} 1)`,
     'data-mount': 'horse',
+    'data-mount-id': resolvedMountId,
     'data-mount-file': reviewMount.file,
     'data-mount-status': reviewMount.status,
     'data-gait': reviewMount.gait,
@@ -490,6 +601,7 @@ export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, re
     height: reviewMount.height * pixel,
   }));
   const [sx, sy] = reviewMount.saddle;
+  appendMountBiomeAccent(root, element, resolvedMountId, -bboxW * pixel * 0.28, -bboxH * pixel * 0.78 + bob, 0, -bboxH * pixel * 0.56 + bob, 0.85);
   world.append(root);
   return {
     root,
@@ -500,16 +612,16 @@ export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, re
   };
 }
 
-export function drawMount(world, element, { x, y, scale = 0.28, facing = 1, time = 0, reduced = false, moving = false, riderClass = null, worn = null } = {}) {
+export function drawMount(world, element, { x, y, scale = 0.28, facing = 1, time = 0, reduced = false, moving = false, riderClass = null, worn = null, rigShadow = true, mountId = 'mount-warhorse' } = {}) {
   const mount = atlas.mounts.horse;
   // The horse crop still includes its floor plane. It is not a world sprite.
   if (!mount?.bodyFile || !mount.legs?.length) return null;
   const gait = mountGait(moving && !reduced ? time : 0, reduced || !moving);
   const [bx, by, bw, bh] = mount.body;
-  const root = element('g', { transform: `translate(${x} ${y}) scale(${facing * scale} ${scale})`, 'data-mount': 'horse', 'data-gait': 'legged', 'data-moving': moving ? '1' : '0', 'pointer-events': 'none' });
-  root.append(element('ellipse', { cx: bw * 0.45, cy: 8, rx: bw * 0.32, ry: 18, fill: '#00000066' }));
-  const body = sheetCrop(element, mount.bodyFile, mount.body, [0, 1]);
-  root.append(body.node);
+  const resolvedMountId = mountId || 'mount-warhorse';
+  const bounce = moving && !reduced ? -Math.abs(Math.sin((((time % 1) + 1) % 1) * Math.PI * 2)) * 16 : 0;
+  const root = element('g', { transform: `translate(${x} ${y}) scale(${facing * scale} ${scale})`, 'data-mount': 'horse', 'data-mount-id': resolvedMountId, 'data-gait': 'legged', 'data-moving': moving ? '1' : '0', 'pointer-events': 'none' });
+  if (rigShadow) root.append(element('ellipse', { cx: bw * 0.45, cy: 8, rx: bw * 0.32, ry: 18, fill: '#00000066', 'data-contact-shadow': 'mount' }));
   mount.legs.forEach((leg, index) => {
     const [lx, ly, lw] = leg;
     const angle = gait[index] || 0;
@@ -521,14 +633,22 @@ export function drawMount(world, element, { x, y, scale = 0.28, facing = 1, time
     group.append(sheetCrop(element, mount.file, leg, [0.5, 0]).node);
     root.append(group);
   });
+  const bodyBounce = element('g', {
+    transform: `translate(0 ${bounce.toFixed(2)})`,
+    'data-mount-bounce': '1',
+  });
+  const body = sheetCrop(element, mount.bodyFile, mount.body, [0, 1]);
+  bodyBounce.append(body.node);
+  appendMountBiomeAccent(bodyBounce, element, resolvedMountId, bw * 0.76, -bh * 0.90, bw * 0.44, -bh * 0.65, 8.5);
   if (riderClass) {
     const saddle = mount.saddle || [0.46, 0.58];
-    drawActor(root, element, riderClass, {
+    drawActor(bodyBounce, element, riderClass, {
       x: bw * saddle[0], y: -bh * saddle[1], scale: mount.riderScale || 0.22, facing: 1,
       clip: moving && !reduced ? 'mountWalk' : 'idle', time, reduced: reduced || !moving,
-      worn,
+      worn, rigShadow,
     });
   }
+  root.append(bodyBounce);
   const centred = element('g', { transform: `translate(${-bw / 2} 0)` });
   centred.append(...root.childNodes);
   root.append(centred);
@@ -556,7 +676,7 @@ export function staticMountForAge(age) {
   return Object.values(staticMounts.mounts).find(mount => age >= mount.minAge && age <= mount.maxAge) || null;
 }
 
-export function drawStaticMount(world, element, mount, x, y, { facing = 1, time = 0, reduced = false, moving = false, riderClass = null, worn = null } = {}) {
+export function drawStaticMount(world, element, mount, x, y, { facing = 1, time = 0, reduced = false, moving = false, riderClass = null, worn = null, mountId = null } = {}) {
   if (!mount?.file || mount.displayHeight > 64 || mount.gait !== 'single-pose') return null;
   const [x0, y0, x1, y1] = mount.tightBBox;
   const bboxH = y1 - y0;
@@ -572,6 +692,7 @@ export function drawStaticMount(world, element, mount, x, y, { facing = 1, time 
   const root = element('g', {
     transform: `translate(${x} ${y}) scale(${facing} 1)`,
     'data-mount': mount.id,
+    'data-mount-id': mountId || mount.id,
     'data-mount-file': mount.file,
     'data-mount-status': mount.matte,
     'data-gait': mount.gait,

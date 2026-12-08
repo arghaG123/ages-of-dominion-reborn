@@ -9,7 +9,7 @@ import contract from '../src/data/implementation-contract.json' with { type: 'js
 import data from '../src/data/reference-data.json' with { type: 'json' };
 import sourceManifest from '../qa/game-completion-20261022/visual-review/adventure-map-source-reconciliation-20261022/source-manifest.json' with { type: 'json' };
 import preservedProductionGeometryV2 from '../qa/game-completion-20261022/visual-review/adventure-map-source-reconciliation-20261022/production-geometry-v2-preserved.json' with { type: 'json' };
-import { adoptProgress, command, DEFAULT_ADVENTURE_WORLD_ID, newCampaign, validate } from '../src/core/campaign.js';
+import { adoptProgress, command, DEFAULT_ADVENTURE_WORLD_ID, getRegionDefinition, newCampaign, validate } from '../src/core/campaign.js';
 import { checksum, decode, encode } from '../src/core/save.js';
 import { adventureGeometryForWorld, adventureLayoutIndex, adventureMap, isOpen, routeTo, stepCost } from '../src/core/navigation.js';
 import { visibleAdventureAnchors } from '../src/client/screen-presentation.js';
@@ -17,8 +17,8 @@ import { wideBoardCamera } from '../src/client/projection.js';
 import { campaignMapImage, isIntegratedAdventureMap } from '../src/client/adventure-map-source.js';
 
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
-const siteIds = ['town', 'ruin', 'mill', 'mine', 'dwelling', 'shrine'];
-const dynamicIds = ['food', 'wood', 'stone', 'gold', 'guard-ruin', 'guard-mine'];
+const siteIds = ['town', 'ruin', 'mill', 'outpost-fort', 'dwelling', 'shrine'];
+const dynamicIds = ['food', 'wood', 'stone', 'gold', 'guard-ruin', 'guard-cache'];
 const sourceRow = (worldId, role) => sourceManifest.sources.find(row => row.worldId === worldId && row.role === role);
 const cellId = point => point.join(',');
 const distance = (first, second) => Math.abs(first[0] - second[0]) + Math.abs(first[1] - second[1]);
@@ -334,7 +334,7 @@ test('legacy unresolved encounters migrate to a live guard marker without droppi
   state.adventure.geometryVersion = 1;
   state.adventure.pendingEncounter = {
     id: 'guard-0,0', cell: [0,0], origin: [0,1], status: 'UNRESOLVED',
-    pack: { id: 'kept-pack', stacks: [{ id: 'saved-stack', count: 9 }] },
+    pack: { id: 'kept-pack', stacks: [{ id: 'saved-stack', kind: 'creature', type: 'wolf', age: 0, count: 9 }] },
   };
   state.adventure.x = 0;
   state.adventure.y = 0;
@@ -347,7 +347,7 @@ test('legacy unresolved encounters migrate to a live guard marker without droppi
   assert.equal(map.guards.has(cellId(pending.cell)), true);
   assert.deepEqual([migrated.adventure.x, migrated.adventure.y], pending.cell);
   assert.ok(isOpen(map, ...pending.origin));
-  assert.deepEqual(pending.pack, { id: 'kept-pack', stacks: [{ id: 'saved-stack', count: 9 }] });
+  assert.deepEqual(pending.pack, { id: 'kept-pack', stacks: [{ id: 'saved-stack', kind: 'creature', type: 'wolf', age: 0, count: 9 }] });
 });
 
 test('version-2 save migration preserves resolved and pending encounters without losing claims or rewards', () => {
@@ -363,7 +363,7 @@ test('version-2 save migration preserves resolved and pending encounters without
   state.adventure.resolvedGuards = ['0,0'];
   state.adventure.pendingEncounter = {
     id: 'guard-14,8', cell: [14,8], origin: [13,8], status: 'UNRESOLVED',
-    pack: { id: 'kept-v2-pack', stacks: [{ id: 'kept-v2-stack', count: 7 }] },
+    pack: { id: 'kept-v2-pack', stacks: [{ id: 'kept-v2-stack', kind: 'creature', type: 'wolf', age: 0, count: 7 }] },
   };
   const before = structuredClone(state);
   const payload = JSON.stringify(state);
@@ -403,12 +403,12 @@ test('version-3 saves migrate to v4 without moving valid encounters or losing ca
   state.adventure.x = cell[0];
   state.adventure.y = cell[1];
   state.adventure.visited.push('3,4', cellId(cell));
-  state.adventure.resolvedGuards = [geometry.anchors['guard-mine'].map(Math.floor).join(',')];
+  state.adventure.resolvedGuards = [(geometry.anchors['guard-cache'] || geometry.anchors['guard-mine']).map(Math.floor).join(',')];
   state.adventure.claimedSites = ['ruin', 'mill'];
   state.adventure.collectedCaches = ['wood'];
   state.adventure.pendingEncounter = {
     id: 'guard-' + cellId(cell), cell, origin, status: 'UNRESOLVED',
-    pack: { id: 'kept-v3-pack', stacks: [{ id: 'kept-v3-stack', count: 6 }] },
+    pack: { id: 'kept-v3-pack', stacks: [{ id: 'kept-v3-stack', kind: 'creature', type: 'wolf', age: 0, count: 6 }] },
   };
   const before = structuredClone(state);
   const payload = JSON.stringify(state);
@@ -500,28 +500,81 @@ test('cache pickups pay once on a walkable production-map anchor and survive sav
   assert.equal(reopened.resources.wood, claimed.resources.wood);
 });
 
-test('ruin, mill and mine rewards require their production-map approaches and survive reload', () => {
+test('ruin study pays experience once, and mills and outpost-forts do not pay or count as captures', () => {
   const world = worlds.find(row => row.id === 'jade-karst');
-  for (const [id, field, offerKey, fixedAmount] of [
-    ['ruin', 'xp', 'ruinXp', 90],
-    ['mill', 'food', 'millFood', null],
-    ['mine', 'gold', 'mineGold', null],
-  ]) {
-    const entered = enterAdventure(world, 7100);
-    const geometry = adventureGeometryForWorld(contract.geometry.adventure, world, entered.seed);
-    const map = adventureMap(geometry);
-    const site = geometry.sites.find(row => row.id === id);
-    assert.throws(() => command(entered, { id: 'too-soon-' + id, type: 'CLAIM_ADVENTURE_SITE', payload: { id } }, 1000, data), /Reach a claimable Adventure site/);
-    const moved = moveCampaignTo(entered, map, site.approach, 'site-' + id);
-    const amount = fixedAmount ?? moved.adventure.siteOffers[offerKey];
-    const claimed = command(moved, { id: 'claim-' + id, type: 'CLAIM_ADVENTURE_SITE', payload: { id } }, 1000, data);
-    if (field === 'xp') assert.equal(claimed.hero.xp, moved.hero.xp + amount);
-    else assert.equal(claimed.resources[field], moved.resources[field] + amount);
-    assert.ok(claimed.adventure.claimedSites.includes(id));
-    assert.throws(() => command(claimed, { id: 'repeat-' + id, type: 'CLAIM_ADVENTURE_SITE', payload: { id } }, 1000, data), /already claimed/);
-    const reopened = decode(encode(claimed, data), data);
-    assert.deepEqual(reopened.adventure.claimedSites, claimed.adventure.claimedSites);
-    assert.equal(reopened.adventure.siteOffers[offerKey], amount);
+  const entered = enterAdventure(world, 7100);
+  const geometry = adventureGeometryForWorld(contract.geometry.adventure, world, entered.seed);
+  const map = adventureMap(geometry);
+  const ruin = geometry.sites.find(row => row.id === 'ruin');
+  assert.throws(() => command(entered, { id: 'too-soon-ruin', type: 'CLAIM_ADVENTURE_SITE', payload: { id: 'ruin' } }, 1000, data), /Reach a claimable Adventure site/);
+  const atRuin = moveCampaignTo(entered, map, ruin.approach, 'site-ruin');
+  const claimed = command(atRuin, { id: 'claim-ruin', type: 'CLAIM_ADVENTURE_SITE', payload: { id: 'ruin' } }, 1000, data);
+  assert.equal(claimed.hero.xp, atRuin.hero.xp + 90);
+  assert.ok(claimed.adventure.claimedSites.includes('ruin'));
+  assert.throws(() => command(claimed, { id: 'repeat-ruin', type: 'CLAIM_ADVENTURE_SITE', payload: { id: 'ruin' } }, 1000, data), /already claimed/);
+  const reopened = decode(encode(claimed, data), data);
+  assert.deepEqual(reopened.adventure.claimedSites, claimed.adventure.claimedSites);
+  for (const id of ['mill', 'outpost-fort']) {
+    const fresh = enterAdventure(world, 7100);
+    const freshGeometry = adventureGeometryForWorld(contract.geometry.adventure, world, fresh.seed);
+    const site = freshGeometry.sites.find(row => row.id === id);
+    const moved = moveCampaignTo(fresh, adventureMap(freshGeometry), site.approach, 'site-' + id);
+    assert.throws(() => command(moved, { id: 'claim-' + id, type: 'CLAIM_ADVENTURE_SITE', payload: { id } }, 1000, data), /Kingdom production supplies this resource/);
+    assert.equal(moved.adventure.claimedSites.includes(id), false);
+    assert.equal(moved.adventure.capturedSettlements.includes(id), false);
+  }
+});
+
+test('the required guardian is the only open approach to each region exit', () => {
+  for (const world of worlds) {
+    const region = getRegionDefinition(world.id);
+    const guardId = region.requiredObjectives.find(item => item.type === 'guard').targetId;
+    const geometry = adventureGeometryForWorld(contract.geometry.adventure, world, 123456789);
+    const hero = geometry.anchors.hero.map(Math.floor);
+    const guard = geometry.anchors[guardId].map(Math.floor);
+    const blocked = adventureMap(geometry);
+    assert.throws(() => routeTo(blocked, hero, region.exit.cell), /No legal route/, world.id);
+    const cleared = adventureMap(geometry);
+    cleared.guards.delete(guard.join(','));
+    const route = routeTo(cleared, hero, region.exit.cell);
+    assert.ok(route.cells.some(cell => cell[0] === guard[0] && cell[1] === guard[1]), `${world.id} exit route uses the guardian cell`);
+  }
+});
+
+test('recorded lake and chasm crossings are blocked while the painted deck and ruin approach stay open', () => {
+  // Seed 123456789, before these cells were masked: grasslands hero [6,5] reached [14,0]
+  // through the open lake cells [11,3] and [13,1]. Tundra hero [7,5] reached [15,1]
+  // through the open sky-gap cell [13,3]. [12,4] stays open so the twenty layouts remain distinct.
+  const grass = worlds.find(row => row.id === 'grasslands');
+  const grassGeometry = adventureGeometryForWorld(contract.geometry.adventure, grass, 123456789);
+  const grassMap = adventureMap(grassGeometry);
+  for (const guard of [...grassMap.guards]) grassMap.guards.delete(guard);
+  const grassHero = grassGeometry.anchors.hero.map(Math.floor);
+  assert.deepEqual(grassHero, [6, 5]);
+  assert.throws(() => routeTo(grassMap, grassHero, [11, 3]), /Blocked terrain/);
+  assert.throws(() => routeTo(grassMap, grassHero, [13, 1]), /Blocked terrain/);
+  const deck = routeTo(grassMap, grassHero, [12, 4]);
+  assert.equal(deck.cells.some(cell => grassMap.bridge.has(cell.join(','))), true);
+  assert.ok(deck.cells.every(cell => isOpen(grassMap, cell[0], cell[1])));
+  const stone = routeTo(grassMap, grassHero, grassGeometry.anchors.stone.map(Math.floor));
+  assert.equal(stone.cells.some(cell => cell[0] === 11 && cell[1] === 3), false);
+  for (const site of grassGeometry.sites) {
+    assert.doesNotThrow(() => routeTo(grassMap, grassHero, site.approach), 'grasslands ' + site.id);
+  }
+
+  const tundra = worlds.find(row => row.id === 'tundra');
+  const tundraGeometry = adventureGeometryForWorld(contract.geometry.adventure, tundra, 123456789);
+  const tundraMap = adventureMap(tundraGeometry);
+  for (const guard of [...tundraMap.guards]) tundraMap.guards.delete(guard);
+  const tundraHero = tundraGeometry.anchors.hero.map(Math.floor);
+  assert.deepEqual(tundraHero, [7, 5]);
+  assert.throws(() => routeTo(tundraMap, tundraHero, [13, 3]), /Blocked terrain/);
+  const ruin = tundraGeometry.sites.find(site => site.id === 'ruin');
+  const shore = routeTo(tundraMap, tundraHero, ruin.approach);
+  assert.equal(shore.cells.some(cell => cell[0] === 13 && cell[1] === 3), false);
+  assert.equal(shore.cost > 0, true);
+  for (const site of tundraGeometry.sites) {
+    assert.doesNotThrow(() => routeTo(tundraMap, tundraHero, site.approach), 'tundra ' + site.id);
   }
 });
 

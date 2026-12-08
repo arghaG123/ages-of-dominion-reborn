@@ -247,3 +247,132 @@ export function stackCaption({ title, count, hp, maxHp, action }) {
   const actionText = action ? ` · ${action}` : '';
   return `${title} · ${count} · ${health}${actionText}`;
 }
+
+export const VAST_TACTICAL_GEOMETRY = Object.freeze({
+  cols: 18,
+  rows: 12,
+  sourceSize: [1376, 768],
+  worldToSource: [58, -3, 10, 39, 106, 172],
+});
+
+const ARENA_BACKDROPS = Object.freeze({
+  plains: 'assets/derivatives/tactical-arenas-20261101/arena-plains.png',
+  ruins: 'assets/derivatives/tactical-arenas-20261101/arena-ruins.png',
+  desert: 'assets/derivatives/tactical-arenas-20261101/arena-desert.png',
+  snow: 'assets/derivatives/tactical-arenas-20261101/arena-snow.png',
+  forest: 'assets/derivatives/tactical-arenas-20261101/arena-forest.png',
+  hills: 'assets/derivatives/tactical-arenas-20261101/arena-hills.png',
+  swamp: 'assets/derivatives/tactical-arenas-20261101/arena-swamp.png',
+  waste: 'assets/derivatives/tactical-arenas-20261101/arena-waste.png',
+  'river-crossing': 'assets/derivatives/tactical-arenas-20261101/arena-river-crossing.png',
+  'citadel-siege': 'assets/derivatives/tactical-arenas-20261101/arena-citadel-siege.png',
+});
+
+const BATTALION_CLUSTERS = Object.freeze([
+  [[0, 0, 1]],
+  [[-9, -2, 0.92], [9, 3, 0.92]],
+  [[-10, -4, 0.88], [9, -2, 0.88], [0, 6, 0.9]],
+  [[-11, -5, 0.84], [9, -4, 0.84], [-9, 5, 0.86], [11, 6, 0.86]],
+  [[-13, -6, 0.8], [0, -7, 0.8], [13, -4, 0.8], [-8, 5, 0.82], [9, 6, 0.82]],
+  [[-14, -7, 0.76], [0, -8, 0.76], [14, -6, 0.76], [-13, 5, 0.78], [1, 6, 0.78], [14, 7, 0.78]],
+  [[-14, -8, 0.73], [0, -9, 0.73], [14, -7, 0.73], [-16, 1, 0.74], [-2, 1, 0.74], [13, 2, 0.74], [0, 9, 0.75]],
+  [[-15, -9, 0.7], [-5, -10, 0.7], [6, -9, 0.7], [16, -7, 0.7], [-14, 4, 0.72], [-4, 5, 0.72], [7, 6, 0.72], [17, 7, 0.72]],
+]);
+
+/**
+ * Resolve tactical board geometry dynamically between 18x12 BattlefieldArena
+ * encounters and 7x10 legacy skirmish/contract fallback geometry.
+ */
+export function tacticalBoardGeometry(battle, fallbackGeometry = null) {
+  if (battle?.arena) {
+    return {
+      ...(fallbackGeometry || {}),
+      cols: battle.arena.cols ?? VAST_TACTICAL_GEOMETRY.cols,
+      rows: battle.arena.rows ?? VAST_TACTICAL_GEOMETRY.rows,
+      sourceSize: VAST_TACTICAL_GEOMETRY.sourceSize,
+      worldToSource: VAST_TACTICAL_GEOMETRY.worldToSource,
+      blocked: battle.arena.blocked ?? [],
+      bridges: battle.arena.bridges ?? [],
+      obstacles: battle.arena.obstacles ?? [],
+      arena: battle.arena,
+    };
+  }
+  return fallbackGeometry;
+}
+
+/**
+ * Resolve explicit static tactical arena backdrop image from battle arena type/biome.
+ */
+export function tacticalArenaBackdrop(battle, fallbackBackdrop = '') {
+  const arena = battle?.arena;
+  if (!arena) return fallbackBackdrop;
+  if (arena.type && ARENA_BACKDROPS[arena.type]) return ARENA_BACKDROPS[arena.type];
+  if (arena.biome && ARENA_BACKDROPS[arena.biome]) return ARENA_BACKDROPS[arena.biome];
+  if (arena.type === 'mountain-pass') return ARENA_BACKDROPS.hills;
+  return ARENA_BACKDROPS.plains;
+}
+
+/**
+ * Return compact multi-soldier [dx, dy, scale] formation offsets for 1..8+ figures.
+ */
+export function battalionFormationOffsets(stack) {
+  const raw = typeof stack === 'number'
+    ? stack
+    : (stack?.shown ?? stack?.maxCount ?? stack?.count ?? 1);
+  const shown = Math.max(1, Math.min(8, Math.round(Number(raw) || 1)));
+  return BATTALION_CLUSTERS[shown - 1].map(([dx, dy, scale]) => [dx, dy, scale]);
+}
+
+/**
+ * Return all valid [x, y] cells in a 3x3 Chebyshev square clamped to the board bounds.
+ */
+export function fireballAoECells(center, battle = null) {
+  const cx = Array.isArray(center) ? center[0] : center?.x;
+  const cy = Array.isArray(center) ? center[1] : center?.y;
+  if (!Number.isInteger(cx) || !Number.isInteger(cy)) return [];
+  const cols = battle?.arena?.cols
+    ?? battle?.cols
+    ?? (battle && !battle.arena ? 7 : VAST_TACTICAL_GEOMETRY.cols);
+  const rows = battle?.arena?.rows
+    ?? battle?.rows
+    ?? (battle && !battle.arena ? 10 : VAST_TACTICAL_GEOMETRY.rows);
+  const cells = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const x = cx + dx;
+      const y = cy + dy;
+      if (x >= 0 && x < cols && y >= 0 && y < rows) cells.push([x, y]);
+    }
+  }
+  return cells;
+}
+
+/**
+ * Return SVG quadratic Bezier path string for ranged projectile trajectories.
+ */
+export function rangedTrajectoryArc(fromPt, toPt) {
+  if (!Array.isArray(fromPt) || !Array.isArray(toPt)) return '';
+  const [x1, y1] = fromPt;
+  const [x2, y2] = toPt;
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const lift = Math.max(22, Math.min(120, dist * 0.24));
+  const cx = (x1 + x2) / 2;
+  const cy = Math.min(y1, y2) - lift;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+
+/**
+ * Return SVG cubic Bezier swoop path string for flying battalion movement arcs.
+ */
+export function flyerArcPath(fromPt, toPt) {
+  if (!Array.isArray(fromPt) || !Array.isArray(toPt)) return '';
+  const [x1, y1] = fromPt;
+  const [x2, y2] = toPt;
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const lift = Math.max(36, Math.min(160, dist * 0.36));
+  const c1x = x1 + (x2 - x1) * 0.3;
+  const c1y = Math.min(y1, y2) - lift;
+  const c2x = x1 + (x2 - x1) * 0.7;
+  const c2y = Math.min(y1, y2) - lift * 0.92;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}

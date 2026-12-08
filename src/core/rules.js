@@ -61,6 +61,7 @@ export function heroStats(state, data) {
   for (const key of ['atk', 'def', 'pow', 'kno']) {
     stats[key] += hero.growth?.[key] || 0;
     stats[key] += hero.bonus?.[key] || 0;
+    if (hero.shrineBonus?.[key]) stats[key] += hero.shrineBonus[key];
   }
   const items = [...Object.values(hero.equip).filter(Boolean)];
   for (const item of items) {

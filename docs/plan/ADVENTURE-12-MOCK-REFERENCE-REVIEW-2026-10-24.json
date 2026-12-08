@@ -1,0 +1,410 @@
+{
+  "date": "2026-10-24",
+  "scope": "All twelve approved world mocks were individually inspected in the owner-correction follow-up. All twelve current production paintings were individually inspected during the subsequent prompt recheck; every reference/production path/hash pair and both supplementary hashes were revalidated. No live runtime or geometry PASS is implied.",
+  "gameAdaptation": "Existing four resources, eight ages, hero/army, skills/spells, Tactical, Tower Defense, story and save rules govern adaptation.",
+  "worlds": [
+    {
+      "id": "W01",
+      "worldId": "grasslands",
+      "title": "Sunlit Riverlands",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/01_Vast_Map_Grasslands_Sunny.png",
+        "sha256": "f2ec666ab7d2929e51f2d9153b22f3335d330952ea91775d27a2535ec01a14e9",
+        "bytes": 2018275,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/grasslands-adventure-v1.png",
+        "sha256": "6c3e1522aac39e15190cf848735c8fe51a0377b1b60eeb0db3ee1954058dca20",
+        "bytes": 3946490,
+        "dimensions": [
+          1672,
+          940
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Branching river valley, castle plateau, lower village and connected stone bridges.",
+      "gameSpecificAdoptionCheck": "Trace banks, road junctions and multiple bridge crossings; map visits/guards to actual approaches.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Realistic branching river valley and bridges; distant castle/settlements and several embedded monuments. Requires live hero scale, dynamic encounters and route alignment checks."
+    },
+    {
+      "id": "W02",
+      "worldId": "tundra",
+      "title": "Frostpeak Tundra",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/02_Vast_Map_Glacial_Tundra_Blizzard.png",
+        "sha256": "c45ae88fab2f321840b1c1c9761ed1fb7ea13269945bc652376b9d3e6db56114",
+        "bytes": 1996515,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/tundra-adventure-v1.png",
+        "sha256": "2e80d581b9ac670101ad8fecc9d6919fbd93d3923774723f40f232f52041db97",
+        "bytes": 3842824,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Ice citadel, snowy villages, towers and ice bridges over dark channels.",
+      "gameSpecificAdoptionCheck": "Distinguish permitted decks from frozen-looking blocked water; retain target contrast in snow.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Realistic snowy cliff settlements and scattered towers; no blanket inference that reference ice-bridge positions exist in production. Register to this painting."
+    },
+    {
+      "id": "W03",
+      "worldId": "haunted-marsh",
+      "title": "Haunted Marshlands",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/03_Vast_Map_Autumn_Marsh_Thunderstorm.png",
+        "sha256": "52a11bacb9944e2a240a49e795b19b6fe20732ce66f8e3bc49c8d31f4b581429",
+        "bytes": 2101013,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/haunted-marsh-adventure-v1.png",
+        "sha256": "59b04f2594cb723e853a28712a1bb2db925f651f0e8e37a9121c5b8237693d3f",
+        "bytes": 3542056,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Flooded autumn forest, raised huts, dry causeways and arched bridges.",
+      "gameSpecificAdoptionCheck": "Keep huts and guards reachable on dry approaches; never route through painted floodwater.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Realistic flooded autumn causeways with raised settlements, shrine clusters and camps; marsh routes must be traced independently of mock positions."
+    },
+    {
+      "id": "W04",
+      "worldId": "desert-volcano",
+      "title": "Ashen Oasis",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/04_Vast_Map_Desert_Volcanic_Sandstorm.png",
+        "sha256": "5c37a730955356dacc8997011af3778105e0d041ab9f056b761583e7a4c3887f",
+        "bytes": 2172901,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/desert-volcano-adventure-v1.png",
+        "sha256": "ccebc8220c699e272ab2b9d28691dde7b8c6014e55516fc84c3cf7b143dceca1",
+        "bytes": 3443226,
+        "dimensions": [
+          1672,
+          940
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Oases and domed settlement contrast with canyon plateaus and black lava fortress.",
+      "gameSpecificAdoptionCheck": "Separate sand movement from lava/cliff/water barriers and register guarded transitions.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Realistic lava zone at left and oasis/fortress toward right, reversing reference composition. Preserve suitable production layout; do not move landmarks to reference coordinates."
+    },
+    {
+      "id": "W05",
+      "worldId": "underworld",
+      "title": "Crystal Underworld",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/05_Vast_Map_Subterranean_Underworld_Cavern.png",
+        "sha256": "3e9e84b895a22522bf468a2cb9a441ad498b6128cc3c89460803cf6841626541",
+        "bytes": 2008808,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/underworld-adventure-v1.png",
+        "sha256": "a41501181a45399de608794d04b3f519271f09fdac0bc9dc9189f89261eb4e95",
+        "bytes": 3499685,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Cavern ledges, luminous river, narrow bridges, purple fortress and stone settlement.",
+      "gameSpecificAdoptionCheck": "Preserve ledge connectivity and depth; no bridge/ledge crossing creates an accidental junction.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Luminous cavern pools, ledges, large settlements and shrine/ruin platforms; exact ledge connectivity and object scale are runtime-unverified."
+    },
+    {
+      "id": "W06",
+      "worldId": "feywild",
+      "title": "Sylvan Feywild",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/06_Vast_Map_Sylvan_Cherry_Blossom_Feywild.png",
+        "sha256": "a1bb9ca33cb2c21f9bf951faa22efb94cb24d868ee10f851ed1af90160985c16",
+        "bytes": 2310257,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/feywild-adventure-v1.png",
+        "sha256": "551a9ad65e23e4ef286c7f698b64e2d239f23707cae665219789667014ec3628",
+        "bytes": 3655609,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Tiered flowering groves, giant tree sanctuary, pale paths and shrine clearings.",
+      "gameSpecificAdoptionCheck": "Keep terrace edges blocked except at paths/stairs and make shrine purposes distinct.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Dense flowering forest, huge trees, palace, ruins and shrine clearings; visual routes and interactable silhouettes need close-view legibility checks."
+    },
+    {
+      "id": "W07",
+      "worldId": "archipelago",
+      "title": "Stormbound Isles",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/07_Vast_Map_Tropical_Archipelago_Monsoon.png",
+        "sha256": "01533c4dd285c7f624b7d8e756cdd353b48c6eb3faec510824147251efda1af6",
+        "bytes": 2034493,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/archipelago-adventure-v1.png",
+        "sha256": "54538c26a7a8ad36e6efdd49427efe8d312b682e973e98d77121af43ff494b1b",
+        "bytes": 3562889,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Tropical islands, harbor castle, docks/lighthouses, bridges, storm and whirlpool.",
+      "gameSpecificAdoptionCheck": "Every mandatory island goal requires supported traversal; do not infer naval mechanics or ocean walking.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Islands with narrow sandbar-like strips, harbor and ruins; strip appearance is not proof of walkability. Verify permitted land links and all mandatory goals."
+    },
+    {
+      "id": "W08",
+      "worldId": "mesa-savanna",
+      "title": "Red Mesa Frontier",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/08_Vast_Map_Highland_Mesa_Canyon_Savanna.png",
+        "sha256": "70ffbaafe7bc62453b1379d9d403ae4a82db8b2a2bab11bcc7d8262dfe7c0441",
+        "bytes": 2100285,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/mesa-savanna-adventure-v1.png",
+        "sha256": "ae31ac4223527dc2800af8ac9925f4a1d1164203b83f9c799d502eee3f37cb88",
+        "bytes": 3605950,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Fortified central mesa, deep canyon voids, rope bridges and plateau villages.",
+      "gameSpecificAdoptionCheck": "Validate suspension-deck clearance and endpoints; no diagonal mesa-to-mesa leaps.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Broad savanna with rocky mesas and distant roads/sites; substantially less prominent rope-bridge canyon composition than the reference. Verify adequate game-specific encounter density, without inventing absent bridges."
+    },
+    {
+      "id": "W09",
+      "worldId": "astral-peaks",
+      "title": "Astral Cloudpeaks",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/09_Vast_Map_Celestial_Cloud_Peaks_Astral.png",
+        "sha256": "ed46a60e312b87dd237a1d467aeed6c9bcfd35125c9a17baeccae7304d103cbd",
+        "bytes": 1926911,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/astral-peaks-adventure-v1.png",
+        "sha256": "2fa72351261cc7c4fcd76ff491491f3bf521cf18029bffd8639d98609ec8ef9f",
+        "bytes": 3411435,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Cloud-separated peaks, white/gold citadel, viaducts and observatory/shrine clusters.",
+      "gameSpecificAdoptionCheck": "Grounded hero follows actual bridges; clouds/voids remain blocked and pale routes stay readable.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Snowy mountain valley, observatory, ruins/portal and distant settlement; a grounded connected valley interpretation of cloud-peaks direction. Do not invent reference viaducts or free flight."
+    },
+    {
+      "id": "W10",
+      "worldId": "blood-moon",
+      "title": "Blood-Moon Wastes",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/10_Vast_Map_Blood_Moon_Wasteland_Eclipse.png",
+        "sha256": "633efffeb77fc761aad7ba473ba81c3c1bdd3670404a487132c6b53efa075036",
+        "bytes": 2124474,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/blood-moon-adventure-v1.png",
+        "sha256": "8a5ec0b5836e23a804b24d078a445f6060c0543c67a12b5a37e772bec8c6a410",
+        "bytes": 3755429,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Black fortress, dead terrain, green fissures, bone crossings, camps and book landmarks.",
+      "gameSpecificAdoptionCheck": "Trace fissure crossings; hostility/ownership/cleared state must not depend solely on color.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Dark red wasteland, fortress, camps/mines and many embedded crystals. Distinguish scenery from four-resource rewards and readable live states."
+    },
+    {
+      "id": "W11",
+      "worldId": "jade-karst",
+      "title": "Jade Karst Kingdom",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/11_Vast_Map_Jade_Bamboo_Karst_Clean.png",
+        "sha256": "69e7be94d2fa3c0d7d7769bc48ff839610059a0e01a8b51453a5ee7480e12c55",
+        "bytes": 2145550,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/jade-karst-adventure-v1.png",
+        "sha256": "0b4b38159bda4b86f8909948375e8d80f9630092ff71e476ae6ff6da262c8542",
+        "bytes": 3998946,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Pagoda palace, karst pinnacles, waterfalls, dragon bridges and river fortress.",
+      "gameSpecificAdoptionCheck": "Use clean approved mock; trace curved bridge decks, stairs and cliff clearance.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "River valley with karst, terraces, pagodas and visible bridges; production positions differ from the mock and must determine actual input/route registration."
+    },
+    {
+      "id": "W12",
+      "worldId": "sunken-jungle",
+      "title": "Sunken Jungle Basin",
+      "approvedReference": {
+        "path": "assets/mocks/owner-approved-vast-adventure-maps-20261020/12_Vast_Map_Sunken_Jungle_Ruins_Ziggurat.png",
+        "sha256": "6887fada0efd62f73d473d122d44b1adb6c5e0de287efa4d1300b21d2f3c1fbd",
+        "bytes": 2028894,
+        "dimensions": [
+          1376,
+          768
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_2026-10-24"
+      },
+      "productionCounterpart": {
+        "path": "assets/derivatives/adventure-world-maps-generated-20261020/sunken-jungle-adventure-v1.png",
+        "sha256": "c0e29611a1473a4e7fa41c72a24bff0a2fed845504ff37be18111260b52badcf",
+        "bytes": 3884652,
+        "dimensions": [
+          1672,
+          941
+        ],
+        "pixelReview": "INSPECTED_INDIVIDUALLY_DURING_PROMPT_RECHECK_2026-10-24"
+      },
+      "observedDirection": "Golden ziggurat, flooded basin, stone/rope bridges, stilt settlement and jungle ruins.",
+      "gameSpecificAdoptionCheck": "Give destinations distinct roles and real approaches; canopy/water must not hide required routes/exits.",
+      "runtimeFidelity": "UNVERIFIED",
+      "naturalJourney": "UNVERIFIED",
+      "assetDecision": "REUSE_SUITABLE_CURRENT_ASSETS_THEN_AUDIT_LOCAL_GAPS",
+      "generation": "NOT_PERFORMED_OR_BLANKET_AUTHORIZED",
+      "productionObservation": "Flooded stepped ruins/temples, narrow stone crossings and dense canopy; contextual roles, legal approaches and hero readability require runtime proof."
+    }
+  ],
+  "supplementaryImages": [
+    {
+      "path": "C:/Users/pupan/Downloads/image_3a075f90.jpg",
+      "sha256": "55ec26c047fe9ce7810496b470eccf359d87a0b4376ca0b9b64ff9b581ad0aac",
+      "bytes": 1052513,
+      "pixelReview": "INSPECTED_2026-10-24",
+      "role": "supplementary spatial and encounter readability reference; not new game rules"
+    },
+    {
+      "path": "C:/Users/pupan/Downloads/image_4f5e15d7.jpg",
+      "sha256": "56db5c1042525e37148353c3ad95578455fcb976692e2b108f027060f205bfa9",
+      "bytes": 993318,
+      "pixelReview": "INSPECTED_2026-10-24",
+      "role": "supplementary spatial and encounter readability reference; not new game rules"
+    }
+  ],
+  "completion": "INCOMPLETE",
+  "noLiveGameplayTestsBuildProviderOrDeviceAction": true,
+  "generationProvenance": "Catalog/source bindings identify game-specific production maps; this audit did not verify provider receipts or native generation provenance."
+}

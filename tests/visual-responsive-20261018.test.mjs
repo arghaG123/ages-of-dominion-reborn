@@ -286,7 +286,12 @@ test('Adventure camera fits the full map and clears obsolete edge darkening', ()
   assert.match(frame, /terrain\.style\.maskImage = '';/);
   assert.match(frame, /delete stage\.dataset\.adventureEdgeBackdrop;/);
   assert.doesNotMatch(frame, /northEdgeSafe|safeOffsetY/);
-  assert.match(main, /class: 'fog',[\s\S]*?fill: '#10171b',[\s\S]*?opacity: 0\.32/);
+  const fog = main.slice(main.indexOf('function paintAdventureFog('), main.indexOf('function placeAdventureRoutePill('));
+  assert.match(fog, /syncVisitedShroud\(shroudPolys,\s*state\?\.adventureWorldId \|\| '',\s*exploredPts/);
+  assert.doesNotMatch(fog, /feTurbulence|adventure-shroud-atmosphere|adventure-radial-veil/);
+  const fx = fs.readFileSync(new URL('../src/client/adventure-fx.js', import.meta.url), 'utf8');
+  assert.match(fx, /function bakeCloudShroudOffscreen\(\)/);
+  assert.match(fx, /ctx\.drawImage\(shroudCanvas,\s*0,\s*0,\s*fx\.width,\s*fx\.height\)/);
 });
 
 test('Adventure camera follows the hero without exposing blank space beside an open inspector', () => {

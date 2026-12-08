@@ -106,7 +106,7 @@ button:disabled, button[aria-disabled="true"] { opacity: .58; filter: saturate(.
 .adventure-site[data-art-mode="map-hotspot"] .adventure-site-hotspot { fill: transparent; stroke: transparent; stroke-width: 2; }
 .adventure-site[data-art-mode="map-hotspot"]:hover .adventure-site-hotspot,
 .adventure-site[data-art-mode="map-hotspot"]:focus-visible .adventure-site-hotspot { fill: #f1d08a22; stroke: #f3d38b; stroke-dasharray: 7 5; }
-#app[data-view="adventure"] #scene-ui.game-status { left: 160px; top: 58px; padding: 8px 12px; max-width: min(430px, calc(100vw - 178px)); }
+#app[data-view="adventure"] #scene-ui.game-status { left: 78px; top: 58px; padding: 8px 12px; max-width: min(430px, calc(100vw - 178px)); }
 #app[data-view="adventure"] #stage-field.panel-open #scene-ui.game-status { display: none; }
 #app[data-view="adventure"] #scene-ui.game-status.adventure-town { left: 18px; width: min(340px, calc(100vw - 36px)); max-width: none; }
 #app[data-view="adventure"] #dock { left: auto; right: 14px; justify-content: flex-end; }
@@ -114,7 +114,30 @@ button:disabled, button[aria-disabled="true"] { opacity: .58; filter: saturate(.
 .adventure-travel-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 #choices .adventure-travel-controls .adventure-travel-direction { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 4px; text-align: center; }
 #choices .adventure-travel-controls .glyph { width: 22px; height: 22px; }
-#adventure-minimap { position: absolute; z-index: 5; left: 14px; right: auto; top: 64px; width: 132px; height: 132px; overflow: hidden; border: 2px solid #c5ae7b; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #53604e, #19241f 78%); box-shadow: inset 0 0 0 3px #101714, inset 0 0 0 4px #b39b6b88, 0 4px 12px #000b; pointer-events: none; }
+#adventure-minimap {
+  position: absolute;
+  z-index: 5;
+  left: 14px;
+  right: auto;
+  top: 64px;
+  width: 132px;
+  height: 132px;
+  overflow: visible;
+  border: 2px solid #c5ae7b;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #53604e, #19241f 78%);
+  box-shadow: inset 0 0 0 3px #101714, inset 0 0 0 4px #b39b6b88, 0 4px 12px #000b;
+  pointer-events: auto;
+}
+#adventure-minimap svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
 #stage-field.panel-open #adventure-minimap { left: 14px; right: auto; }
 .adventure-hero-panel { position: absolute; z-index: 4; top: 64px; right: 14px; display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 8px; width: min(228px, calc(100vw - 32px)); padding: 8px 9px; border: 1px solid #a88e5f; border-radius: 3px; background: linear-gradient(180deg, #202a2ff5, #10171bee); box-shadow: inset 0 1px #ffffff22, 0 4px 12px #000b; pointer-events: none; }
 .adventure-hero-panel > img { width: 54px; height: 62px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 2px 3px #000b); }
@@ -152,9 +175,15 @@ button:disabled, button[aria-disabled="true"] { opacity: .58; filter: saturate(.
 .initiative { display: flex; justify-content: center; gap: 4px; margin-top: 8px; }
 #scene-ui.game-status.battle .initiative { justify-content: flex-start; }
 #app[data-view="tactical"] #scene-ui.game-status.battle { inset: auto auto 18px 14px; transform: none; width: max-content; max-width: min(46vw, calc(100% - 28px)); }
+#app[data-view="tactical"] #scene-ui.game-status.battle:not(.battle-deployment) { padding: 4px 8px; max-height: 58px; box-sizing: border-box; }
+#app[data-view="tactical"] #scene-ui.game-status.battle:not(.battle-deployment) h2 { display: none; }
+#app[data-view="tactical"] #scene-ui.game-status.battle:not(.battle-deployment) p { margin: 0 0 2px 0; font-size: 11px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app[data-view="tactical"] #scene-ui.game-status.battle:not(.battle-deployment) .initiative { margin-top: 2px; }
+#app[data-view="tactical"] #scene-ui.game-status.battle:not(.battle-deployment) .initiative-token { width: 28px; height: 30px; }
 #app[data-view="tactical"] #dock { left: auto; right: 14px; justify-content: flex-end; }
 #app[data-view="tactical"] #stage-field.panel-open #dock { left: auto; right: 14px; max-width: calc(100% - min(350px, 39vw) - 28px); }
 #app[data-view="tactical"]:has(#scene-ui.combat-result) #dock { display: none; }
+#app[data-view="tactical"] > header #resources { display: none; }
 .initiative-token { position: relative; width: 40px; height: 42px; background: #132327; border: 1px solid #648684; overflow: hidden; }
 .initiative-token[data-side="e"] { border-color: #b97865; background: #30201c; }
 .initiative-token[data-active="true"] { border: 2px solid #f0d597; }
@@ -210,9 +239,9 @@ button:disabled, button[aria-disabled="true"] { opacity: .58; filter: saturate(.
   #app[data-view="tactical"] .tactical-hero-copy { gap: 4px; }
   #app[data-view="tactical"] .tactical-hero-copy strong { font-size: 17px; }
   #app[data-view="tactical"] .tactical-hero-copy span { font-size: 12px; }
-  #app[data-view="tactical"] #dock { left: auto; right: 20px; bottom: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: end; width: min(356px, 30vw); max-width: calc(100% - 40px); gap: 7px; padding: 9px; border: 1px solid #a99368; border-radius: 3px; background: linear-gradient(180deg, #1c292eea, #10171bf5); box-shadow: inset 0 0 0 3px #080d1177, 0 6px 22px #000a; }
-  #app[data-view="tactical"] #dock > button[data-choice="inspect:tactical"] { position: absolute; right: calc(100% + 8px); bottom: 0; z-index: 2; }
-  #app[data-view="tactical"] #dock button.tactical-action { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-width: 0; min-height: 48px; height: auto; padding: 7px 9px; border: 1px solid #927c58; border-radius: 3px; background: linear-gradient(180deg, #293b43, #172228); box-shadow: inset 0 1px #ffffff21, 0 2px 5px #0008; color: #f1e5ca; font: 600 15px/1.15 Georgia, serif; text-align: left; white-space: normal; }
+  #app[data-view="tactical"] #dock { left: auto; right: 20px; bottom: 18px; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-end; width: auto; max-width: calc(100% - 40px); max-height: 58px; height: auto; box-sizing: border-box; gap: 6px; padding: 4px 8px; border: 1px solid #a99368; border-radius: 3px; background: linear-gradient(180deg, #1c292eea, #10171bf5); box-shadow: inset 0 0 0 3px #080d1177, 0 6px 22px #000a; }
+  #app[data-view="tactical"] #dock > button[data-choice="inspect:tactical"] { position: static; flex: 0 0 48px; width: 48px; height: 48px; min-width: 48px; min-height: 48px; margin: 0; }
+  #app[data-view="tactical"] #dock button.tactical-action { display: flex; align-items: center; justify-content: flex-start; gap: 6px; width: auto; min-width: 0; min-height: 48px; max-height: 48px; height: 48px; box-sizing: border-box; padding: 4px 10px; border: 1px solid #927c58; border-radius: 3px; background: linear-gradient(180deg, #293b43, #172228); box-shadow: inset 0 1px #ffffff21, 0 2px 5px #0008; color: #f1e5ca; font: 600 13px/1.15 Georgia, serif; text-align: left; white-space: nowrap; }
   #app[data-view="tactical"] #dock button.tactical-action .glyph { flex: 0 0 22px; width: 22px; height: 22px; }
   #app[data-view="tactical"] #dock button.tactical-action .action-art { flex: 0 0 26px; width: 26px; height: 26px; }
   #app[data-view="tactical"] #dock button.tactical-action .tactical-action-label { display: block; min-width: 0; }
@@ -237,6 +266,7 @@ button:disabled, button[aria-disabled="true"] { opacity: .58; filter: saturate(.
   #app[data-view="tactical"] #scene-ui.combat-result.tactical-result h2 { text-align: center; text-transform: uppercase; letter-spacing: .06em; font: 600 32px/1.1 Georgia, serif; }
   #app[data-view="tactical"] #scene-ui.combat-result.tactical-result > p { text-align: center; font: 15px/1.25 Georgia, serif; }
   #app[data-view="tactical"] #scene-ui.combat-result.tactical-result .result-forces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; gap: 8px; }
+  .result-forces[data-battalion-count="7"], .result-forces[data-battalion-count="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #app[data-view="tactical"] #scene-ui.combat-result.tactical-result .result-force-card { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; padding: 8px 6px; border: 1px solid #776c56; background: linear-gradient(180deg, #26333ac9, #12191fe8); text-align: center; }
   #app[data-view="tactical"] #scene-ui.combat-result.tactical-result .result-force-card img { width: 72px; height: 72px; object-fit: contain; }
   #app[data-view="tactical"] #scene-ui.combat-result.tactical-result .result-force-name { min-height: 2.3em; color: #e6d2a7; font: 700 15px/1.15 Georgia, serif; }
@@ -558,7 +588,7 @@ button:disabled, button[aria-disabled="true"] { opacity: .58; filter: saturate(.
   #app > header h1 { font-size: 14px; }
   #status { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
   #app[data-combat="1"] > header { left: auto; right: 10px; width: 104px; }
-  #app[data-view="adventure"] #scene-ui.game-status { left: 148px; max-width: min(400px, calc(100vw - 164px)); }
+  #app[data-view="adventure"] #scene-ui.game-status { left: 76px; top: 58px; max-width: min(400px, calc(100vw - 164px)); }
   #app[data-view="adventure"] #scene-ui.game-status.adventure-town { left: 12px; width: min(340px, calc(100vw - 24px)); max-width: none; }
   #scene-ui.support:has([data-level]) { inset: 56px auto auto 50%; transform: translateX(-50%); max-height: calc(100% - 114px); padding: 8px; gap: 2px; }
   #scene-ui.support:has([data-level]) > header { padding-bottom: 4px; }
@@ -1832,4 +1862,253 @@ body:has(#scene-ui.hero[data-hero-detail-tab="inventory"]) #dock { display: none
   #app[data-view="story"] #scene-ui.support:has(.journal-tabs) > header.story-header h2 { font-size: 15px; }
   #app[data-view="story"] #scene-ui.support:has(.journal-tabs) > header.story-header > p { font-size: 11px; }
 }
+
+[data-adventure-shrine-patch] {
+  display: none !important;
+}
+
+[data-shrine-aura="1"] {
+  stroke: rgba(126, 249, 212, 0.45);
+  filter: drop-shadow(0 0 6px rgba(126, 249, 212, 0.55));
+}
+
+[data-map-marker="traveler"] {
+  stroke: rgba(231, 197, 106, 0.40);
+  filter: drop-shadow(0 0 5px rgba(231, 197, 106, 0.35));
+}
+
+[data-encounter-focus="1"] {
+  stroke: rgba(231, 197, 106, 0.50);
+  filter: drop-shadow(0 0 6px rgba(231, 197, 106, 0.40));
+}
+
+[data-player-banner="hero"] {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+[data-adventure-travel-mode="on-foot"] {
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+[data-adventure-travel-mode="mounted"] {
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.40));
+}
+
+image[data-biome-tint="plains"] { filter: brightness(1.02) contrast(1.03) saturate(0.96); }
+image[data-biome-tint="snow"] { filter: brightness(1.06) contrast(1.04) saturate(0.88); }
+image[data-biome-tint="forest"] { filter: brightness(0.98) contrast(1.04) saturate(0.95) sepia(0.06); }
+image[data-biome-tint="desert"] { filter: brightness(1.04) contrast(1.05) saturate(0.94) sepia(0.08); }
+image[data-biome-tint="swamp"] { filter: brightness(0.95) contrast(1.03) saturate(0.89) sepia(0.07); }
+image[data-biome-tint="coastal"] { filter: brightness(1.03) contrast(1.02) saturate(0.92); }
+image[data-biome-tint="ruins"] { filter: brightness(0.96) contrast(1.06) saturate(0.9); }
+image[data-biome-tint="waste"] { filter: brightness(0.94) contrast(1.07) saturate(0.91) sepia(0.05); }
+
+#adventure-minimap .minimap-label {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  max-width: 90%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid #c5ae7b;
+  border-radius: 9px;
+  background: #101714f2;
+  color: #f5e6c2;
+  font: 600 8.5px/1.15 "Segoe UI", sans-serif;
+  letter-spacing: .08em;
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+#scene-ui.game-status {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+#adventure-fx {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+button.adventure-route-pill {
+  position: absolute;
+  max-width: 168px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2b3941, #131c21);
+  border: 1px solid #c4a56b;
+  color: #f7eed8;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+  z-index: 8;
+}
+
+button.adventure-edge-pill {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  left: auto;
+  bottom: auto;
+  pointer-events: auto;
+  max-width: 220px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2b3941, #131c21);
+  border: 1px solid #c4a56b;
+  color: #f7eed8;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+  z-index: 8;
+}
+
+[data-route-segment="current"] {
+  stroke: #f7da78;
+  stroke-dasharray: 4 3;
+}
+
+[data-route-segment="future"] {
+  stroke: rgba(220, 200, 160, 0.45);
+  stroke-dasharray: 2 4;
+}
+
+.adventure-enemy-marker image {
+  animation: adventure-guard-idle 3s ease-in-out infinite;
+}
+
+.adventure-enemy-marker[data-flyer="1"] image {
+  animation: adventure-flyer-bob 2.4s ease-in-out infinite;
+}
+
+.adventure-resource-marker image {
+  animation: adventure-cache-idle 2.8s ease-in-out infinite;
+}
+
+.adventure-site[data-site-id="shrine"][data-claimed="false"] {
+  animation: adventure-shrine-pulse 2.2s ease-in-out infinite;
+}
+
+.adventure-exit [data-exit-seal] {
+  animation: adventure-seal-idle 2.6s ease-in-out infinite;
+}
+
+.adventure-exit [data-exit-portal] {
+  animation: adventure-gate-shimmer 2.2s ease-in-out infinite;
+}
+
+[data-player-banner] {
+  animation: adventure-banner-idle 3s ease-in-out infinite;
+}
+
+.adventure-quick-action[data-choice="adventure-quick:end-day"].is-pulse-invite {
+  animation: end-day-pulse 1.8s ease-in-out infinite;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+  border-color: #f59e0b;
+}
+
+@keyframes end-day-pulse {
+  0%, 100% {
+    box-shadow: 0 0 5px rgba(245, 158, 11, 0.4);
+    border-color: #c5a86a;
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.9), 0 0 22px rgba(251, 191, 36, 0.5);
+    border-color: #fbbf24;
+  }
+}
+
+#app[data-reduced-motion="on"] .adventure-quick-action[data-choice="adventure-quick:end-day"].is-pulse-invite,
+@media (prefers-reduced-motion: reduce) {
+  .adventure-quick-action[data-choice="adventure-quick:end-day"].is-pulse-invite {
+    animation: none;
+  }
+}
+
+@keyframes adventure-guard-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+@keyframes adventure-flyer-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes adventure-cache-idle {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes adventure-shrine-pulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(126, 249, 212, 0.4)); }
+  50% { filter: drop-shadow(0 0 7px rgba(126, 249, 212, 0.85)); }
+}
+
+@keyframes adventure-seal-idle {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes adventure-gate-shimmer {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+@keyframes adventure-banner-idle {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2deg); }
+}
+
+@keyframes resource-chip-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+#app[data-reduced-motion="on"] [data-route-segment="current"] {
+  animation: none;
+}
+
+#app[data-reduced-motion="on"] .adventure-enemy-marker image,
+#app[data-reduced-motion="on"] .adventure-enemy-marker[data-flyer="1"] image,
+#app[data-reduced-motion="on"] .adventure-resource-marker image,
+#app[data-reduced-motion="on"] .adventure-site[data-site-id="shrine"][data-claimed="false"],
+#app[data-reduced-motion="on"] .adventure-exit [data-exit-seal],
+#app[data-reduced-motion="on"] .adventure-exit [data-exit-portal],
+#app[data-reduced-motion="on"] [data-player-banner],
+#app[data-reduced-motion="on"] #resources .resource-chip.is-reward-pulse {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-route-segment="current"] {
+    animation: none;
+  }
+  .adventure-enemy-marker image,
+  .adventure-enemy-marker[data-flyer="1"] image,
+  .adventure-resource-marker image,
+  .adventure-site[data-site-id="shrine"][data-claimed="false"],
+  .adventure-exit [data-exit-seal],
+  .adventure-exit [data-exit-portal],
+  [data-player-banner],
+  #resources .resource-chip.is-reward-pulse {
+    animation: none;
+  }
+}
+
+
 

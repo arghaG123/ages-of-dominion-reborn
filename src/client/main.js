@@ -8,7 +8,7 @@ import adventureWorlds from '../data/adventure-worlds.json' with { type: 'json' 
 import ageBuildings from '../data/age-buildings.json' with { type: 'json' };
 import gearIcons from '../data/gear-icons-20261007.json' with { type: 'json' };
 import consumerCatalog from '../data/consumer-catalog-20261007.json' with { type: 'json' };
-import { SITE_TITLES, discoveredSite, adventureMinimap, visibleAdventureAnchors, adventureTravelerMode, adventureAnchorLabelOverlapsTraveler, availableDwellingTypes, rosterSelection, canConfirmRoute, settlementStarted, shouldShowResumeNote, tutorialCueText, tutorialAnchorChoice, labelPositions, heroSkillStateCopy, defenseSummary, damagedSaveRecoveryCopy } from './screen-presentation.js';
+import { SITE_TITLES, discoveredSite, adventureCellSeen, adventureMinimap, visibleAdventureAnchors, adventureTravelerMode, adventureAnchorLabelOverlapsTraveler, availableDwellingTypes, rosterSelection, canConfirmRoute, settlementStarted, shouldShowResumeNote, tutorialCueText, tutorialAnchorChoice, labelPositions, heroSkillStateCopy, defenseSummary, damagedSaveRecoveryCopy } from './screen-presentation.js';
 import { kingdomPainting, plotPresentation, tutorialBuildSiteId, wallHostAttrs } from './kingdom-view.js';
 import { plotProduction, constructionDurationMs, formatConstructionDuration } from './kingdom-production.js';
 import { resourceChipLabel } from './resource-bar.js';
@@ -17,28 +17,33 @@ import { dwellingRecruitLabel, travelCommitAction } from './adventure-travel-pre
 import { crossingPresentation, routeWithCurrentCell, shouldAutoCloseCrossingPanel } from './adventure-crossing-presentation.js';
 import { defenseWaveLabel } from './defense-wave-presentation.js';
 
-import { newCampaign, command, advanceReported, advanceActiveDefense, formatResume, cost, rates, heroStats, manaMax, dailyMoves, gateHp, questReady, stackTitle } from '../core/campaign.js';
-import { activeStackId, legalDeploymentCells, legalTargets, meleeCommand } from '../core/battle.js';
+import { newCampaign, command, advanceReported, advanceActiveDefense, formatResume, cost, rates, heroStats, manaMax, dailyMoves, gateHp, questReady, stackTitle, getRegionDefinition, regionExitUnlocked, adventureJourneyComplete, adventureLeadCreature, DEFAULT_ADVENTURE_WORLD_ID } from '../core/campaign.js';
+import { activeStackId, calculateFirstAidRecovery, hasLineOfSight, legalDeploymentCells, legalTargets, meleeCommand } from '../core/battle.js';
 import { SAVE_KEY, encode, decode, IndexedDBStorageAdapter } from '../core/save.js';
 import { SaveQueue } from '../core/save-queue.js';
 import { saveButtonFeedback } from './save-feedback.js';
-import { camera, coverCamera, inverse, project, kingdomFocusBounds, targetSourceSize, wideBoardCamera, worldViewportWidth } from './projection.js';
+import { camera, coverCamera, adventureCamera, wheelZoomAdventureCamera, lerpAdventureCameraCenter, minimapViewportFrustum, inverse, project, kingdomFocusBounds, targetSourceSize, wideBoardCamera, worldViewportWidth } from './projection.js';
 import { defenseMarkers, defensePreparationMarkers } from '../core/defense.js';
-import { attackerPlate, beginActorFrame, creaturePlate, drawActor, drawMount, drawPlate, drawReviewMount, drawStaticMount, plateForStack, projectilePlate, setWorldCssScale, staticMountForAge, towerPlate, troopPlate } from './actor.js';
+import { attackerPlate, beginActorFrame, creaturePlate, drawActor, drawMount, drawPlate, plateForStack, projectilePlate, setWorldCssScale, towerPlate, troopPlate } from './actor.js';
 import { drawBoundActor } from './anatomy.js';
 import { pendingPortrait, portraitCard } from './portraits.js';
 import { armyRankStars, armyRosterCapacity, heroFocus, heroStage, KINGDOM_PAD_PRESENTATION } from './presentation.js';
 import { drawHeroRoom, heroBody, kitEra, selectGearIcon, wornWeaponArt, forgeWeaponPreviewArt, forgeWeaponPreviewPose } from './hero-room.js';
 import { storyHeaderTitle, storyScreen, storyChamberLine } from './story-view.js';
 import { armedChoice, parseChallenge } from './choices.js';
-import { acceptMapActivation, battleSpellAvailability, defaultIntent, intentSentence, keepIntent, modeRows, moveLabel, primaryModeRows, retreatBlocksBackground, retreatFocusTarget, retreatNotice, secondaryModeRows, spellLabel, stackCaption, strikeLabel, tacticalHeroPlaqueCopy, viewDuringRetreat } from './tactical-ui.js';
+import { VAST_TACTICAL_GEOMETRY, acceptMapActivation, battalionFormationOffsets, battleSpellAvailability, defaultIntent, fireballAoECells, flyerArcPath, intentSentence, keepIntent, modeRows, moveLabel, primaryModeRows, rangedTrajectoryArc, retreatBlocksBackground, retreatFocusTarget, retreatNotice, secondaryModeRows, spellLabel, stackCaption, strikeLabel, tacticalArenaBackdrop, tacticalBoardGeometry, tacticalHeroPlaqueCopy, viewDuringRetreat } from './tactical-ui.js';
 import { footAwareVisibleBox, visibleBox } from './visible-size.js';
-import { createFrameClock, travelProgress, travelSample } from './motion.js';
+import adventureObjectManifest from '../../assets/derivatives/adventure-map-objects-20261025/manifest.json' with { type: 'json' };
+import { adventureAmbientEffects, adventureAnchorLabel, adventureGroundDetails, adventureTravelMotion, paintAdventureSites, appendFeatheredContactShadow, assetIdForCreature, assetIdForSite, bindAdventureManifest, biomeForAdventureWorld, contactShadowAttrs, depthComesAfter, displayHeightFor, exitPassageState, heroFigureScale, heroLocalHeight, hitRectangle, mountForBiome, permanentHeroLabel, readyAdventureAsset, resolveGuardThreatLevel, rowDepthScale, segmentAdventureRoute, spriteWorldSize } from './adventure-presentation.js';
+bindAdventureManifest(adventureObjectManifest);
+import { createFrameClock, heroTravelEase, travelProgress, travelSample } from './motion.js';
+import { render as renderAdventureFx } from './adventure-fx.js';
+import { rewardForAction, setTravelTrail, shroudCovers, syncAmbientEffects, syncCanvasSize, syncRewardSpark, syncVisitedShroud } from './adventure-fx.js';
 import { activeCommittedFeedback, committedBattleEvents, motionFor } from './committed-motion.js';
-import { applySettings, arm, blip, nextSuspended, suspendAudio, resumeAudio } from './audio.js';
+import { applySettings, arm, blip, guardWarning, hoofTick, nextSuspended, pickupSound, resumeAudio, shrineSound, suspendAudio } from './audio.js';
 import { SKILL_IDS, GEAR_SLOTS, RIVALS, agePrice, forgeOffer, gearBonus, marketQuote, recruitCost, spellEffect, towerPurchaseCost } from '../core/rules.js';
 import { dwellingCost, dwellingPool, unitStats } from '../core/mechanics.js';
-import { adventureGeometryForWorld, adventureMap, isOpen, routeTo } from '../core/navigation.js';
+import { adventureGeometryForWorld, adventureMap, isOpen, routeTo, stepCost } from '../core/navigation.js';
 import { challengeDescriptor, validateDescriptor, encodeChallengeCode, decodeChallengeCode, challengeResult } from '../core/challenge.js';
 
 const $ = id => document.getElementById(id);
@@ -87,9 +92,10 @@ const ADVENTURE_SITE_ART = {
   town: 'assets/derivatives/adventure-world-objects-generated-20261020/sites/fortified-town-rock-island-v1.png',
   ruin: 'assets/derivatives/environment-20261006/sites/adventure-site-ruin.png',
   mill: 'assets/derivatives/environment-20261006/sites/adventure-site-mill.png',
-  mine: 'assets/derivatives/environment-20261006/sites/adventure-site-mine.png',
+  'outpost-fort': 'assets/derivatives/environment-20261006/sites/site-guard.png',
   dwelling: 'assets/derivatives/environment-20261006/sites/adventure-site-dwelling.png',
   shrine: 'assets/derivatives/environment-20261006/sites/adventure-site-shrine.png',
+  exit: 'assets/derivatives/environment-20261006/sites/site-exit.png',
 };
 const ADVENTURE_RESOURCE_ART = {
   food: 'assets/derivatives/adventure-world-objects-generated-20261020/resources/food-cache-v1.png',
@@ -99,7 +105,7 @@ const ADVENTURE_RESOURCE_ART = {
 };
 const ADVENTURE_GUARD_ART = {
   'guard-ruin': 'assets/derivatives/adventure-world-objects-generated-20261020/enemies/bandit-patrol-v1.png',
-  'guard-mine': 'assets/derivatives/adventure-world-objects-generated-20261020/enemies/wild-pack-v1.png',
+  'guard-cache': 'assets/derivatives/adventure-world-objects-generated-20261020/enemies/wild-pack-v1.png',
 };
 const ACTION_ART = {
   melee: 'assets/delivery/stone-starter-20261003/derivatives/v4-ui/skill-offense.png',
@@ -107,6 +113,16 @@ const ACTION_ART = {
   defend: 'assets/derivatives/image-residual-executor-20261007/environment/icons/skills/skill-armorer.png',
   spell: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-bolt.png',
 };
+const SPELL_ICON_PATHS = Object.freeze({
+  arrow: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-arrow.png',
+  bless: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-bless.png',
+  haste: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-haste.png',
+  cure: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-cure.png',
+  slow: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-slow.png',
+  bolt: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-bolt.png',
+  fireball: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-fireball.png',
+  resurrect: 'assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-resurrect.png',
+});
 const RIVAL_PORTRAITS = {
   'Varek Iron-Eye': 'assets/derivatives/portraits/rival-varek-iron-eye.png',
   'Soren the Unforgiving': 'assets/derivatives/portraits/rival-soren-the-unforgiving.png',
@@ -116,16 +132,36 @@ const RIVAL_PORTRAITS = {
   'Karn Blood-Tide': 'assets/derivatives/portraits/rival-karn-blood-tide.png',
 };
 const navGlyphs = {
-  kingdom: 'M3 21 V9 L6 9 V12 H8 V7 L12 3 L16 7 V12 H18 V9 L21 9 V21 H14.5 V15 H9.5 V21 Z',
-  adventure: 'M12 2 A10 10 0 1 0 11.99 2 Z M12 4.5 A7.5 7.5 0 1 1 4.5 12 A7.5 7.5 0 0 1 12 4.5 Z M12 6.5 L14.6 10.4 L18.5 12 L14.6 13.6 L12 17.5 L9.4 13.6 L5.5 12 L9.4 10.4 Z',
-  hero: 'M12 2.5 L15 6 L19 5 L18 11 C18 15.5 15.5 19.5 12 21.5 C8.5 19.5 6 15.5 6 11 L5 5 L9 6 Z M9.5 11.5 L11.2 13 L11.2 16.5 H12.8 V13 L14.5 11.5 Z',
-  army: 'M5 2 H7.5 V22 H5 Z M8.5 3.5 H20 L16 8.5 L20 13.5 H8.5 Z M11 6.5 L14 8.5 L11 10.5 Z',
-  war: 'M12 2.5 L19.5 6 V12.5 C19.5 17.2 12 21.5 12 21.5 C12 21.5 4.5 17.2 4.5 12.5 V6 Z M8.5 8 L15.5 15 M15.5 8 L8.5 15',
+  kingdom: 'M3 21 V9 L6 9 V12 H8 V7 L12 3 L16 7 V12 H18 V9 L21 9 V21 H14.5 V15 H9.5 V21 Z M10.5 9 H13.5 V12 H10.5 Z',
+  adventure: 'M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M12 4.4 A7.6 7.6 0 1 1 12 19.6 A7.6 7.6 0 1 1 12 4.4 Z M12 6.2 L14.4 9.8 L18 12 L14.4 14.2 L12 17.8 L9.6 14.2 L6 12 L9.6 9.8 Z M12 10.6 A1.4 1.4 0 1 0 12 13.4 A1.4 1.4 0 1 0 12 10.6 Z',
+  hero: 'M12 2.5 L15.5 6.8 L20.5 4.8 L18.8 13.5 H5.2 L3.5 4.8 L8.5 6.8 Z M5 15.2 H19 V18.2 H5 Z M12 8.2 L13.6 10.5 L12 12.8 L10.4 10.5 Z',
+  army: 'M4.5 2.5 H7 V21.5 H4.5 Z M8 3.5 H20 L16.2 8.8 L20 14 H8 Z M10.8 6.4 L14.5 8.8 L10.8 11.2 Z',
+  war: 'M12 2.2 L19.8 5.6 V12.2 C19.8 17.1 12 21.6 12 21.6 C12 21.6 4.2 17.1 4.2 12.2 V5.6 Z M8.3 7.1 L12 10.8 L15.7 7.1 L16.9 8.3 L13.2 12 L16.9 15.7 L15.7 16.9 L12 13.2 L8.3 16.9 L7.1 15.7 L10.8 12 L7.1 8.3 Z',
 };
 const headerGlyphs = {
   menu: 'M4 5.5 H20 V8 H4 Z M4 10.75 H20 V13.25 H4 Z M4 16 H20 V18.5 H4 Z',
   save: 'M4 3 H17 L21 7 V21 H4 Z M7 3 V10 H16 V3 Z M8 14 V19 H17 V14 Z M12 4 H14 V8 H12 Z',
-  back: 'M20 12 H5 M12 5 L5 12 L12 19',
+  back: 'M11.6 4.6 L13.4 6.4 L9.1 10.7 H20 V13.3 H9.1 L13.4 17.6 L11.6 19.4 L4.2 12 Z',
+};
+const uiGlyphs = {
+  build: 'M13.8 3.2 L20.8 10.2 L18.2 12.8 L15.9 10.5 L6.7 19.7 L4.3 17.3 L13.5 8.1 L11.2 5.8 Z M3 19.5 H11 V21.5 H3 Z',
+  forge: 'M4 11 H20 L18 15 H15 V18 H18 V20 H6 V18 H9 V15 H6 Z M9.5 4.5 L15.5 4.5 L13.8 8.5 H7.8 Z',
+  market: 'M11 3 H13 V6 H19 V8 H17.5 L20.5 15 H14.5 L17.5 8 H13 V18 H17 V20 H7 V18 H11 V8 H6.5 L9.5 15 H3.5 L6.5 8 H5 V6 H11 Z',
+  story: 'M2.5 5.2 Q7.2 3.2 11.4 6.2 V19.8 Q7.2 16.8 2.5 18.8 Z M12.6 6.2 Q16.8 3.2 21.5 5.2 V18.8 Q16.8 16.8 12.6 19.8 Z',
+  quests: 'M5 3 H19 V21 H5 Z M7.5 6.5 H16.5 V8.5 H7.5 Z M7.5 10.5 H16.5 V12.5 H7.5 Z M7.5 14.5 H13.5 V16.5 H7.5 Z',
+  bag: 'M8.5 7 V5.5 A3.5 3.5 0 0 1 15.5 5.5 V7 H19 L20.2 20.5 H3.8 L5 7 Z M10.5 7 H13.5 V5.5 A1.5 1.5 0 0 0 10.5 5.5 Z M9.5 11.5 H14.5 V14.5 H9.5 Z',
+  camp: 'M12 3.2 L21.5 19.5 H2.5 Z M12 11.2 L9 19.5 H15 Z M2 19.5 H22 V21.2 H2 Z',
+  diplomacy: 'M3 4.5 H16.5 V13.5 H9.2 L4.5 17.5 V13.5 H3 Z M11.5 10.5 H21 V17.5 H18.5 V20.5 L14.8 17.5 H11.5 Z',
+  places: 'M12 2.2 L18.2 8.8 L12 21.8 L5.8 8.8 Z M12 6.6 A2.4 2.4 0 1 0 12 11.4 A2.4 2.4 0 1 0 12 6.6 Z',
+  settings: 'M10.5 2 H13.5 L14.1 4.6 L16.2 5.5 L18.5 4.2 L20.5 6.2 L19.2 8.5 L20.1 10.6 L22 11.2 V14.2 L20.1 14.8 L19.2 16.9 L20.5 19.2 L18.5 21.2 L16.2 19.9 L14.1 20.8 L13.5 22.5 H10.5 L9.9 20.8 L7.8 19.9 L5.5 21.2 L3.5 19.2 L4.8 16.9 L3.9 14.8 L2 14.2 V11.2 L3.9 10.6 L4.8 8.5 L3.5 6.2 L5.5 4.2 L7.8 5.5 L9.9 4.6 Z M12 8.8 A3.8 3.8 0 1 0 12 16.4 A3.8 3.8 0 1 0 12 8.8 Z',
+  help: 'M12 2.5 A9.5 9.5 0 1 0 12 21.5 A9.5 9.5 0 1 0 12 2.5 Z M12 6.2 A3.6 3.6 0 0 1 15.6 9.8 C15.6 11.5 14.4 12.5 13.2 13.3 V14.8 H10.8 V12.3 L12.2 11.4 C12.9 10.9 13.3 10.4 13.3 9.8 A1.3 1.3 0 1 0 10.7 9.8 H8.4 A3.6 3.6 0 0 1 12 6.2 Z M10.7 16.4 H13.3 V18.8 H10.7 Z',
+  defense: 'M12 2.5 L19.8 5.8 V12.2 C19.8 17.2 12 21.5 12 21.5 C12 21.5 4.2 17.2 4.2 12.2 V5.8 Z M12 6.5 L15.5 12 H13.2 V16.8 H10.8 V12 H8.5 Z',
+  sun: 'M12 2 L13.5 5.5 H10.5 Z M12 22 L10.5 18.5 H13.5 Z M2 12 L5.5 10.5 V13.5 Z M22 12 L18.5 13.5 V10.5 Z M4.9 4.9 L8.1 6.7 L6.7 8.1 Z M19.1 19.1 L15.9 17.3 L17.3 15.9 Z M19.1 4.9 L17.3 8.1 L15.9 6.7 Z M4.9 19.1 L6.7 15.9 L8.1 17.3 Z M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7 Z',
+  step: 'M4 10.5 H14.2 L10.4 6.7 L12.2 4.9 L19.3 12 L12.2 19.1 L10.4 17.3 L14.2 13.5 H4 Z',
+  auto: 'M7 4.5 L15.5 12 L7 19.5 Z M14.5 4.5 L22.5 12 L14.5 19.5 Z',
+  check: 'M9.5 16.2 L4.8 11.5 L6.6 9.7 L9.5 12.6 L17.4 4.7 L19.2 6.5 Z',
+  equip: 'M12 2.5 L18.5 6 V12 C18.5 16.5 12 21 12 21 C12 21 5.5 16.5 5.5 12 V6 Z M10.8 7.5 H13.2 V10.8 H16.5 V13.2 H13.2 V16.5 H10.8 V13.2 H7.5 V10.8 H10.8 Z',
+  unequip: 'M12 2.5 L18.5 6 V12 C18.5 16.5 12 21 12 21 C12 21 5.5 16.5 5.5 12 V6 Z M7.5 10.8 H16.5 V13.2 H7.5 Z',
 };
 const idbAdapter = typeof indexedDB !== 'undefined' ? new IndexedDBStorageAdapter(indexedDB) : null;
 let initial;
@@ -182,12 +218,52 @@ let motionTime = 0;
 let worldOnly = false;
 let valleyEntered = false;
 let travelMotion = null;
+let liveHeroX = 0;
+let liveHeroY = 0;
+let liveHeroWorldX = 0;
+let liveHeroWorldY = 0;
+let adventureFollowArrival = 0;
+let liveHeroMatrix = null;
+let liveHeroTranslate = null;
+let liveHoofRot0 = null;
+let liveHoofRot1 = null;
+let liveHoofRot2 = null;
+let liveHoofRot3 = null;
+let liveMountBounce = null;
+const fxAmbientXs = new Float64Array(24);
+const fxAmbientYs = new Float64Array(24);
+const fxAmbientKinds = new Uint8Array(24);
+let staticStampReady = false;
+let staticId = '';
+let staticWorld = '';
+let staticX = 0;
+let staticY = 0;
+let staticMoves = -1;
+let staticTown = false;
+let staticVisited = -1;
+let staticGuards = -1;
+let staticClaims = -1;
+let staticPreviewN = -1;
+let staticPreviewCost = -1;
+let staticPreviewX = 0;
+let staticPreviewY = 0;
+let adventureCameraView = { worldId: null, zoom: 1.32, center: null, targetCenter: null, manual: false, followTravel: true };
+let adventureCameraRaf = 0;
+const adventurePointers = new Map();
+let adventureGesture = null;
 let travelPreview = null;
+let worldReward = null;
+const resourcePulseAt = { food: 0, wood: 0, stone: 0, gold: 0 };
+let hoveredAdventureAnchor = null;
 let adventurePanelRequested = false;
+let adventureCampOpen = false;
+let adventurePlacesOpen = false;
 let forgeSlot = 'weapon';
 let forgePreview = null;
 let tacticalIntent = null;
 let tacticalBattleId = null;
+let selectedSpellId = null;
+let hoveredSpellCell = null;
 let deploymentSelection = null;
 let attackModeMenuOpen = false;
 let retreatArmed = false;
@@ -328,16 +404,18 @@ function cue() {
   return show ? ' Next: ' + text : '';
 }
 function act(type, payload) {
-  if (replacementPending) return;
+  if (replacementPending) return false;
+  if (travelMotion && view === 'adventure' && !['SETTINGS', 'TUTORIAL_SKIP', 'TUTORIAL_REVIEW'].includes(type)) { say('Traveling. Wait for your hero to arrive.'); return false; }
   try {
     const before = state;
     const actionId = crypto.randomUUID();
     state = command(state, { id: actionId, type, payload }, Date.now(), data);
     $('notification').hidden = true;
     if (settlementStarted(before, state)) setPanel(false);
-    if (type === 'SETTLE_BATTLE') { view = before.adventure?.pendingEncounter?.id === before.battle?.encounterId ? 'adventure' : 'war'; setPanel(false); }
-    if (type === 'CANCEL_BATTLE_SETUP') { view = 'war'; setPanel(false); }
-    if (type === 'SETTLE_DEFENSE') { view = before.defense?.practice === 'endless' ? 'war' : 'kingdom'; setPanel(false); }
+    if (type === 'SETTLE_BATTLE') { view = (before.adventure?.pendingEncounter?.id === before.battle?.encounterId || before.battle?.adventureCell) ? 'adventure' : 'war'; setPanel(false); }
+    if (type === 'CANCEL_BATTLE_SETUP') { view = before.battle?.adventureCell ? 'adventure' : 'war'; setPanel(false); }
+    if (type === 'SETTLE_DEFENSE') { view = before.defense?.adventureOrigin ? 'adventure' : before.defense?.practice === 'endless' ? 'war' : 'kingdom'; setPanel(false); }
+    if (type === 'START_ADVENTURE_DEFENSE') { view = 'defense'; setPanel(false); }
     const events = committedBattleEvents(before?.battle, state?.battle, actionId, motionTime);
     if (!state?.battle || before?.battle?.id !== state?.battle?.id) {
       battleEvents = [];
@@ -354,15 +432,24 @@ function act(type, payload) {
     }
     window.rebornActions = window.rebornActions || [];
     window.rebornActions.push({ type, action: payload?.action ?? null, to: payload?.to ?? null, targetId: payload?.targetId ?? null });
+    if (isAdventureReducedMotion()) travelMotion = null;
     applySettings(state.settings);
+    noteAdventureReward(before, state, type, payload);
     persist();
     blip();
     render();
+    return true;
   } catch (error) {
     say(error.message);
     $('notification-text').textContent = error.message;
     $('notification').hidden = false;
   }
+}
+function startAdventureDefense(siteId = 'town') {
+  if (!act('START_ADVENTURE_DEFENSE', { siteId })) return;
+  act('DEFENSE', { paused: true, dt: 0 });
+  view = 'defense';
+  render();
 }
 function element(name, attrs) {
   const node = document.createElementNS(svgNS, name);
@@ -377,14 +464,20 @@ function flushLabels() {
   const host = $('labels');
   if (!host) return;
   host.replaceChildren();
-  if (frameFit.crossingFocus) { labelQueue = []; return; }
+  if (frameFit.fit?.crossing) { labelQueue = []; return; }
   const fit = frameFit.fit;
   const labelBounds = host.getBoundingClientRect();
-  const minimapBounds = view === 'adventure' ? $('adventure-minimap')?.getBoundingClientRect() : null;
-  const avoidRects = minimapBounds && minimapBounds.width > 0 && minimapBounds.height > 0
-    ? [{ left: minimapBounds.left - labelBounds.left, top: minimapBounds.top - labelBounds.top,
-      right: minimapBounds.right - labelBounds.left, bottom: minimapBounds.bottom - labelBounds.top }]
-    : [];
+  const avoidRects = [];
+  if (view === 'adventure') {
+    for (const selector of ['#nav', '#scene-ui', '.adventure-hero-panel', '.adventure-camera-controls', '.adventure-quick-access', '#adventure-minimap']) {
+      const bounds = document.querySelector(selector)?.getBoundingClientRect();
+      if (!bounds || bounds.width <= 0 || bounds.height <= 0) continue;
+      avoidRects.push({
+        left: bounds.left - labelBounds.left, top: bounds.top - labelBounds.top,
+        right: bounds.right - labelBounds.left, bottom: bounds.bottom - labelBounds.top,
+      });
+    }
+  }
   const rows = labelQueue.map((row, index) => {
     const safeBottom = row.safeBottom ?? (view === 'adventure' && frameFit.height > 100 ? frameFit.height - 125 : undefined);
     return {
@@ -416,6 +509,8 @@ function flushLabels() {
     const span = nodes.get(row.key);
     if (!span) continue;
     if (row.visible === false) { span.remove(); continue; }
+    const hitsAvoid = avoidRects.some(box => row.left < box.right + 4 && row.left + row.width + 4 > box.left && row.top < box.bottom + 4 && row.top + row.height + 4 > box.top);
+    if (hitsAvoid) { span.remove(); continue; }
     span.style.left = `${row.left}px`;
     span.style.top = `${row.top}px`;
   }
@@ -495,7 +590,79 @@ function paintBuildPreview() {
   $('context').inert = true;
   $('save').inert = true;
 }
+function dockMarkForChoice(choiceId, label = '') {
+  if (!choiceId) return uiGlyphs.check;
+  if (choiceId === 'enter-adventure' || choiceId.startsWith('step-') || choiceId === 'confirm-route') return uiGlyphs.step;
+  if (choiceId === 'adventure-end-day') return uiGlyphs.sun;
+  if (choiceId === 'return-town' || choiceId === 'kingdom-actions-open') return navGlyphs.kingdom;
+  if (choiceId === 'begin-encounter' || choiceId.startsWith('start-')) return navGlyphs.war;
+  if (choiceId === 'claim-cache') return uiGlyphs.bag;
+  if (choiceId === 'visit-shrine' || choiceId === 'rest') return uiGlyphs.camp;
+  if (choiceId === 'visit-tower') return uiGlyphs.story;
+  if (choiceId === 'visit-dwelling' || choiceId === 'buy-dwelling' || choiceId.startsWith('recruit:') || choiceId.startsWith('deploy:')) return navGlyphs.army;
+  if (choiceId === 'craft') return uiGlyphs.forge;
+  if (choiceId === 'trade') return uiGlyphs.market;
+  if (choiceId === 'advance-age') return navGlyphs.hero;
+  if (choiceId.startsWith('equip:')) return uiGlyphs.equip;
+  if (choiceId.startsWith('unequip:')) return uiGlyphs.unequip;
+  if (choiceId.startsWith('build:') || choiceId.startsWith('upgrade')) return uiGlyphs.build;
+  if (/fight|battle|siege|duel|attack/i.test(label)) return navGlyphs.war;
+  if (/leave|road|move|step/i.test(label)) return uiGlyphs.step;
+  return uiGlyphs.check;
+}
+function dockCaptionForChoice(choiceId, label = '') {
+  const clean = String(label || '').split(/[·—:]/)[0].trim();
+  const map = {
+    'enter-adventure': 'Explore',
+    'adventure-end-day': 'End Day',
+    'return-town': 'Town',
+    'assault-stronghold': 'Assault',
+    'begin-encounter': 'Fight',
+    'confirm-route': 'Move',
+    'claim-cache': 'Cache',
+    'visit-shrine': 'Shrine',
+    'visit-tower': 'Tower',
+    'visit-dwelling': 'Dwelling',
+    'buy-dwelling': 'Recruit',
+    'advance-age': 'Age Up',
+    'start-duel': 'Duel',
+    'start-siege': 'Siege',
+    'start-defense': 'Defend',
+    'start-endless': 'Endless',
+    'start-challenge': 'Trial',
+    craft: 'Craft',
+    trade: 'Trade',
+  };
+  if (map[choiceId]) return map[choiceId];
+  if (choiceId.startsWith('step-')) return clean.replace(/^Step\s+/i, '');
+  if (choiceId.startsWith('equip:')) return 'Equip';
+  if (choiceId.startsWith('unequip:')) return 'Unequip';
+  if (choiceId.startsWith('deploy:')) return 'Deploy';
+  if (choiceId.startsWith('recruit:')) return 'Recruit';
+  if (choiceId.startsWith('build:') || choiceId.startsWith('upgrade')) return 'Build';
+  return clean.split(/\s+/).slice(0, 2).join(' ').slice(0, 10) || 'Action';
+}
+function decorateDockControl(node, label, choiceId = '', costsNode = null) {
+  node.classList.add('icon-medallion', 'dock-compact-action');
+  const existingLabel = node.getAttribute('aria-label') || label;
+  if (existingLabel) node.setAttribute('aria-label', existingLabel);
+  if (!node.title && existingLabel) node.title = existingLabel;
+  const art = node.querySelector('.cost-art');
+  const visual = art ? art.cloneNode(true) : glyph(dockMarkForChoice(choiceId, label));
+  if (art) visual.className = 'action-art';
+  const caption = document.createElement('span');
+  caption.className = 'dock-action-caption';
+  caption.textContent = dockCaptionForChoice(choiceId, label);
+  if (costsNode) {
+    const compactCosts = costsNode.cloneNode(true);
+    node.replaceChildren(visual, caption, compactCosts);
+  } else {
+    node.replaceChildren(visual, caption);
+  }
+  return node;
+}
 function button(label, onClick, disabled = false, choiceId = '', dock = false) {
+  disabled = disabled || Boolean(view === 'adventure' && travelMotion && !choiceId.startsWith('camera-'));
   const build = () => {
     const node = document.createElement('button');
     node.type = 'button';
@@ -523,7 +690,7 @@ function button(label, onClick, disabled = false, choiceId = '', dock = false) {
     return node;
   };
   const node = build();
-  if (dock && !$('panel').classList.contains('open')) $('dock').append(build());
+  if (dock && !$('panel').classList.contains('open')) $('dock').append(decorateDockControl(build(), label, choiceId));
   return node;
 }
 function resourceIcon(key) {
@@ -576,7 +743,10 @@ function costButton(title, payment, onClick, disabled, choiceId = '', dock = fal
     return node;
   };
   const node = make();
-  if (dock && !$('panel').classList.contains('open')) $('dock').append(make());
+  if (dock && !$('panel').classList.contains('open')) {
+    const dockNode = make();
+    $('dock').append(decorateDockControl(dockNode, title, choiceId, dockNode.querySelector('.cost-icons')));
+  }
   return node;
 }
 function dockIcon(label, detail, mark, onClick, disabled, choiceId) {
@@ -645,6 +815,10 @@ function resources() {
     amount.textContent = chip.text;
     span.title = chip.title;
     span.setAttribute('aria-label', chip.accessible);
+    const pulsing = resourcePulseLive(k);
+    span.classList.toggle('is-reward-pulse', pulsing);
+    if (pulsing) span.dataset.rewardPulse = k;
+    else delete span.dataset.rewardPulse;
   }
 }
 function clearSceneUi() {
@@ -706,7 +880,7 @@ function adventureInteractionFocus() {
   const site = adventureGeometryForCampaign().sites.find(entry => entry.id !== 'town'
     && entry.approach[0] === adventure.x && entry.approach[1] === adventure.y);
   if (!site) return '';
-  if (['ruin', 'mill', 'mine'].includes(site.id)) {
+  if (['ruin', 'mill', 'outpost-fort'].includes(site.id)) {
     return adventure.claimedSites?.includes(site.id) ? '' : `claim-site:${site.id}`;
   }
   if (site.id === 'shrine' && !adventure.claimedSites?.includes('shrine')) {
@@ -1166,14 +1340,14 @@ function paintChamber(title, subtitle, kind = '') {
   if (kind) mountSupportChrome(kind, title, subtitle);
 }
 function slotGlyph(slot, x, y) {
-  const group = element('g', { transform: `translate(${x} ${y})`, 'data-slot-icon': slot, fill: 'none', stroke: '#e6d3a1', 'stroke-width': 3, 'stroke-linecap': 'round' });
+  const group = element('g', { transform: `translate(${x} ${y})`, 'data-slot-icon': slot, fill: 'none', stroke: '#e6d3a1', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
   const path = {
-    helm: 'M-16,10 Q-18,-8 0,-18 Q18,-8 16,10 Z M-8,10 H8',
-    weapon: 'M-4,-20 L6,8 M-10,2 H2 M2,8 L10,16',
-    offhand: 'M-14,-6 Q0,-20 14,-6 L10,16 H-10 Z',
-    armor: 'M-16,-8 Q0,-20 16,-8 L12,16 H-12 Z M0,-8 V16',
-    boots: 'M-12,-16 H4 V4 H14 V14 H-12 Z',
-    accessory: 'M0,-16 A8,8 0 1 1 0,0 A8,8 0 1 1 0,-16',
+    helm: 'M-15,11 V-1 C-15,-12 -8,-18 0,-18 C8,-18 15,-12 15,-1 V11 L9,15 V4 H3 V15 H-3 V4 H-9 V15 Z M0,-18 V-4',
+    weapon: 'M-11,11 L9,-9 L14,-14 L9,-14 L-11,6 Z M-14,4 L-4,14 M-15,15 L-9,9',
+    offhand: 'M0,-17 L14,-11 V1 C14,10 7,15 0,18 C-7,15 -14,10 -14,1 V-11 Z M0,-11 V12 M-8,-2 H8',
+    armor: 'M-9,-16 L-16,-9 L-11,-3 L-9,-6 V15 H9 V-6 L11,-3 L16,-9 L9,-16 L4,-11 H-4 Z M0,-11 V15',
+    boots: 'M-10,-15 H2 V4 L14,8 V15 H-12 V4 Z M-10,-6 H2',
+    accessory: 'M0,-5 A9,9 0 1,1 -0.01,-5 M-5,-14 L0,-20 L5,-14 Z',
   }[slot];
   if (path) group.append(element('path', { d: path }));
   return group;
@@ -1490,7 +1664,7 @@ function kingdom() {
         render();
       }, false, `build-picker:${plot.id}`);
       choose.classList.add('kingdom-context-action');
-      choose.prepend(glyph('M3 17.5 L13.8 3.5 L17 6 L6.2 20 Z M13.2 4.3 L16.5 7.2 M3.8 17.7 L6.6 20.2 M2 22 H15'));
+      choose.prepend(glyph(uiGlyphs.build));
       if (busy) { choose.setAttribute('aria-disabled', 'true'); choose.setAttribute('aria-describedby', 'message'); choose.title = 'Construction is already underway here.'; }
       $('choices').append(choose);
     }
@@ -1523,10 +1697,13 @@ function measureFrame() {
     : isChamber ? { minX: 72, minY: 56, maxX: 1304, maxY: 696 } : null;
   const boardGeometry = view === 'adventure'
     ? adventureGeometryForCampaign()
-    : ['tactical', 'defense'].includes(view) ? contract.geometry[view] : null;
+    : view === 'tactical'
+      ? tacticalBoardGeometry(state?.battle, contract.geometry.tactical)
+      : view === 'defense' ? contract.geometry.defense : null;
   const adventureWorld = view === 'adventure' ? adventureWorlds.find(world => world.id === state?.adventureWorldId) : null;
+  if (view === 'adventure' && (adventureCameraView.worldId !== state?.adventureWorldId || adventureCameraView.campaignId !== state?.id)) adventureCameraView = { worldId: state?.adventureWorldId, campaignId: state?.id, zoom: 1.32, center: null, targetCenter: null, manual: false, followTravel: true };
   const crossingReady = Boolean(campaignMapImage(adventureWorld) && adventureWorld?.geometry?.version === 4);
-  const crossingFocus = crossingReady && state?.adventure
+  const crossingFocus = crossingReady && !travelMotion && !adventureCameraView.manual && state?.adventure
     ? crossingPresentation(state.adventureWorldId, state.adventure, boardGeometry?.bridges, travelPreview)
     : null;
   const sourceSize = boardGeometry?.sourceSize ?? [1376, 768];
@@ -1542,6 +1719,14 @@ function measureFrame() {
     : boardGeometry
       ? wideBoardCamera(sourceSize, cameraWidth, height, boardTop, boardBottom)
       : camera([1376, 768], worldWidth, height, focus, view === 'kingdom' ? 24 : focus ? 12 : 0);
+  if (view === 'adventure' && boardGeometry) {
+    const sample = travelMotion ? travelSample(travelMotion.points, heroTravelEase(travelProgress(travelMotion.started, motionTime, travelMotion.duration))) : null;
+    const hero = sample ? [sample.x, sample.y] : state?.adventure ? [state.adventure.x + 0.5, state.adventure.y + 0.5] : boardGeometry.anchors.hero;
+    const heroCenter = project(boardGeometry.worldToSource, hero);
+    const center = adventureCameraView.center || heroCenter;
+    fit = adventureCamera(sourceSize, rect.width, height, center, adventureCameraView.zoom);
+    adventureCameraView.center = [fit.window[0] + fit.window[2] / 2, fit.window[1] + fit.window[3] / 2];
+  }
   const stage = $('stage');
   const terrain = $('terrain');
   stage.style.backgroundImage = '';
@@ -1556,21 +1741,28 @@ function measureFrame() {
 function fitScene() {
   const fit = frameFit.fit;
   const [sourceWidth, sourceHeight] = frameFit.sourceSize ?? [1376, 768];
+  const crossing = fit.crossing ? frameFit.crossingFocus?.sourceRect : null;
   const frame = $('frame');
-  frame.style.width = `${sourceWidth}px`;
-  frame.style.height = `${sourceHeight}px`;
+  const frameWidth = crossing ? crossing[2] : sourceWidth;
+  const frameHeight = crossing ? crossing[3] : sourceHeight;
+  frame.style.width = `${frameWidth}px`;
+  frame.style.height = `${frameHeight}px`;
   frame.style.transformOrigin = '0 0';
   frame.style.transform = `translate(${fit.offset[0]}px, ${fit.offset[1]}px) scale(${fit.scale})`;
-  const viewBox = frameFit.crossingFocus?.sourceRect ?? [0, 0, sourceWidth, sourceHeight];
+  const viewBox = crossing ?? [0, 0, sourceWidth, sourceHeight];
   $('world').setAttribute('viewBox', viewBox.join(' '));
-  $('world').setAttribute('preserveAspectRatio', 'none');
+  $('world').setAttribute('preserveAspectRatio', crossing || view === 'adventure' ? 'xMidYMid slice' : 'none');
   $('terrain').style.objectFit = 'fill';
+  if (view === 'adventure') syncCanvasSize(frameWidth, frameHeight);
 }
 function sourceFromPointer(event) {
   measureFrame();
   const rect = frameFit.rect;
   const fit = frameFit.fit;
-  return [(event.clientX - rect.left - fit.offset[0]) / fit.scale, (event.clientY - rect.top - fit.offset[1]) / fit.scale];
+  const localX = (event.clientX - rect.left - fit.offset[0]) / fit.scale;
+  const localY = (event.clientY - rect.top - fit.offset[1]) / fit.scale;
+  const origin = fit.crossing ? (frameFit.crossingFocus?.sourceRect ?? [0, 0]) : [0, 0];
+  return [localX + origin[0], localY + origin[1]];
 }
 
 function cellPoints(matrix, x, y, w = 1, h = 1) {
@@ -1584,6 +1776,16 @@ function paintAdventureHeroPanel(host) {
   const totalUnits = state.army.reduce((sum, stack) => sum + stack.count, 0);
   const stackLabel = `${state.army.length} ${state.army.length === 1 ? 'stack' : 'stacks'}`;
   const unitLabel = `${totalUnits} ${totalUnits === 1 ? 'unit' : 'units'}`;
+  const maxMoves = Math.max(1, dailyMoves(state, data));
+  const curMoves = state.adventure ? state.adventure.moves : maxMoves;
+  const movePct = Math.max(0, Math.min(100, Math.round((curMoves / maxMoves) * 100)));
+  const manaPct = Math.max(0, Math.min(100, Math.round((state.hero.mana / Math.max(1, mana)) * 100)));
+  const regionDef = getRegionDefinition(state?.adventureWorldId);
+  const objective = regionDef?.requiredObjectives?.[0];
+  const exitOpen = regionDef ? regionExitUnlocked(state, regionDef) : false;
+  const questText = exitOpen
+    ? `Gate Open · ${regionDef?.exit?.landmark || 'Realm Gate'}`
+    : (objective?.label ? `Objective · ${objective.label}` : `${regionDef?.title || 'Realm'} · ${curMoves}/${maxMoves} moves`);
   let panel = host.querySelector('.adventure-hero-panel');
   if (!panel) panel = document.createElement('section');
   panel.className = 'adventure-hero-panel';
@@ -1596,21 +1798,42 @@ function paintAdventureHeroPanel(host) {
   if (body?.file) {
     if (!portrait) { portrait = document.createElement('img'); portrait.alt = ''; panel.prepend(portrait); }
     if (portrait.getAttribute('src') !== resolveAssetUrl(body.file)) portrait.src = resolveAssetUrl(body.file);
+    portrait.title = 'Open Hero character & equipment sheet';
+    portrait.onclick = event => { event.stopPropagation(); view = 'hero'; menuSheet = false; setPanel(true); render(); };
   } else portrait?.remove();
   let copy = panel.querySelector('.adventure-hero-copy');
   if (!copy) { copy = document.createElement('div'); copy.className = 'adventure-hero-copy'; panel.append(copy); }
+  copy.onclick = event => { event.stopPropagation(); view = 'hero'; menuSheet = false; setPanel(true); render(); };
   let kicker = copy.querySelector('.adventure-hero-kicker');
   if (!kicker) { kicker = document.createElement('span'); kicker.className = 'adventure-hero-kicker'; copy.append(kicker); }
-  kicker.textContent = 'HERO';
+  kicker.textContent = `HERO · ${curMoves}/${maxMoves} MOVES`;
   let name = copy.querySelector('strong');
   if (!name) { name = document.createElement('strong'); copy.append(name); }
   name.textContent = `${className} · Level ${state.hero.level}`;
   let progress = copy.querySelector('p');
   if (!progress) { progress = document.createElement('p'); copy.append(progress); }
   progress.textContent = `XP ${state.hero.xp} · Mana ${state.hero.mana}/${mana}`;
+  let bars = copy.querySelector('.adventure-hero-bars');
+  if (!bars) {
+    bars = document.createElement('div');
+    bars.className = 'adventure-hero-bars';
+    bars.innerHTML = '<span class="hero-bar hero-bar-move"><i></i></span><span class="hero-bar hero-bar-mana"><i></i></span>';
+    copy.append(bars);
+  }
+  const moveFill = bars.querySelector('.hero-bar-move i');
+  if (moveFill) moveFill.style.width = `${movePct}%`;
+  const manaFill = bars.querySelector('.hero-bar-mana i');
+  if (manaFill) manaFill.style.width = `${manaPct}%`;
   let army = panel.querySelector('.adventure-army-summary');
   if (!army) { army = document.createElement('p'); army.className = 'adventure-army-summary'; panel.append(army); }
   army.textContent = `Army · ${stackLabel} · ${unitLabel}`;
+  army.title = 'Open Army & Garrison screen';
+  army.onclick = event => { event.stopPropagation(); view = 'army'; menuSheet = false; setPanel(true); render(); };
+  let quest = panel.querySelector('.adventure-quest-summary');
+  if (!quest) { quest = document.createElement('p'); quest.className = 'adventure-quest-summary'; panel.append(quest); }
+  quest.textContent = questText;
+  quest.title = 'Open Quest & Objective Log';
+  quest.onclick = event => { event.stopPropagation(); storyQuickFocus = 'quests'; view = 'story'; menuSheet = false; setPanel(true); render(); };
 }
 
 function paintAdventureQuickAccess(host) {
@@ -1629,16 +1852,205 @@ function paintAdventureQuickAccess(host) {
     render();
   };
   const actions = [
-    ['quests', 'Quests', 'Open saved quests', 'M5 3 H19 V21 H5 Z M8 7 H16 M8 11 H16 M8 15 H14', () => openStory('quests')],
-    ['bag', 'Bag', 'Open hero inventory', 'M5 8 H19 L18 21 H6 Z M8 8 V6 A4 4 0 0 1 16 6 V8', () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); }],
-    ['camp', 'Camp', 'Open rest and end-day actions', 'M12 3 L2 21 H22 Z M12 3 V21 M7 13 H10 V16', () => { adventurePanelRequested = true; setPanel(true); render(); }],
-    ['diplomacy', 'Diplomacy', 'Open rival and story records', 'M3 5 H16 V14 H9 L4 18 V14 H3 Z M13 11 H21 V18 H18 V21 L14 18 H12', () => openStory('rival')],
+    ['quests', 'Quests', 'Open saved quests', uiGlyphs.quests, () => openStory('quests')],
+    ['bag', 'Bag', 'Open hero inventory', uiGlyphs.bag, () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); }],
+    ['camp', 'Camp', 'Rest or end the day', uiGlyphs.camp, () => { adventureCampOpen = !adventureCampOpen; adventurePlacesOpen = false; render(); }],
+    ['diplomacy', 'Diplomacy', 'Open rival and story records', uiGlyphs.diplomacy, () => openStory('rival')],
+    ['end-day', 'End Day', 'Restore daily movement', uiGlyphs.sun, () => { adventureCampOpen = false; adventurePlacesOpen = false; travelPreview = null; act('END_DAY', {}); }],
   ];
   for (const [id, label, detail, icon, onClick] of actions) {
     const control = button('', onClick, false, `adventure-quick:${id}`);
     control.classList.add('adventure-quick-action');
+    if (id === 'end-day' && state?.adventure && (state.adventure.moves === 0 || state.adventure.moves <= 0)) {
+      control.classList.add('is-pulse-invite');
+    }
     control.setAttribute('aria-label', `${label}. ${detail}.`);
     control.title = `${label} · ${detail}`;
+    control.append(glyph(icon));
+    tray.append(control);
+  }
+  host.append(tray);
+}
+
+const reducedMotionMedia = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+function prefersReducedMotion() {
+  return Boolean(reducedMotionMedia?.matches);
+}
+function isAdventureReducedMotion() {
+  return Boolean(state?.settings?.reducedMotion) || prefersReducedMotion();
+}
+function clampMinimapFrustum(frustum, playerX, playerY) {
+  if (!frustum) return null;
+  const r = 4.4;
+  const minX = playerX - r;
+  const minY = playerY - r;
+  const maxX = playerX + r;
+  const maxY = playerY + r;
+  const x0 = Math.max(minX, frustum.x);
+  const y0 = Math.max(minY, frustum.y);
+  const x1 = Math.min(maxX, frustum.x + frustum.width);
+  const y1 = Math.min(maxY, frustum.y + frustum.height);
+  if (x1 <= x0 || y1 <= y0) return null;
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+function updateAdventureMinimapFrustum(geometryOverride = null) {
+  const frustumNode = document.querySelector('#adventure-minimap [data-minimap-frustum]');
+  if (!frustumNode || view !== 'adventure' || !state?.adventure) return;
+  const geo = geometryOverride || adventureGeometryForCampaign();
+  const raw = minimapViewportFrustum(frameFit.fit, geo.worldToSource, geo.cols || 16, geo.rows || 9);
+  const frustum = clampMinimapFrustum(raw, state.adventure.x + 0.5, state.adventure.y + 0.5);
+  if (!frustum) return;
+  frustumNode.setAttribute('x', frustum.x.toFixed(3));
+  frustumNode.setAttribute('y', frustum.y.toFixed(3));
+  frustumNode.setAttribute('width', frustum.width.toFixed(3));
+  frustumNode.setAttribute('height', frustum.height.toFixed(3));
+}
+function syncAdventureCameraButtons() {
+  const tray = $('stage-field')?.querySelector('.adventure-camera-controls');
+  if (!tray) return;
+  const outBtn = tray.querySelector('[data-choice="camera-out"]');
+  const inBtn = tray.querySelector('[data-choice="camera-in"]');
+  if (outBtn) outBtn.disabled = adventureCameraView.zoom <= 1 + 1e-6;
+  if (inBtn) inBtn.disabled = adventureCameraView.zoom >= 3 - 1e-6;
+}
+function flushAdventureCameraTransform() {
+  adventureCameraRaf = 0;
+  if (view !== 'adventure' || !state?.adventure || state.adventure.atTown) return;
+  if (adventureCameraView.targetCenter) {
+    const current = adventureCameraView.center || adventureCameraView.targetCenter;
+    const next = lerpAdventureCameraCenter(current, adventureCameraView.targetCenter, 0.24, isAdventureReducedMotion(), 0.5);
+    adventureCameraView.center = next;
+    if (Math.hypot(next[0] - adventureCameraView.targetCenter[0], next[1] - adventureCameraView.targetCenter[1]) <= 0.5) {
+      adventureCameraView.center = [...adventureCameraView.targetCenter];
+      adventureCameraView.targetCenter = null;
+    }
+  }
+  measureFrame();
+  fitScene();
+  updateAdventureMinimapFrustum();
+  syncAdventureCameraButtons();
+  flushLabels();
+  if (adventureCameraView.targetCenter) scheduleAdventureCameraFlush();
+}
+function scheduleAdventureCameraFlush() {
+  if (adventureCameraRaf) return;
+  adventureCameraRaf = requestAnimationFrame(flushAdventureCameraTransform);
+}
+function syncAdventureTravelCamera() {
+  const arriving = adventureFollowArrival;
+  if (arriving) adventureFollowArrival = 0;
+  if ((!travelMotion && !arriving) || !liveHeroTranslate || !liveHeroMatrix) return;
+  if (adventureCameraView.followTravel !== true) return;
+  if (adventurePointers.size > 0 && adventureGesture && adventureGesture.moved) return;
+  const geo = adventureGeometryForCampaign();
+  if (!geo || !geo.worldToSource) return;
+  const target = project(geo.worldToSource, [liveHeroWorldX, liveHeroWorldY]);
+  const current = adventureCameraView.center || target;
+  const next = lerpAdventureCameraCenter(current, target, arriving ? 1 : 0.24, isAdventureReducedMotion(), 0.5);
+  adventureCameraView.center = next;
+  adventureCameraView.targetCenter = null;
+  scheduleAdventureCameraFlush();
+}
+function settleFinishedAdventureTravel() {
+  if (!travelMotion) return;
+  const points = travelMotion.points;
+  const count = points.length;
+  let target = null;
+  if (count > 0) {
+    const end = points[count - 1];
+    liveHeroWorldX = end[0] + 0.5;
+    liveHeroWorldY = end[1] + 0.5;
+    const geo = adventureGeometryForCampaign();
+    if (geo && geo.worldToSource) target = project(geo.worldToSource, [liveHeroWorldX, liveHeroWorldY]);
+  }
+  travelMotion = null;
+  if (target && adventureCameraView.followTravel === true) {
+    const current = adventureCameraView.center || target;
+    adventureCameraView.center = lerpAdventureCameraCenter(current, target, 1, isAdventureReducedMotion(), 0.5);
+    adventureCameraView.targetCenter = null;
+  }
+  queueMicrotask(paintAdventureAfterTravel);
+}
+function minimapCameraCenter(playerX, playerY, u, v, worldToSource, sourceSize, width, height, zoom) {
+  const worldX = playerX - 5 + u * 10;
+  const worldY = playerY - 5 + v * 10;
+  const sourcePoint = project(worldToSource, [worldX, worldY]);
+  const fit = adventureCamera(sourceSize, width, height, sourcePoint, zoom);
+  return [fit.window[0] + fit.window[2] / 2, fit.window[1] + fit.window[3] / 2];
+}
+function bindAdventureMinimapPan(host, svg, geometry, player) {
+  const panTo = event => {
+    const rect = svg.getBoundingClientRect();
+    const spanX = rect.width || 1;
+    const spanY = rect.height || 1;
+    let u = (event.clientX - rect.left) / spanX;
+    let v = (event.clientY - rect.top) / spanY;
+    if (u < 0) u = 0;
+    else if (u > 1) u = 1;
+    if (v < 0) v = 0;
+    else if (v > 1) v = 1;
+    const sourceSize = geometry.sourceSize || [1376, 768];
+    const stageWidth = Math.max(1, frameFit.rect?.width || frameFit.width || 1);
+    const stageHeight = Math.max(1, frameFit.height || 1);
+    adventureCameraView.center = minimapCameraCenter(player.x, player.y, u, v, geometry.worldToSource, sourceSize, stageWidth, stageHeight, adventureCameraView.zoom);
+    adventureCameraView.targetCenter = null;
+    adventureCameraView.manual = true;
+    adventureCameraView.followTravel = false;
+    scheduleAdventureCameraFlush();
+  };
+  host.addEventListener('pointerdown', event => {
+    if (event.button > 0) return;
+    event.stopPropagation();
+    try {
+      if (!host.hasPointerCapture?.(event.pointerId)) host.setPointerCapture?.(event.pointerId);
+    } catch { /* Synthetic pointer events without active hardware pointer stay safe. */ }
+    panTo(event);
+  });
+  host.addEventListener('pointermove', event => {
+    if (typeof host.hasPointerCapture === 'function' && !host.hasPointerCapture(event.pointerId)) return;
+    event.preventDefault();
+    panTo(event);
+  });
+  host.addEventListener('lostpointercapture', () => {});
+}
+function paintAdventureCameraControls(host) {
+  const tray = host.querySelector('.adventure-camera-controls') || document.createElement('div');
+  tray.className = 'adventure-camera-controls';
+  tray.setAttribute('role', 'group');
+  tray.setAttribute('aria-label', 'Map camera');
+  tray.replaceChildren();
+  const changeZoom = amount => {
+    adventureCameraView.zoom = Math.max(1, Math.min(3, adventureCameraView.zoom + amount));
+    adventureCameraView.targetCenter = null;
+    adventureCameraView.manual = true;
+    render();
+  };
+  const followHero = () => {
+    const geo = adventureGeometryForCampaign();
+    const heroPt = state?.adventure ? [state.adventure.x + 0.5, state.adventure.y + 0.5] : geo.anchors.hero;
+    const target = project(geo.worldToSource, heroPt);
+    adventureCameraView.followTravel = true;
+    adventureCameraView.zoom = 1.75;
+    adventureCameraView.manual = true;
+    if (isAdventureReducedMotion() || !adventureCameraView.center) {
+      adventureCameraView.center = target;
+      adventureCameraView.targetCenter = null;
+      render();
+    } else {
+      adventureCameraView.targetCenter = target;
+      render();
+      scheduleAdventureCameraFlush();
+    }
+  };
+  for (const [id, label, icon, action, disabled] of [
+    ['camera-out', 'Zoom out', 'M4.5 9.5 H19.5 V14.5 H4.5 Z', () => changeZoom(-0.5), adventureCameraView.zoom <= 1],
+    ['camera-hero', 'Follow hero', navGlyphs.adventure, followHero, false],
+    ['camera-in', 'Zoom in', 'M10 4.5 H14 V10 H19.5 V14 H14 V19.5 H10 V14 H4.5 V10 H10 Z', () => changeZoom(0.5), adventureCameraView.zoom >= 3],
+  ]) {
+    const control = button('', action, disabled, id);
+    control.classList.add('adventure-quick-action');
+    control.setAttribute('aria-label', label);
+    control.title = label;
     control.append(glyph(icon));
     tray.append(control);
   }
@@ -1774,12 +2186,14 @@ function sceneStatus(title, detail, kind = 'travel') {
 function paintAdventureMinimap(geometry, adventure, preview, terrainFile = '') {
   const mapState = adventureMinimap(geometry, adventure, preview);
   if (!mapState) return;
+  const campaignWorld = adventureWorlds.find(entry => entry.id === state?.adventureWorldId);
+  const realmTitle = campaignWorld?.title || getRegionDefinition(state?.adventureWorldId)?.title || 'Realm';
   const host = document.createElement('div');
   host.id = 'adventure-minimap';
-  host.setAttribute('role', 'img');
+  host.setAttribute('role', 'application');
   host.setAttribute('aria-label', mapState.routeTrail.length > 1
-    ? 'Valley map. Explored roads and places are marked; gold marks supplies, red marks guards, and the blue trail is your selected route.'
-    : 'Valley map. Explored roads and discovered places are marked; gold marks supplies and red marks guards.');
+    ? `${realmTitle} map. Explored roads and places are marked; gold marks supplies, red marks guards, and the blue trail is your selected route.`
+    : `${realmTitle} map. Explored roads and discovered places are marked; gold marks supplies and red marks guards.`);
   const viewSize = 10;
   const map = element('svg', {
     viewBox: `${mapState.player.x - viewSize / 2} ${mapState.player.y - viewSize / 2} ${viewSize} ${viewSize}`,
@@ -1904,14 +2318,44 @@ function paintAdventureMinimap(geometry, adventure, preview, terrainFile = '') {
     const points = mapState.routeTrail.map(point => `${point.x},${point.y}`).join(' ');
     content.append(element('polyline', { points, class: 'minimap-route' }));
   }
+  const rawFrustum = minimapViewportFrustum(frameFit.fit, geometry.worldToSource, mapState.columns, mapState.rows);
+  const frustum = clampMinimapFrustum(rawFrustum, mapState.player.x, mapState.player.y);
+  if (frustum) {
+    content.append(element('rect', {
+      x: frustum.x.toFixed(3),
+      y: frustum.y.toFixed(3),
+      width: frustum.width.toFixed(3),
+      height: frustum.height.toFixed(3),
+      rx: '0.12',
+      ry: '0.12',
+      class: 'minimap-frustum',
+      'data-minimap-frustum': '1',
+      'pointer-events': 'none',
+    }));
+  }
   content.append(element('circle', { cx: mapState.player.x, cy: mapState.player.y, r: 0.34, class: 'minimap-player-halo' }));
   content.append(element('circle', { cx: mapState.player.x, cy: mapState.player.y, r: 0.14, class: 'minimap-player' }));
+  content.append(element('rect', {
+    x: mapState.player.x - viewSize / 2,
+    y: mapState.player.y - viewSize / 2,
+    width: viewSize,
+    height: viewSize,
+    fill: 'transparent',
+    'data-minimap-hit': '1',
+    'pointer-events': 'all',
+  }));
   map.append(defs, content);
-  host.append(map);
+  const disc = document.createElement('div');
+  disc.className = 'minimap-disc';
+  disc.append(map);
+  host.append(disc);
   const label = document.createElement('span');
   label.className = 'minimap-label';
-  label.textContent = 'VALLEY';
+  label.textContent = realmTitle;
+  label.title = realmTitle;
   host.append(label);
+  host.style.pointerEvents = 'auto';
+  bindAdventureMinimapPan(host, map, geometry, mapState.player);
   $('stage-field').append(host);
 }
 
@@ -1941,10 +2385,33 @@ function showCombatResult(kind) {
   const originalForces = practice
     ? (session.stacks || []).filter(stack => stack.side === 'p')
     : state.army.filter(stack => participatingIds.has(stack.id));
+  survivors.dataset.battalionCount = String(originalForces.length);
+  const summary = kind === 'tactical'
+    ? (session.settlementSummary || calculateFirstAidRecovery(session, state?.hero?.skills?.firstaid))
+    : null;
+  const totalRecovered = Number(summary?.firstAidRecovered ?? summary?.totalRecovered ?? 0) || 0;
+  const recoveryMap = new Map();
+  for (const row of summary?.stacks || []) {
+    if (row.id) recoveryMap.set(row.id, row);
+    if (row.campaignId) recoveryMap.set(row.campaignId, row);
+  }
+  const firstAidRoman = ['', 'I', 'II', 'III'][summary?.firstAidLevel || 0] || String(summary?.firstAidLevel || '');
+  const recoverySummary = totalRecovered > 0
+    ? sceneCopy(`First Aid${firstAidRoman ? ` ${firstAidRoman}` : ''}: +${totalRecovered} recovered`, 'result-first-aid-summary')
+    : null;
+  if (recoverySummary) {
+    recoverySummary.className = 'result-first-aid-summary';
+    recoverySummary.dataset.firstAidRecovered = String(totalRecovered);
+  }
   for (const original of originalForces) {
     const remaining = practice ? original : settled.army.find(stack => stack.id === original.id);
     const initialCount = practice ? (original.maxCount ?? original.count) : original.count;
     const remainingCount = practice ? original.count : (remaining?.count || 0);
+    const recoveryRow = recoveryMap.get(original.id) || null;
+    const rawSurvivors = practice
+      ? (recoveryRow?.survivors ?? original.count)
+      : (recoveryRow?.survivors ?? Math.max(0, remainingCount - Number(recoveryRow?.recovered || 0)));
+    const stackRecovered = Math.max(0, Math.min(Math.max(0, initialCount - rawSurvivors), Number(recoveryRow?.recovered || 0)));
     const lost = Math.max(0, initialCount - remainingCount);
     const xpEarned = !practice && remaining ? Math.max(0, Math.round(remaining.xp - original.xp)) : 0;
     const titleStack = practice ? { ...original, count: initialCount, rank: original.rank ?? 0 } : original;
@@ -1960,12 +2427,27 @@ function showCombatResult(kind) {
       art.alt = '';
       card.append(art);
     }
-    card.append(sceneCopy(resultTitle, 'result-force-name'));
-    card.append(sceneCopy(`Count ${remainingCount}`, 'survivors'));
-    card.append(sceneCopy(`Rank ${resultRank}`, 'result-force-rank'));
-    card.append(sceneCopy(lost ? `${lost} lost` : 'No losses', 'casualties'));
-    if (xpEarned) card.append(sceneCopy(`XP +${xpEarned}`, 'result-unit-xp'));
-    card.setAttribute('aria-label', `${accessibleTitle}. ${remainingCount} survivors, ${lost} lost, ${xpEarned} unit experience gained.`);
+    const nameNode = sceneCopy(resultTitle, 'result-force-name');
+    nameNode.className = 'result-force-name';
+    const survivorsNode = sceneCopy(`Count ${remainingCount}`, 'survivors');
+    survivorsNode.className = 'survivors';
+    const rankNode = sceneCopy(`Rank ${resultRank}`, 'result-force-rank');
+    rankNode.className = 'result-force-rank';
+    const casualtiesNode = sceneCopy(lost ? `${lost} lost` : 'No losses', 'casualties');
+    casualtiesNode.className = 'casualties';
+    card.append(nameNode, survivorsNode, rankNode, casualtiesNode);
+    if (stackRecovered > 0) {
+      const badge = sceneCopy(`+${stackRecovered} recovered`, 'result-first-aid');
+      badge.className = 'result-first-aid';
+      badge.dataset.recovered = String(stackRecovered);
+      card.append(badge);
+    }
+    if (xpEarned) {
+      const xpNode = sceneCopy(`XP +${xpEarned}`, 'result-unit-xp');
+      xpNode.className = 'result-unit-xp';
+      card.append(xpNode);
+    }
+    card.setAttribute('aria-label', `${accessibleTitle}. ${remainingCount} survivors, ${lost} lost${stackRecovered > 0 ? `, ${stackRecovered} recovered` : ''}, ${xpEarned} unit experience gained.`);
     survivors.append(card);
   }
   const rewards = document.createElement('div');
@@ -2007,16 +2489,58 @@ function showCombatResult(kind) {
     }, false, 'challenge-result'));
   }
   const confirm = button('Return to campaign', () => act(action, {}), false, `result:${kind}`);
-  host.replaceChildren(title, note, survivors, ...(rewards.childElementCount ? [rewards] : []), ...extraActions, confirm);
+  host.replaceChildren(title, note, ...(recoverySummary ? [recoverySummary] : []), survivors, ...(rewards.childElementCount ? [rewards] : []), ...extraActions, confirm);
 }
 
-function paintAdventureSites(depth = {}) {
+function executeAdventureRouteMove() {
+  if (!travelPreview?.path?.length || !state?.adventure || state.adventure.atTown) return false;
+  if (travelPreview.cost > state.adventure.moves) {
+    const dayCap = dailyMoves(state, data);
+    say(travelPreview.cost > dayCap
+      ? `${travelPreview.cost} needed · a day allows ${dayCap}. Choose a closer step.`
+      : `${travelPreview.cost} needed · ${state.adventure.moves} left. End the day or choose a closer step.`);
+    return false;
+  }
+  const from = [state.adventure.x, state.adventure.y];
+  const path = travelPreview.path;
+  const moves = state.adventure.moves;
+  act('MOVE', { path });
+  if (state.adventure.moves < moves) {
+    adventureCameraView.followTravel = true;
+    travelMotion = adventureTravelMotion(isAdventureReducedMotion(), from, path, motionTime);
+    if (!travelMotion) adventureCameraView.center = null;
+    travelPreview = null;
+    if (adventurePanelRequested) setPanel(false);
+    render();
+    return true;
+  }
+  return false;
+}
+
+function commitOrPreviewAdventureRoute(route, destination) {
+  if (travelMotion || !route?.cells?.length) return;
+  const target = route.cells.at(-1);
+  const currentTarget = travelPreview?.cells?.at(-1);
+  if (currentTarget && target && currentTarget[0] === target[0] && currentTarget[1] === target[1]) {
+    if (canConfirmRoute(travelPreview, state.adventure.moves)) {
+      executeAdventureRouteMove();
+      return;
+    }
+  }
+  travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, ...(destination ? { destination } : {}) };
+  adventurePlacesOpen = false;
+  adventureCampOpen = false;
+  render();
+}
+
+function paintAdventureSiteLayer(depth = {}) {
   const geo = adventureGeometryForCampaign();
   const matrix = geo.worldToSource;
   const world = $('world');
   const campaignWorld = adventureWorlds.find(entry => entry.id === state?.adventureWorldId);
   const integratedMap = isIntegratedAdventureMap(campaignWorld);
   const map = adventureMap(geo);
+  for (const key of state?.adventure?.resolvedGuards || []) map.guards.delete(key);
   const sites = geo.sites.filter(site => discoveredSite(site, state.adventure));
   const travelerPoint = state.adventure && !state.adventure.atTown
     ? project(matrix, [state.adventure.x + 0.5, state.adventure.y + 0.5])
@@ -2027,29 +2551,138 @@ function paintAdventureSites(depth = {}) {
     const feet = project(matrix, [left + width / 2, top + height]);
     if (Number.isFinite(depth.before) && feet[1] > depth.before) continue;
     if (Number.isFinite(depth.after) && feet[1] <= depth.after) continue;
+    const currentRegion = getRegionDefinition(state?.adventureWorldId);
+    const townTitle = site.id === 'town' && currentRegion?.settlement?.name ? currentRegion.settlement.name : SITE_TITLES[site.id];
+    const atSiteApproach = Boolean(state.adventure && !state.adventure.atTown && state.adventure.x === site.approach[0] && state.adventure.y === site.approach[1]);
     const preview = () => {
-      if (!state.adventure || state.adventure.atTown) { setPanel(true); render(); return; }
+      if (!state.adventure) {
+        if (site.id === 'town') {
+          if (currentRegion?.settlement?.isHome) { view = 'kingdom'; render(); }
+          else { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); }
+        }
+        return;
+      }
+      if (state.adventure.atTown) {
+        if (site.id === 'town' && currentRegion?.settlement?.isHome) { view = 'kingdom'; render(); return; }
+        clip = 'walk';
+        travelPreview = null;
+        travelMotion = null;
+        act('ENTER_ADVENTURE', {});
+        return;
+      }
+      if (atSiteApproach) {
+        if (site.id === 'ruin' && !state.adventure.claimedSites?.includes('ruin')) {
+          act('CLAIM_ADVENTURE_SITE', { id: 'ruin' });
+          return;
+        }
+        if (site.id === 'mill' || site.id === 'outpost-fort') {
+          say(`${townTitle} — Kingdom production supplies this resource.`);
+          render();
+          return;
+        }
+        if (site.id === 'shrine' && !state.adventure.claimedSites?.includes('shrine')) {
+          const shrineType = currentRegion?.shrine?.type || 'skill';
+          const activeOffer = state.hero.offers.find(item => !item.chosen && !item.declined);
+          if (shrineType === 'spell' && state.hero.skills.wisdom < 3 && !activeOffer) { act('CLAIM_ADVENTURE_SHRINE_WISDOM', {}); return; }
+          if (shrineType === 'kno') { act('CLAIM_ADVENTURE_SHRINE_KNO', {}); return; }
+          if (shrineType === 'xp') { act('CLAIM_ADVENTURE_SHRINE_XP', {}); return; }
+          if (shrineType === 'skill') {
+            if (activeOffer) {
+              say('Choose a lesson from the Skill shrine card below.');
+              render();
+              return;
+            }
+            if (!SKILL_IDS.every(id => state.hero.skills[id] >= 3)) {
+              act('OFFER_ADVENTURE_SHRINE_SKILL', {});
+              return;
+            }
+          }
+        }
+        if (site.id === 'dwelling') {
+          const open = state.dwelling && !state.dwelling.claimed ? state.dwelling : null;
+          if (open) { act('CLAIM_DWELLING', {}); return; }
+          const types = availableDwellingTypes(dwellingPool(data, state.age), state.dwellingHistory);
+          if (types.length === 1) { act('OFFER_DWELLING', { type: types[0] }); return; }
+        }
+        if (site.id === 'town' && currentRegion?.settlement) {
+          if (currentRegion.settlement.hostile && !state.adventure.capturedSettlements?.includes('town') && !state.adventure.pendingEncounter) {
+            travelMotion = null;
+            startAdventureDefense('town');
+            return;
+          }
+          if (currentRegion.settlement.isHome && !state.adventure.pendingEncounter) {
+            travelMotion = null;
+            act('RETURN_TOWN', {});
+            view = 'kingdom';
+            render();
+            return;
+          }
+        }
+        say(`Already at ${townTitle}. Use the action card below.`);
+        render();
+        return;
+      }
       try {
         const route = routeTo(map, [state.adventure.x, state.adventure.y], site.approach);
-        travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, destination: SITE_TITLES[site.id] };
-        render();
-      } catch (error) { setPanel(true); say(error.message); }
+        commitOrPreviewAdventureRoute(route, townTitle);
+      } catch (error) { say(error.message); }
     };
-    const building = null;
-    const asset = consumerCatalog.assets.find(row => row.id === `adventure-site-${site.id}`);
-    const file = ADVENTURE_SITE_ART[site.id];
+    const catalogAsset = consumerCatalog.assets.find(row => row.id === `adventure-site-${site.id}`);
+    const ready = readyAdventureAsset(assetIdForSite(site.id, state?.adventureWorldId));
+    const file = ready?.file || ADVENTURE_SITE_ART[site.id];
     if (!file) continue;
-    const dimensions = site.id === 'town' ? { width: 1536, height: 1024 } : building || asset?.dimensions || { width: 1024, height: 1024 };
-    const fitted = visibleBox({ ...dimensions, maxVisibleCssPx: site.id === 'town' ? 220 : 160 }, site.id === 'town' ? 230 : 112, frameFit.fit.scale || 1);
-    const foot = site.id === 'town' ? [0.5, 0.92] : building?.foot || [0.5, 0.94];
+    const dimensions = site.id === 'town' ? { width: 1536, height: 1024 } : catalogAsset?.dimensions || { width: 1024, height: 1024 };
+    const fitted = ready
+      ? spriteWorldSize(ready)
+      : visibleBox({ ...dimensions, maxVisibleCssPx: site.id === 'town' ? 236 : 172 }, displayHeightFor(site.id === 'town' ? 'town' : 'site'), frameFit.fit.scale || 1);
+    const siteDepth = rowDepthScale(top + height, geo.rows);
+    const siteBox = { width: fitted.width * siteDepth, height: fitted.height * siteDepth };
+    const foot = [0.5, 1];
+    const siteBiome = biomeForAdventureWorld(campaignWorld || state?.adventureWorldId);
+    const siteShadow = contactShadowAttrs(siteBox.width, site.id);
     const claimed = state.adventure?.claimedSites?.includes(site.id) ?? false;
-    const status = claimed ? ' Already explored.' : '';
-    const group = element('g', { class: 'adventure-site', 'data-site-id': site.id, 'data-claimed': String(claimed), 'data-landmark-description': site.landmark || '', 'data-choice': `adventure-site:${site.id}`, 'data-art-mode': integratedMap ? 'map-hotspot' : 'sprite', role: 'button', tabindex: 0, 'aria-label': `${SITE_TITLES[site.id]}.${status} Preview a route to its entrance` });
-    if (integratedMap) {
-      if (site.representation === 'runtime-object') {
-        group.append(element('ellipse', { cx: feet[0], cy: feet[1] - 4, rx: fitted.width * 0.38, ry: 10, fill: '#11180b55', 'pointer-events': 'none' }));
-        group.append(element('image', { class: 'adventure-site-object', href: file, x: feet[0] - fitted.width * foot[0], y: feet[1] - fitted.height * foot[1], width: fitted.width, height: fitted.height, 'pointer-events': 'none', 'data-functional-site-object': site.id, 'data-claimed': String(claimed) }));
+    const captured = state.adventure?.capturedSettlements?.includes(site.id) ?? false;
+    const status = captured ? ' Under your banner.' : claimed ? ' Already explored.' : '';
+    const group = element('g', { class: 'adventure-site', 'data-site-id': site.id, 'data-claimed': String(claimed), 'data-captured': String(captured), 'data-landmark-description': site.landmark || '', 'data-choice': `adventure-site:${site.id}`, 'data-art-mode': integratedMap ? 'map-hotspot' : 'sprite', role: 'button', tabindex: 0, 'aria-label': `${townTitle}.${status} Preview a route to its entrance` });
+    const drawSprite = Boolean(ready) || !integratedMap || site.representation === 'runtime-object' || site.id === 'shrine';
+    const placeSiteSprite = () => {
+      if (site.id === 'shrine' && !claimed) {
+        group.append(element('ellipse', {
+          cx: feet[0],
+          cy: feet[1] - 2,
+          rx: Math.max(20, siteBox.width * 0.36),
+          ry: Math.max(8, siteBox.width * 0.13),
+          fill: 'rgba(126, 249, 212, 0.16)',
+          stroke: 'rgba(126, 249, 212, 0.45)',
+          'stroke-width': 1.2,
+          'data-shrine-aura': '1',
+          'pointer-events': 'none',
+        }));
       }
+      paintAdventureSites(group, element, {
+        feet,
+        siteId: site.id,
+        shadow: siteShadow,
+        sprite: {
+          href: file,
+          x: feet[0] - siteBox.width * foot[0],
+          y: feet[1] - siteBox.height * foot[1],
+          width: siteBox.width,
+          height: siteBox.height,
+          biome: siteBiome,
+          grounded: true,
+        },
+      });
+      const painted = group.querySelector?.(`[data-functional-site-object="${site.id}"]`);
+      if (painted) {
+        painted.setAttribute('class', 'adventure-site-object');
+        painted.setAttribute('data-claimed', String(claimed));
+        painted.setAttribute('data-captured', String(captured));
+        if (site.id === 'shrine') painted.setAttribute('data-shrine-type', currentRegion?.shrine?.type || 'shrine');
+      }
+    };
+    if (integratedMap) {
+      if (drawSprite) placeSiteSprite();
       group.append(element('polygon', {
         class: 'adventure-site-hotspot',
         points: cellPoints(matrix, left, top, width, height),
@@ -2058,18 +2691,173 @@ function paintAdventureSites(depth = {}) {
         'data-site-hotspot': site.id,
       }));
     } else {
-      group.append(element('ellipse', { cx: feet[0], cy: feet[1] - 4, rx: fitted.width * 0.38, ry: 10, fill: '#11180b55', 'pointer-events': 'none' }));
-      group.append(element('image', { href: file, x: feet[0] - fitted.width * foot[0], y: feet[1] - fitted.height * foot[1], width: fitted.width, height: fitted.height, 'pointer-events': 'none' }));
-      group.append(element('rect', { x: feet[0] - fitted.width * foot[0], y: feet[1] - fitted.height * foot[1], width: fitted.width, height: fitted.height, fill: 'transparent', 'pointer-events': 'all' }));
+      placeSiteSprite();
+      const hit = hitRectangle(siteBox.width, siteBox.height, frameFit.fit.scale || 1);
+      group.append(element('rect', {
+        x: feet[0] - hit.width / 2, y: feet[1] - hit.height, width: hit.width, height: hit.height,
+        fill: 'transparent', 'pointer-events': 'all',
+      }));
+    }
+    if (captured) {
+      group.append(element('path', {
+        d: `M ${feet[0] - 7} ${feet[1] - siteBox.height * 0.55} h 18 v 26 l -9 -6 l -9 6 z`,
+        fill: '#d4a017', stroke: '#3a2a10', 'stroke-width': 1.2,
+        'data-player-banner': site.id, 'pointer-events': 'none',
+      }));
     }
     group.addEventListener('click', event => { event.stopPropagation(); preview(); });
     group.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); preview(); }
     });
+    const displayLabel = captured ? `${townTitle} · banner` : (claimed ? `${townTitle} · explored` : townTitle);
+    const showSiteTip = () => {
+      if (site.id === 'town' || group.querySelector('[data-site-hover-label]')) return;
+      const tip = element('text', {
+        x: feet[0], y: feet[1] + 15, 'text-anchor': 'middle', fill: '#f6e7c4',
+        'font-size': 12, 'font-family': 'Palatino Linotype, Georgia, serif',
+        'data-site-hover-label': site.id, 'pointer-events': 'none',
+      });
+      tip.textContent = displayLabel;
+      tip.setAttribute('style', 'paint-order:stroke; stroke:#10171b; stroke-width:3px;');
+      group.append(tip);
+    };
+    const hideSiteTip = () => group.querySelector('[data-site-hover-label]')?.remove();
+    group.addEventListener('mouseenter', showSiteTip);
+    group.addEventListener('mouseleave', hideSiteTip);
+    group.addEventListener('focus', showSiteTip);
+    group.addEventListener('blur', hideSiteTip);
     world.append(group);
-    const hideSiteLabel = travelerPoint
-      && adventureAnchorLabelOverlapsTraveler(feet, travelerPoint, frameFit.fit.scale);
-    if (!hideSiteLabel) queueLabel(claimed ? `${SITE_TITLES[site.id]} · explored` : SITE_TITLES[site.id], feet[0], feet[1], { placement: 'below' });
+    const siteOnCloud = site.id !== 'town' && Boolean(state?.adventure) && shroudCovers(state.adventure.visited, site.approach[0], site.approach[1]);
+    if (site.id === 'town' && !siteOnCloud) {
+      queueLabel(displayLabel, feet[0], feet[1], { priority: 15, placement: 'below' });
+    }
+  }
+  const regionDef = getRegionDefinition(state?.adventureWorldId);
+  if (regionDef?.exit) {
+    const exitCell = regionDef.exit.cell;
+    const feet = project(matrix, [exitCell[0] + 0.5, exitCell[1] + 1]);
+    const insideDepth = (!Number.isFinite(depth.before) || feet[1] <= depth.before) && (!Number.isFinite(depth.after) || feet[1] > depth.after);
+    const exitSeen = adventureCellSeen(state?.adventure?.visited, exitCell[0], exitCell[1]);
+    if (insideDepth && exitSeen) {
+      const exitUnlocked = regionExitUnlocked(state, regionDef);
+      const exitReady = readyAdventureAsset(assetIdForSite('exit', state?.adventureWorldId));
+      const file = exitReady?.file || ADVENTURE_SITE_ART.exit;
+      const fitted = exitReady ? spriteWorldSize(exitReady) : visibleBox({ width: 1024, height: 1024, maxVisibleCssPx: 172 }, displayHeightFor('exit'), frameFit.fit.scale || 1);
+      const exitDepth = rowDepthScale(exitCell[1] + 1, geo.rows);
+      const exitBox = { width: fitted.width * exitDepth, height: fitted.height * exitDepth };
+      const foot = [0.5, 1];
+      const exitBiome = biomeForAdventureWorld(campaignWorld || state?.adventureWorldId);
+      const exitShadow = contactShadowAttrs(exitBox.width, 'exit');
+      const passage = exitPassageState(exitUnlocked);
+      const atExitNow = Boolean(state.adventure && !state.adventure.atTown && (
+        (state.adventure.x === regionDef.exit.cell[0] && state.adventure.y === regionDef.exit.cell[1])
+        || (state.adventure.x === regionDef.exit.approach[0] && state.adventure.y === regionDef.exit.approach[1])
+      ));
+      const previewExit = () => {
+        if (!state.adventure || state.adventure.atTown) return;
+        const hero = [state.adventure.x, state.adventure.y];
+        const objective = regionDef.requiredObjectives?.find(item => item.type === 'guard');
+        if (atExitNow) {
+          if (exitUnlocked && regionDef.nextRegionId) {
+            act('TRAVEL_REGION', { targetRegionId: regionDef.nextRegionId });
+            return;
+          }
+          say(exitUnlocked
+            ? 'All realms along this road are open.'
+            : `${objective?.label || 'The regional guardian'} holds this gate.`);
+          render();
+          return;
+        }
+        const guard = objective ? geo.anchors[objective.targetId] : null;
+        try {
+          const route = routeTo(map, hero, regionDef.exit.approach);
+          commitOrPreviewAdventureRoute(route, regionDef.exit.landmark || 'Realm Gate');
+        } catch (error) {
+          if (guard && !exitUnlocked) {
+            try {
+              const route = routeTo(map, hero, guard.map(Math.floor));
+              commitOrPreviewAdventureRoute(route, objective.label || 'Regional guardian');
+              say(`${objective.label || 'The regional guardian'} holds this gate.`);
+              return;
+            } catch { /* The guardian is already the blocked route. */ }
+          }
+          say(error.message);
+        }
+      };
+      const exitApproachPt = project(matrix, [regionDef.exit.approach[0] + 0.5, regionDef.exit.approach[1] + 0.5]);
+      const exitGroup = element('g', {
+        class: 'adventure-site adventure-exit',
+        'data-site-id': 'exit',
+        'data-site-approach-ring': 'exit',
+        'data-site-badge': 'exit',
+        'data-unlocked': String(exitUnlocked),
+        'data-choice': 'adventure-site:exit',
+        role: 'button',
+        tabindex: 0,
+        'aria-label': `${regionDef.exit.landmark || 'Realm Gate'}.${exitUnlocked ? ' Unlocked.' : ' Sealed.'} Preview a route to its entrance`,
+      });
+      paintAdventureSites(exitGroup, element, {
+        feet,
+        siteId: 'exit',
+        shadow: exitShadow,
+        sprite: {
+          href: file,
+          x: feet[0] - exitBox.width * foot[0],
+          y: feet[1] - exitBox.height * foot[1],
+          width: exitBox.width,
+          height: exitBox.height,
+          biome: exitBiome,
+          grounded: true,
+        },
+      });
+      const exitPainted = exitGroup.querySelector?.('[data-functional-site-object="exit"]');
+      if (exitPainted) {
+        exitPainted.setAttribute('class', 'adventure-site-object');
+        exitPainted.setAttribute('data-unlocked', String(exitUnlocked));
+      }
+      exitGroup.append(element('rect', {
+        x: feet[0] - exitBox.width * 0.12, y: feet[1] - exitBox.height * 0.62,
+        width: exitBox.width * 0.24, height: exitBox.height * 0.38,
+        fill: passage.passage, 'pointer-events': 'none', 'data-exit-passage': exitUnlocked ? 'open' : 'sealed',
+      }));
+      if (exitUnlocked) {
+        exitGroup.append(element('ellipse', {
+          cx: feet[0],
+          cy: feet[1] - exitBox.height * 0.5,
+          rx: Math.max(12, exitBox.width * 0.16),
+          ry: Math.max(18, exitBox.height * 0.22),
+          fill: '#b9e6ff',
+          'fill-opacity': 0.45,
+          stroke: '#f4fbff',
+          'stroke-width': 1.6,
+          'pointer-events': 'none',
+          'data-exit-portal': 'shimmer',
+        }));
+      } else {
+        const sealR = Math.max(11, exitBox.width * 0.11);
+        const sealY = feet[1] - exitBox.height * 0.48;
+        exitGroup.append(element('circle', {
+          cx: feet[0], cy: sealY, r: sealR,
+          fill: '#8e1f2a', stroke: '#f3d48a', 'stroke-width': 2.2,
+          'pointer-events': 'none', 'data-exit-seal': 'sealed',
+        }));
+        exitGroup.append(element('circle', {
+          cx: feet[0], cy: sealY, r: sealR * 0.38,
+          fill: 'none', stroke: '#f3d48a', 'stroke-width': 1.4,
+          'pointer-events': 'none', 'data-exit-seal-mark': 'sealed',
+        }));
+      }
+
+      const exitHit = hitRectangle(exitBox.width, exitBox.height, frameFit.fit.scale || 1);
+      exitGroup.append(element('rect', { x: feet[0] - exitHit.width / 2, y: feet[1] - exitHit.height, width: exitHit.width, height: exitHit.height, fill: 'transparent', 'pointer-events': 'all' }));
+      exitGroup.addEventListener('click', event => { event.stopPropagation(); previewExit(); });
+      exitGroup.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); previewExit(); }
+      });
+      world.append(exitGroup);
+      const hideExitLabel = travelerPoint && adventureAnchorLabelOverlapsTraveler(feet, travelerPoint, frameFit.fit.scale);
+      if (!hideExitLabel && exitSeen) queueLabel(`${regionDef.exit.landmark || 'Realm Gate'} · ${exitUnlocked ? 'open' : 'sealed'}`, feet[0], feet[1], { priority: 14, placement: 'below' });
+    }
   }
 }
 
@@ -2245,25 +3033,70 @@ function paintAdventureRoadNetwork(world, geo, matrix, campaignWorld) {
     'pointer-events': 'none',
     'aria-hidden': 'true',
   });
+  const roadPoints = [];
   for (const [index, road] of (geo.roads || []).entries()) {
+    for (const pt of road) roadPoints.push([pt[0] + 0.5, pt[1] + 0.5]);
     const path = smoothAdventureRoute(road, matrix);
     routes.append(element('path', {
-      d: path, fill: 'none', stroke: '#251d14', 'stroke-width': 13, opacity: 0.07,
+      d: path, fill: 'none', stroke: '#1f170f', 'stroke-width': 22, opacity: 0.22,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-route-index': index,
     }));
     routes.append(element('path', {
-      d: path, fill: 'none', stroke: '#765a38', 'stroke-width': 7, opacity: 0.24,
+      d: path, fill: 'none', stroke: '#7a5c38', 'stroke-width': 13, opacity: 0.36,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-route-index': index,
     }));
     routes.append(element('path', {
-      d: path, fill: 'none', stroke: '#c6ac7a', 'stroke-width': 2.2, opacity: 0.12,
+      d: path, fill: 'none', stroke: '#cfa972', 'stroke-width': 6, opacity: 0.28,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-route-index': index,
     }));
     routes.append(element('path', {
-      d: path, fill: 'none', stroke: '#f0d9aa', 'stroke-width': 0.9, opacity: 0.12,
-      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '1 7 2 13',
+      d: path, fill: 'none', stroke: '#f3dfb6', 'stroke-width': 2, opacity: 0.24,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '4 10 8 14',
       'data-route-index': index, 'data-route-texture': 'stone-grain',
     }));
+  }
+  if (roadPoints.length) {
+    const blockedSet = new Set((geo.blocked || []).map(([x, y]) => `${x},${y}`));
+    const spurTargets = [];
+    for (const site of (geo.sites || []).filter(item => discoveredSite(item, state?.adventure))) {
+      if (site.approach) spurTargets.push([site.approach[0] + 0.5, site.approach[1] + 0.5]);
+    }
+    const visibleAnchors = state?.adventure && !state.adventure.atTown
+      ? visibleAdventureAnchors(geo, state.adventure)
+      : [];
+    for (const anchor of visibleAnchors) {
+      spurTargets.push([anchor.x, anchor.y]);
+    }
+    for (const target of spurTargets) {
+      let nearest = roadPoints[0];
+      let bestDist = Infinity;
+      for (const candidate of roadPoints) {
+        const dist = Math.hypot(candidate[0] - target[0], candidate[1] - target[1]);
+        if (dist < bestDist) { bestDist = dist; nearest = candidate; }
+      }
+      if (bestDist > 0.2 && bestDist <= 4.5) {
+        let crossesBlocked = false;
+        for (let step = 1; step <= 3; step += 1) {
+          const ratio = step / 4;
+          const cx = Math.floor(nearest[0] + (target[0] - nearest[0]) * ratio);
+          const cy = Math.floor(nearest[1] + (target[1] - nearest[1]) * ratio);
+          if (blockedSet.has(`${cx},${cy}`)) { crossesBlocked = true; break; }
+        }
+        if (crossesBlocked) continue;
+        const p1 = project(matrix, nearest);
+        const p2 = project(matrix, target);
+        const mid = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + 6];
+        const spurPath = `M${p1[0]} ${p1[1]} Q${mid[0]} ${mid[1]} ${p2[0]} ${p2[1]}`;
+        routes.append(element('path', {
+          d: spurPath, fill: 'none', stroke: '#6e5232', 'stroke-width': 9, opacity: 0.28,
+          'stroke-linecap': 'round',
+        }));
+        routes.append(element('path', {
+          d: spurPath, fill: 'none', stroke: '#d6b682', 'stroke-width': 3.5, opacity: 0.24,
+          'stroke-linecap': 'round', 'stroke-dasharray': '5 8',
+        }));
+      }
+    }
   }
   world.append(routes);
 }
@@ -2298,120 +3131,598 @@ function paintAdventureBridge(world, geo, matrix, campaignWorld) {
   world.append(group);
 }
 
+function adventureMarkerFlies(creature) {
+  if (!creature) return false;
+  const row = data.CREATURES[creature];
+  if (row && row.fly) return true;
+  return creature === 'harpy' || creature === 'wyvern' || creature === 'pegasus-knight' || creature.startsWith('dragon-') || creature.startsWith('swarms-');
+}
 function paintAdventureAnchor(world, geometry, matrix, point, map, hideLabel = false, engagedGuard = false) {
   const isGuard = point.kind === 'guard';
   const resourceId = point.id;
-  const file = isGuard ? ADVENTURE_GUARD_ART[point.id] : ADVENTURE_RESOURCE_ART[resourceId];
+  const creature = isGuard ? adventureLeadCreature(state, geometry, point.id) : null;
+  const asset = readyAdventureAsset(isGuard ? assetIdForCreature(creature) : (resourceId === 'food' || resourceId === 'wood' || resourceId === 'stone' || resourceId === 'gold' ? `R0${['food', 'wood', 'stone', 'gold'].indexOf(resourceId) + 1}-${resourceId}` : null));
+  const file = asset?.file || (isGuard ? ADVENTURE_GUARD_ART[point.id] : ADVENTURE_RESOURCE_ART[resourceId]);
   if (!file) return;
-  const label = isGuard
-    ? (point.id === 'guard-ruin' ? 'Bandit patrol' : 'Wild creature pack')
-    : `${resourceId[0].toUpperCase()}${resourceId.slice(1)} cache`;
+  const targetCell = [Math.floor(point.x), Math.floor(point.y)];
+  const guardCellKey = `${targetCell[0]},${targetCell[1]}`;
+  const threatLevel = isGuard ? resolveGuardThreatLevel(state, guardCellKey, point.id) : null;
+  const amount = state.adventure?.cacheOffers?.[resourceId] || '';
+  const creatureName = creature && data.CREATURES[creature] ? data.CREATURES[creature].n : (point.id === 'guard-ruin' ? 'Bandit patrol' : 'Wild creature pack');
+  const hovered = hoveredAdventureAnchor === point.id;
+  const quietLabel = adventureAnchorLabel({
+    kind: point.kind,
+    resourceId,
+    creatureName,
+    amount,
+    level: threatLevel,
+    hovered,
+    engaged: engagedGuard,
+  });
+  const label = isGuard ? `Lvl ${threatLevel} · ${creatureName}` : `${resourceId[0].toUpperCase()}${resourceId.slice(1)} cache`;
   const centre = project(matrix, [point.x, point.y]);
-  const fitted = visibleBox({ width: 1536, height: 1024, maxVisibleCssPx: isGuard ? 78 : 60 }, isGuard ? 70 : 48, frameFit.fit.scale || 1);
+  const fallbackCssHeight = displayHeightFor(isGuard ? 'enemy' : 'resource', creature);
+  const fitted = asset
+    ? spriteWorldSize(asset)
+    : visibleBox({ width: 1536, height: 1024, maxVisibleCssPx: fallbackCssHeight }, fallbackCssHeight, frameFit.fit.scale || 1);
+  const anchorDepth = rowDepthScale(point.y, geometry.rows);
+  const drawW = fitted.width * anchorDepth;
+  const drawH = fitted.height * anchorDepth;
+  const shadow = contactShadowAttrs(drawW, point.id);
+  const spriteBiome = biomeForAdventureWorld(state?.adventureWorldId);
+  const hit = hitRectangle(drawW, drawH, frameFit.fit.scale || 1);
   const group = element('g', {
     class: isGuard ? 'adventure-enemy-marker' : 'adventure-resource-marker',
     'data-adventure-anchor': point.id,
     'data-anchor-kind': point.kind,
+    'data-marker-chrome': 'shadow',
+    ...(creature ? { 'data-creature': creature } : {}),
+    ...(isGuard && threatLevel ? { 'data-threat-level': String(threatLevel) } : {}),
     ...(engagedGuard ? { 'data-engaged-guard': 'true' } : {}),
+    'data-flyer': adventureMarkerFlies(creature) ? '1' : '0',
     'data-choice': `adventure-anchor:${point.id}`,
     role: 'button',
     tabindex: 0,
-    'aria-label': `${label}. Preview a route to this location`,
+    'aria-label': `${label}${isGuard ? '' : `, +${amount} ${resourceId}`}. Preview a route to this location`,
   });
-  group.append(element('ellipse', {
-    cx: centre[0], cy: centre[1] - 2,
-    rx: fitted.width * 0.31, ry: 8,
-    fill: '#10130f88',
-    'pointer-events': 'none',
-  }));
+  appendFeatheredContactShadow(group, element, shadow, {
+    cx: centre[0] + shadow.dx,
+    cy: centre[1] + shadow.dy,
+    id: point.id,
+  });
+  const guardDelay = `${(((Math.floor(point.x) * 7 + Math.floor(point.y) * 13) % 9) * -0.35).toFixed(2)}s`;
   group.append(element('image', {
     href: file,
-    x: centre[0] - fitted.width / 2,
-    y: centre[1] - fitted.height * 0.92,
-    width: fitted.width,
-    height: fitted.height,
+    x: centre[0] - drawW / 2,
+    y: centre[1] - drawH,
+    width: drawW,
+    height: drawH,
     preserveAspectRatio: 'xMidYMax meet',
     'pointer-events': 'none',
+    'data-grounded': '1',
+    'data-biome-tint': spriteBiome,
+    ...(isGuard ? { style: `animation-delay:${guardDelay};` } : {}),
   }));
+  const anchorOnCloud = Boolean(state?.adventure) && shroudCovers(state.adventure.visited, point.x, point.y);
+  if (isGuard && threatLevel && !anchorOnCloud) {
+    const badgeStroke = threatLevel >= 6 ? '#f87171' : threatLevel >= 3 ? '#fbbf24' : '#d6b36a';
+    const badgeGroup = element('g', {
+      class: 'adventure-guard-badge',
+      'data-guard-level-badge': String(threatLevel),
+      'pointer-events': 'none',
+    });
+    badgeGroup.append(element('rect', {
+      x: centre[0] - 19,
+      y: centre[1] - 12,
+      width: 38,
+      height: 14,
+      rx: 7,
+      ry: 7,
+      fill: '#120d0ae6',
+      stroke: badgeStroke,
+      'stroke-width': 1.2,
+    }));
+    const badgeText = element('text', {
+      x: centre[0],
+      y: centre[1] - 2.2,
+      'text-anchor': 'middle',
+      fill: '#fff3d6',
+      'font-size': 9.5,
+      'font-weight': '700',
+      'font-family': 'Segoe UI, system-ui, sans-serif',
+    });
+    badgeText.textContent = `Lvl ${threatLevel}`;
+    badgeGroup.append(badgeText);
+    group.append(badgeGroup);
+  }
   if (engagedGuard) {
     group.append(element('ellipse', {
       cx: centre[0], cy: centre[1] - 2,
-      rx: fitted.width * 0.68, ry: fitted.height * 0.62,
-      fill: '#a84e3826', stroke: '#f1a078', 'stroke-width': 6,
+      rx: Math.max(18, drawW * 0.28), ry: 8,
+      fill: 'rgba(231, 197, 106, 0.16)', stroke: 'rgba(231, 197, 106, 0.45)', 'stroke-width': 1.2,
       'pointer-events': 'none', 'data-encounter-focus': '1',
     }));
   }
   group.append(element('rect', {
-    x: centre[0] - fitted.width / 2,
-    y: centre[1] - fitted.height,
-    width: fitted.width,
-    height: fitted.height,
+    x: centre[0] - hit.width / 2,
+    y: centre[1] - hit.height,
+    width: hit.width,
+    height: hit.height,
     fill: 'transparent',
     'pointer-events': 'all',
+    'data-hit-min-css': String(hit.minCss),
   }));
   const preview = () => {
     if (!state.adventure || state.adventure.atTown) return;
-    const target = [Math.floor(point.x), Math.floor(point.y)];
-    if (state.adventure.x === target[0] && state.adventure.y === target[1]) { setPanel(true); render(); return; }
+    if (state.adventure.x === targetCell[0] && state.adventure.y === targetCell[1]) {
+      if (!isGuard && point.kind === 'cache') {
+        travelPreview = null;
+        act('CLAIM_ADVENTURE_CACHE', { id: point.id });
+        return;
+      }
+      if (isGuard && state.adventure.pendingEncounter && !state.battle) {
+        travelMotion = null;
+        act('BEGIN_ENCOUNTER', {});
+        if (state.battle) { view = 'tactical'; render(); }
+        return;
+      }
+      return;
+    }
     try {
-      const route = routeTo(map, [state.adventure.x, state.adventure.y], target);
-      travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, destination: label };
-      render();
-    } catch (error) { setPanel(true); say(error.message); }
+      const route = routeTo(map, [state.adventure.x, state.adventure.y], targetCell);
+      commitOrPreviewAdventureRoute(route, label);
+    } catch (error) { say(error.message); }
   };
   group.addEventListener('click', event => { event.stopPropagation(); preview(); });
   group.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); preview(); }
   });
+  const showAmount = () => {
+    if (point.kind !== 'cache' || group.querySelector('[data-cache-amount]')) return;
+    const text = adventureAnchorLabel({ kind: 'cache', resourceId, amount, hovered: true });
+    if (!text) return;
+    const node = element('text', {
+      x: centre[0], y: centre[1] + 16, 'text-anchor': 'middle', fill: '#f6e7c4',
+      'font-size': 13, 'font-family': 'Palatino Linotype, Georgia, serif',
+      'data-cache-amount': resourceId, 'pointer-events': 'none',
+    });
+    node.textContent = text;
+    node.setAttribute('style', 'paint-order:stroke; stroke:#1a140c; stroke-width:3px;');
+    group.append(node);
+  };
+  const hideAmount = () => group.querySelector('[data-cache-amount]')?.remove();
+  group.addEventListener('mouseenter', showAmount);
+  group.addEventListener('mouseleave', hideAmount);
+  group.addEventListener('focus', showAmount);
+  group.addEventListener('blur', hideAmount);
   world.append(group);
-  if (engagedGuard) queueLabel(label, centre[0], centre[1] - 110, { priority: 15, placement: 'above' });
-  else if (!hideLabel) queueLabel(label, centre[0], centre[1], { priority: isGuard ? 14 : 9, placement: 'below' });
+  const regionObjectiveGuard = getRegionDefinition(state?.adventureWorldId)?.requiredObjectives?.find(item => item.type === 'guard')?.targetId;
+  const isPrimaryGuardian = isGuard && (point.id === regionObjectiveGuard || engagedGuard);
+  if (!hideLabel && quietLabel && !anchorOnCloud && isPrimaryGuardian) queueLabel(quietLabel, centre[0], centre[1], { priority: 14, placement: 'below' });
+  const showHoverGuard = () => {
+    if (!isGuard || isPrimaryGuardian || group.querySelector('[data-guard-hover-label]')) return;
+    const node = element('text', {
+      x: centre[0], y: centre[1] + 15, 'text-anchor': 'middle', fill: '#f6e7c4',
+      'font-size': 11, 'font-family': 'Palatino Linotype, Georgia, serif',
+      'data-guard-hover-label': point.id, 'pointer-events': 'none',
+    });
+    node.textContent = label;
+    node.setAttribute('style', 'paint-order:stroke; stroke:#10171b; stroke-width:3px;');
+    group.append(node);
+  };
+  const hideHoverGuard = () => group.querySelector('[data-guard-hover-label]')?.remove();
+  group.addEventListener('mouseenter', showHoverGuard);
+  group.addEventListener('mouseleave', hideHoverGuard);
+  group.addEventListener('focus', showHoverGuard);
+  group.addEventListener('blur', hideHoverGuard);
 }
 
-function paintAdventureFog(world, geo, matrix, visited) {
-  const stage = geo.sourceSize ?? [1376, 768];
-  const filterId = 'adventure-fog-edge';
-  const maskId = 'adventure-fog-mask';
-  const defs = element('defs', {});
-  const filter = element('filter', {
-    id: filterId,
-    x: -32,
-    y: -32,
-    width: stage[0] + 64,
-    height: stage[1] + 64,
-    filterUnits: 'userSpaceOnUse',
-    colorInterpolationFilters: 'sRGB',
-  });
-  filter.append(element('feGaussianBlur', { stdDeviation: 14 }));
-  const mask = element('mask', {
-    id: maskId,
-    x: 0,
-    y: 0,
-    width: stage[0],
-    height: stage[1],
-    maskUnits: 'userSpaceOnUse',
-    maskContentUnits: 'userSpaceOnUse',
-  });
-  mask.append(element('rect', { x: 0, y: 0, width: stage[0], height: stage[1], fill: '#000' }));
-  const unvisited = element('g', { fill: '#fff', filter: `url(#${filterId})` });
-  for (let y = 0; y < geo.rows; y++) for (let x = 0; x < geo.cols; x++) {
-    if (!visited.has(`${x},${y}`)) unvisited.append(element('polygon', { points: cellPoints(matrix, x, y) }));
+function curvedRoutePoints(matrix, cells) {
+  if (!Array.isArray(cells) || cells.length < 2) return '';
+  const steps = Math.max(16, (cells.length - 1) * 8);
+  let points = '';
+  for (let i = 0; i <= steps; i += 1) {
+    const sample = travelSample(cells, i / steps);
+    const pt = project(matrix, [sample.x, sample.y]);
+    if (i) points += ' ';
+    points += `${pt[0]},${pt[1]}`;
   }
-  mask.append(unvisited);
-  defs.append(filter, mask);
-  world.append(defs);
-  world.append(element('rect', {
-    class: 'fog',
-    x: 0,
-    y: 0,
-    width: stage[0],
-    height: stage[1],
-    fill: '#10171b',
-    opacity: 0.32,
-    mask: `url(#${maskId})`,
-    'data-fog-state': 'saved-unvisited',
+  return points;
+}
+function resourcePulseLive(key) {
+  const at = resourcePulseAt[key];
+  if (!at || isAdventureReducedMotion()) return false;
+  return Date.now() - at < 900;
+}
+function markResourcePulse(key) {
+  if (!Object.prototype.hasOwnProperty.call(resourcePulseAt, key)) return;
+  if (isAdventureReducedMotion()) return;
+  resourcePulseAt[key] = Date.now();
+}
+function shrineAct(type, before) {
+  if (typeof type === 'string' && type.indexOf('SHRINE') >= 0) return true;
+  if (type !== 'CHOOSE_SKILL' && type !== 'DECLINE_SKILL') return false;
+  const offers = before?.hero?.offers || [];
+  for (let i = 0; i < offers.length; i += 1) {
+    const offer = offers[i];
+    if (offer && offer.source === 'adventure-shrine' && !offer.chosen && !offer.declined) return true;
+  }
+  return false;
+}
+function rewardLabel(type, reward, after, payload) {
+  if (type === 'CLAIM_DWELLING') {
+    const kind = after?.dwelling?.type;
+    const named = kind && data.CREATURES[kind] ? data.CREATURES[kind].n : '';
+    return named || reward.text;
+  }
+  if (type === 'TRAVEL_REGION') {
+    const title = getRegionDefinition(after?.adventureWorldId)?.title || '';
+    return title ? `Gate open · ${title}` : reward.text;
+  }
+  if (type === 'CHOOSE_SKILL') {
+    const skill = payload?.skill;
+    const named = skill && data.SKILLS[skill] ? data.SKILLS[skill].n : '';
+    return named || reward.text;
+  }
+  return reward.text;
+}
+function noteAdventureReward(before, after, type, payload) {
+  try {
+    if (type === 'MOVE' && after?.adventure) {
+      if (after.adventure.pendingEncounter && !before?.adventure?.pendingEncounter) guardWarning();
+      else if (after.adventure.x !== before?.adventure?.x || after.adventure.y !== before?.adventure?.y) hoofTick();
+    }
+    if (type === 'CLAIM_ADVENTURE_CACHE') pickupSound();
+    if (shrineAct(type, before)) shrineSound();
+    let reward = rewardForAction(type, before, after, payload);
+    if (type === 'CHOOSE_SKILL' && !shrineAct(type, before)) reward = null;
+    if (!reward?.marker || !after?.adventure) return;
+    const text = rewardLabel(type, reward, after, payload);
+    worldReward = {
+      text,
+      resource: reward.resource || '',
+      x: after.adventure.x,
+      y: after.adventure.y,
+      at: Date.now(),
+    };
+    const pulses = reward.pulse || [];
+    for (let i = 0; i < pulses.length; i += 1) markResourcePulse(pulses[i]);
+    if (!isAdventureReducedMotion()) {
+      const geo = adventureGeometryForCampaign();
+      if (geo?.worldToSource) {
+        const at = project(geo.worldToSource, [after.adventure.x + 0.5, after.adventure.y + 0.5]);
+        syncRewardSpark(at[0], at[1]);
+      }
+    }
+  } catch { /* A reward marker never rolls back a committed command. */ }
+}
+function paintWorldReward(world, matrix) {
+  if (!worldReward || !state?.adventure) return;
+  if (Date.now() - worldReward.at > 1700) return;
+  const at = project(matrix, [worldReward.x + 0.5, worldReward.y + 0.5]);
+  const group = element('g', {
+    class: 'adventure-world-reward',
+    'data-world-reward': worldReward.resource || 'line',
+    'data-world-reward-text': worldReward.text,
     'pointer-events': 'none',
-  }));
+  });
+  const text = element('text', {
+    x: at[0],
+    y: at[1] - 58,
+    'text-anchor': 'middle',
+    fill: '#f8e7b0',
+    stroke: '#091018',
+    'stroke-width': 3.5,
+    'paint-order': 'stroke',
+    'font-size': 18,
+    'font-weight': '700',
+    'font-family': 'Palatino Linotype, Georgia, serif',
+  });
+  text.textContent = worldReward.text;
+  group.append(text);
+  world.append(group);
+}
+function paintAdventureFog(world, geo, matrix, visited) {
+  const shroudPolys = [];
+  const bleed = 0.06;
+  for (let y = 0; y < geo.rows; y++) for (let x = 0; x < geo.cols; x++) {
+    if (!shroudCovers(visited, x, y)) continue;
+    let x0 = x;
+    let x1 = x + 1;
+    let y0 = y;
+    let y1 = y + 1;
+    if (x > 0 && shroudCovers(visited, x - 1, y)) x0 -= bleed;
+    if (x + 1 < geo.cols && shroudCovers(visited, x + 1, y)) x1 += bleed;
+    if (y > 0 && shroudCovers(visited, x, y - 1)) y0 -= bleed;
+    if (y + 1 < geo.rows && shroudCovers(visited, x, y + 1)) y1 += bleed;
+    const nw = project(matrix, [x0, y0]);
+    const ne = project(matrix, [x1, y0]);
+    const se = project(matrix, [x1, y1]);
+    const sw = project(matrix, [x0, y1]);
+    shroudPolys.push([nw[0], nw[1], ne[0], ne[1], se[0], se[1], sw[0], sw[1]]);
+  }
+  const exploredPts = [];
+  const heroX = state?.adventure?.x;
+  const heroY = state?.adventure?.y;
+  const townSite = geo?.sites && Array.isArray(geo.sites) ? geo.sites.find(s => s && s.id === 'town') : null;
+  const townApp = townSite?.approach;
+  for (let y = 0; y < geo.rows; y++) for (let x = 0; x < geo.cols; x++) {
+    const isVisited = !shroudCovers(visited, x, y);
+    const nearHero = Number.isFinite(heroX) && Number.isFinite(heroY) && Math.hypot(x - heroX, y - heroY) <= 3.5;
+    const nearTown = townApp && Math.hypot(x - townApp[0], y - townApp[1]) <= 2.5;
+    if (!isVisited && !nearHero && !nearTown) continue;
+    const pt = project(matrix, [x + 0.5, y + 0.5]);
+    exploredPts.push(pt[0], pt[1]);
+  }
+  const c0 = project(matrix, [0, 0]);
+  const c1 = project(matrix, [1, 1]);
+  const cellSpan = Math.max(40, Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) * 0.72);
+  // Offscreen half-res rolling cloud shroud cached per visited/worldId; data-shroud': 'exact-visited'
+  syncVisitedShroud(shroudPolys, state?.adventureWorldId || '', exploredPts, cellSpan * 1.2, isAdventureReducedMotion());
+}
+
+function placeAdventureRoutePill(node, host, sourceX, sourceY) {
+  const fit = frameFit.fit || { scale: 1, offset: [0, 0] };
+  const origin = fit.crossing ? (frameFit.crossingFocus?.sourceRect ?? [0, 0]) : [0, 0];
+  const scale = fit.scale || 1;
+  const stageW = host.clientWidth || frameFit.rect?.width || frameFit.width || 1;
+  const stageH = host.clientHeight || frameFit.height || 1;
+  const halfW = 84;
+  const halfH = 18;
+  const offset = fit.offset || [0, 0];
+  let anchorX = (sourceX - origin[0]) * scale + offset[0];
+  let anchorY = (sourceY - origin[1]) * scale + offset[1] - 28 * scale;
+  const centerX = stageW / 2;
+  const centerY = stageH / 2;
+  const coversCenter = (x, y) => Math.abs(x - centerX) < halfW && Math.abs(y - centerY) < halfH;
+  if (coversCenter(anchorX, anchorY)) anchorX += anchorX < centerX ? -(halfW + 10) : halfW + 10;
+  const minX = halfW + 8;
+  const maxX = Math.max(minX, stageW - halfW - 8);
+  const minY = halfH + 28;
+  const maxY = Math.max(minY, stageH - 12);
+  anchorX = Math.max(minX, Math.min(maxX, anchorX));
+  anchorY = Math.max(minY, Math.min(maxY, anchorY));
+  if (coversCenter(anchorX, anchorY)) {
+    anchorX = maxX;
+    anchorY = minY;
+  }
+  node.style.left = `${Math.round(anchorX)}px`;
+  node.style.top = `${Math.round(anchorY)}px`;
+}
+
+function appendAdventureCard(host, title, copy, actions) {
+  const card = document.createElement('section');
+  card.className = 'adventure-edge-card';
+  card.setAttribute('role', 'region');
+  card.setAttribute('aria-label', title);
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  card.append(heading);
+  if (copy) card.append(sceneCopy(copy, 'adventure-edge-copy'));
+  for (const action of actions) card.append(button(action.label, action.run, Boolean(action.disabled), action.choice, false));
+  host.append(card);
+}
+
+function paintAdventureMapCards() {
+  const host = $('stage-field');
+  if (!host || worldOnly || view !== 'adventure' || !state) return;
+  host.querySelectorAll('.adventure-edge-card, .adventure-route-pill, .adventure-edge-pill').forEach(node => node.remove());
+  if ($('panel')?.classList.contains('open')) return;
+  if (!state.adventure) {
+    const region = getRegionDefinition(state.adventureWorldId);
+    const home = region?.settlement?.isHome;
+    appendAdventureCard(host, home ? 'Citadel of Haven' : (region?.settlement?.name || 'Settlement'), home ? 'Leave town to explore the valley.' : 'Leave to resume the realm journey.', [
+      { label: home ? 'Leave town' : 'Resume journey', choice: 'edge-enter-adventure', run: () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); } },
+      ...(home ? [{ label: 'Enter Kingdom', choice: 'edge-enter-kingdom', run: () => { view = 'kingdom'; render(); } }] : []),
+    ]);
+    return;
+  }
+  const adventure = state.adventure;
+  const geo = adventureGeometryForCampaign();
+  const map = adventureMap(geo);
+  for (const key of adventure.resolvedGuards || []) map.guards.delete(key);
+  const region = getRegionDefinition(state.adventureWorldId);
+  const hero = [adventure.x, adventure.y];
+  const previewTo = (target, label) => {
+    try {
+      const route = routeTo(map, hero, target);
+      travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, destination: label };
+      adventurePlacesOpen = false;
+      adventureCampOpen = false;
+      render();
+    } catch (error) { say(error.message); }
+  };
+  if (adventureCampOpen) {
+    appendAdventureCard(host, 'Camp', 'Rest restores mana. Ending the day restores movement.', [
+      { label: 'Rest · spend 1 move to restore mana', choice: 'camp-rest', disabled: adventure.moves < 1, run: () => { adventureCampOpen = false; travelPreview = null; act('REST', {}); } },
+    ]);
+    return;
+  }
+  if (adventurePlacesOpen) {
+    const actions = [];
+    for (const site of geo.sites.filter(site => discoveredSite(site, adventure))) {
+      actions.push({ label: SITE_TITLES[site.id] || site.id, choice: `place:${site.id}`, run: () => previewTo(site.approach, SITE_TITLES[site.id]) });
+    }
+    for (const point of visibleAdventureAnchors(geo, adventure)) {
+      const label = point.kind === 'guard' ? 'Guard' : `Supplies · ${point.id}`;
+      actions.push({ label, choice: `place:${point.id}`, run: () => previewTo([Math.floor(point.x), Math.floor(point.y)], label) });
+    }
+    if (region?.exit && adventureCellSeen(adventure.visited, region.exit.cell[0], region.exit.cell[1])) {
+      const objective = region.requiredObjectives?.find(item => item.type === 'guard');
+      const unlocked = regionExitUnlocked(state, region);
+      actions.push({
+        label: unlocked ? (region.exit.landmark || 'Realm Gate') : (objective?.label || 'Sealed gate'),
+        choice: 'place:exit',
+        run: () => {
+          if (!unlocked && objective && geo.anchors[objective.targetId]) previewTo(geo.anchors[objective.targetId].map(Math.floor), objective.label || 'Regional guardian');
+          else previewTo(region.exit.approach, region.exit.landmark || 'Realm Gate');
+        },
+      });
+    }
+    appendAdventureCard(host, 'Places', actions.length ? 'Choose a place to preview a legal route.' : 'Nothing nearby has been revealed yet.', actions);
+    return;
+  }
+  if (adventure.atTown) {
+    const home = region?.settlement?.isHome;
+    appendAdventureCard(host, home ? 'Citadel of Haven' : (region?.settlement?.name || 'Settlement'), home ? 'Leave town to explore the valley.' : 'Leave to resume the realm journey.', [
+      { label: home ? 'Leave town' : 'Resume journey', choice: 'edge-enter-adventure', run: () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); } },
+      ...(home ? [{ label: 'Enter Kingdom', choice: 'edge-enter-kingdom', run: () => { view = 'kingdom'; render(); } }] : []),
+    ]);
+    return;
+  }
+  if (adventure.pendingEncounter && !state.battle) {
+    appendAdventureCard(host, 'Guard ahead', 'An unresolved guard is waiting.', [
+      { label: 'Fight the guard', choice: 'edge-begin-encounter', run: () => { travelMotion = null; act('BEGIN_ENCOUNTER', {}); if (state.battle) { view = 'tactical'; render(); } } },
+    ]);
+    return;
+  }
+  const reached = geo.sites.find(site => site.id !== 'town' && site.approach[0] === adventure.x && site.approach[1] === adventure.y);
+  if (reached?.id === 'ruin' && !adventure.claimedSites?.includes('ruin')) {
+    const xp = Math.round(adventure.siteOffers.ruinXp * (1 + 0.15 * levelOf('hall')));
+    appendAdventureCard(host, 'Ancient ruins', 'Study the ruins for experience.', [
+      { label: `Study the ruins · +${xp} XP`, choice: 'edge-claim-ruin', run: () => act('CLAIM_ADVENTURE_SITE', { id: 'ruin' }) },
+    ]);
+  } else if (reached && (reached.id === 'mill' || reached.id === 'outpost-fort')) {
+    appendAdventureCard(host, SITE_TITLES[reached.id], 'Kingdom production supplies this resource.', []);
+  } else if (reached?.id === 'shrine') {
+    const shrineType = region?.shrine?.type || 'skill';
+    const claimed = adventure.claimedSites?.includes('shrine');
+    const activeOffer = state.hero.offers.find(item => !item.chosen && !item.declined);
+    const titles = { skill: 'Skill shrine', spell: 'Spell shrine', kno: 'Knowledge shrine', xp: 'XP shrine' };
+    if (shrineType === 'spell') {
+      if (claimed || state.hero.skills.wisdom >= 3) appendAdventureCard(host, titles.spell, claimed ? 'This spell shrine has already been studied.' : 'Wisdom is already rank 3.', []);
+      else if (activeOffer) appendAdventureCard(host, titles.spell, 'Resolve the pending skill offer before studying this monument.', []);
+      else {
+        const nextRank = state.hero.skills.wisdom + 1;
+        appendAdventureCard(host, titles.spell, `Study raises Wisdom to rank ${nextRank}. Level 1 spells stay available.`, [
+          { label: `Study Wisdom · Rank ${nextRank}/3`, choice: 'edge-study-wisdom', run: () => act('CLAIM_ADVENTURE_SHRINE_WISDOM', {}) },
+        ]);
+      }
+    } else if (shrineType === 'kno') {
+      appendAdventureCard(host, titles.kno, claimed ? 'This knowledge has already been granted.' : 'Knowledge, maximum mana, and current mana increase.', claimed ? [] : [
+        { label: 'Commune for Knowledge', choice: 'edge-claim-kno', run: () => act('CLAIM_ADVENTURE_SHRINE_KNO', {}) },
+      ]);
+    } else if (shrineType === 'xp') {
+      appendAdventureCard(host, titles.xp, claimed ? 'This valor has already been claimed.' : 'The sanctuary grants heroic experience.', claimed ? [] : [
+        { label: 'Claim Heroic Valor · +150 XP', choice: 'edge-claim-xp', run: () => act('CLAIM_ADVENTURE_SHRINE_XP', {}) },
+      ]);
+    } else {
+      const shrineOffer = state.hero.offers.find(item => item.source === 'adventure-shrine' && !item.chosen && !item.declined);
+      if (shrineOffer) {
+        appendAdventureCard(host, titles.skill, 'Choose one lesson.', [
+          ...shrineOffer.choices.map(id => ({ label: `Learn ${data.SKILLS[id].n}`, choice: `edge-shrine-skill:${id}`, run: () => act('CHOOSE_SKILL', { skill: id }) })),
+          { label: 'Decline this lesson', choice: 'edge-decline-shrine', run: () => act('DECLINE_SKILL', {}) },
+        ]);
+      } else if (claimed) appendAdventureCard(host, titles.skill, 'The monument has already shared its lesson.', []);
+      else if (activeOffer) appendAdventureCard(host, titles.skill, 'Resolve the pending skill offer first.', []);
+      else if (SKILL_IDS.every(id => state.hero.skills[id] >= 3)) appendAdventureCard(host, titles.skill, 'Every skill has been mastered.', []);
+      else appendAdventureCard(host, titles.skill, 'The monument can teach one skill.', [
+        { label: 'Study the monument', choice: 'edge-study-skill', run: () => act('OFFER_ADVENTURE_SHRINE_SKILL', {}) },
+      ]);
+    }
+  }
+  const dwelling = geo.sites.find(site => site.id === 'dwelling');
+  if (dwelling && adventure.x === dwelling.approach[0] && adventure.y === dwelling.approach[1]) {
+    const open = state.dwelling && !state.dwelling.claimed ? state.dwelling : null;
+    if (open) {
+      appendAdventureCard(host, 'Creature dwelling', `${open.count} ${data.CREATURES[open.type].n} can join.`, [
+        { label: dwellingRecruitLabel(open.count, data.CREATURES[open.type].n), choice: 'edge-claim-dwelling', run: () => act('CLAIM_DWELLING', {}) },
+      ]);
+    } else {
+      const types = availableDwellingTypes(dwellingPool(data, state.age), state.dwellingHistory);
+      appendAdventureCard(host, 'Creature dwelling', types.length ? 'Ask a dwelling for an offer.' : 'No new creature offers remain.', types.map(type => ({
+        label: `Ask the ${data.CREATURES[type].n} dwelling`,
+        choice: `edge-offer-dwelling:${type}`,
+        run: () => act('OFFER_DWELLING', { type }),
+      })));
+    }
+  }
+  const cache = visibleAdventureAnchors(geo, adventure).find(point => point.kind === 'cache' && Math.floor(point.x) === adventure.x && Math.floor(point.y) === adventure.y);
+  if (cache) {
+    const amount = adventure.cacheOffers[cache.id];
+    appendAdventureCard(host, 'Supplies', `A loose cache of ${cache.id} is here.`, [
+      { label: `Collect · +${amount} ${cache.id}`, choice: `edge-collect:${cache.id}`, run: () => { travelPreview = null; act('CLAIM_ADVENTURE_CACHE', { id: cache.id }); } },
+    ]);
+  }
+  const town = geo.sites.find(site => site.id === 'town');
+  const atTownApproach = town && adventure.x === town.approach[0] && adventure.y === town.approach[1];
+  if (atTownApproach && region?.settlement) {
+    const settlement = region.settlement;
+    if (settlement.hostile && !adventure.capturedSettlements?.includes('town')) {
+      const blocked = Boolean(adventure.pendingEncounter);
+      appendAdventureCard(host, settlement.name, 'Assault the defenses to take this stronghold.', [
+        { label: blocked ? 'Clear the guard before assaulting' : `Assault ${settlement.name}`, choice: 'edge-assault', disabled: blocked, run: () => { travelMotion = null; startAdventureDefense('town'); } },
+      ]);
+    } else if (settlement.isHome) {
+      const blocked = Boolean(adventure.pendingEncounter);
+      appendAdventureCard(host, 'Citadel of Haven', blocked ? 'Clear the guard before returning.' : 'Return to your kingdom.', [
+        { label: 'Return to Citadel of Haven', choice: 'edge-return-town', disabled: blocked, run: () => { travelMotion = null; act('RETURN_TOWN', {}); view = 'kingdom'; render(); } },
+      ]);
+    } else {
+      appendAdventureCard(host, settlement.name, 'A friendly visit. Rest restores mana.', [
+        { label: 'Rest at settlement', choice: 'edge-settlement-rest', disabled: adventure.moves < 1, run: () => { travelPreview = null; act('REST', {}); } },
+      ]);
+    }
+  }
+  if (region?.exit) {
+    const atExit = (adventure.x === region.exit.cell[0] && adventure.y === region.exit.cell[1])
+      || (adventure.x === region.exit.approach[0] && adventure.y === region.exit.approach[1]);
+    if (atExit) {
+      const objective = region.requiredObjectives?.find(item => item.type === 'guard');
+      if (!region.nextRegionId) {
+        const complete = adventureJourneyComplete(state);
+        appendAdventureCard(host, region.exit.landmark || 'Final realm', complete
+          ? 'All twelve realms are cleared. The Dominion journey is complete.'
+          : regionExitUnlocked(state, region)
+            ? 'This realm is cleared. Finish the earlier realms to complete the journey.'
+            : `${objective?.label || 'The regional guardian'} still holds this realm.`, []);
+      } else if (regionExitUnlocked(state, region)) {
+        const next = getRegionDefinition(region.nextRegionId);
+        appendAdventureCard(host, region.exit.landmark || 'Realm Gate', 'The path into the next region is open.', [
+          { label: `Travel to ${next?.title || 'the next region'}`, choice: 'edge-travel-next', run: () => act('TRAVEL_REGION', { targetRegionId: region.nextRegionId }) },
+        ]);
+      } else {
+        appendAdventureCard(host, region.exit.landmark || 'Sealed gate', `${objective?.label || 'The regional guardian'} holds this gate.`, [
+          {
+            label: objective?.label || 'Face the guardian',
+            choice: 'edge-face-guardian',
+            run: () => {
+              const guard = objective && geo.anchors[objective.targetId];
+              if (guard) previewTo(guard.map(Math.floor), objective.label || 'Regional guardian');
+            },
+          },
+        ]);
+      }
+    }
+  }
+  if (region?.prevRegionId && adventure.x === region.entrance[0] && adventure.y === region.entrance[1]) {
+    const previous = getRegionDefinition(region.prevRegionId);
+    const passage = button('Return passage', () => act('TRAVEL_REGION', { targetRegionId: region.prevRegionId }), false, 'edge-travel-prev');
+    passage.classList.add('adventure-edge-pill');
+    passage.setAttribute('aria-label', `Return passage to ${previous?.title || 'the previous region'}`);
+    host.append(passage);
+  }
+  if (travelPreview?.cells?.length) {
+    const canMove = canConfirmRoute(travelPreview, adventure.moves);
+    const travelAction = travelCommitAction(routeWithCurrentCell(travelPreview, hero), geo.bridges);
+    const dayCap = dailyMoves(state, data);
+    const label = canMove
+      ? (travelAction.bridgeId ? 'Cross Bridge' : 'Move')
+      : (travelPreview.cost > dayCap ? 'Closer step' : 'No moves until dawn');
+    const limitCopy = travelPreview.cost > dayCap
+      ? `${travelPreview.cost} moves needed · a day allows ${dayCap}. Choose a closer step.`
+      : `${travelPreview.cost} moves needed · ${adventure.moves} left today.`;
+    const pill = button(label, () => {
+      if (canMove) executeAdventureRouteMove();
+      else say(limitCopy);
+    }, false, canMove ? 'confirm-route' : 'route-limit');
+    pill.classList.add('adventure-route-pill');
+    if (canMove) pill.setAttribute('data-edge-confirm-route', 'edge-confirm-route');
+    const destinationCell = travelPreview.cells.at(-1);
+    const [sourceX, sourceY] = project(geo.worldToSource, [destinationCell[0] + 0.5, destinationCell[1] + 0.5]);
+    placeAdventureRoutePill(pill, host, sourceX, sourceY);
+    host.append(pill);
+  }
 }
 
 function adventure() {
@@ -2420,10 +3731,10 @@ function adventure() {
   const ground = modeGround('adventure');
   const campaignWorld = adventureWorlds.find(entry => entry.id === state?.adventureWorldId);
   const registeredGeometry = Boolean(campaignMapImage(campaignWorld) && campaignWorld?.geometry?.version === 4);
-  const crossingFocus = registeredGeometry && ground && state?.adventure
+  const crossingFocus = registeredGeometry && ground && !travelMotion && !adventureCameraView.manual && state?.adventure
     ? crossingPresentation(campaignWorld?.id || state.adventureWorldId, state.adventure, geo.bridges, travelPreview)
     : null;
-  if (crossingFocus) {
+  if (crossingFocus && frameFit.fit?.crossing) {
     world.setAttribute('data-adventure-crossing-focus', crossingFocus.bridgeId);
     const [x, y, width, height] = crossingFocus.sourceRect;
     world.append(element('image', {
@@ -2432,6 +3743,7 @@ function adventure() {
     }));
   } else world.removeAttribute('data-adventure-crossing-focus');
   const map = adventureMap(geo);
+  for (const key of state?.adventure?.resolvedGuards || []) map.guards.delete(key);
   world.removeAttribute('data-campaign-world-preview-source');
   world.setAttribute('data-board', ground ? 'adventure-live-world-v4' : 'adventure-provisional-v1');
   world.setAttribute('data-registration', registeredGeometry ? 'game-specific-world-coordinate-layers-v4' : modeScenes.registration);
@@ -2457,7 +3769,7 @@ function adventure() {
     world.setAttribute('data-adventure-render-model', isIntegratedAdventureMap(campaignWorld)
       ? 'integrated-map-art-plus-live-interactions'
       : 'generated-terrain-plus-live-sites-resources-enemies-routes');
-    if (!crossingFocus && !isIntegratedAdventureMap(campaignWorld)) paintAdventureRoadNetwork(world, geo, matrix, campaignWorld);
+    if (!frameFit.fit?.crossing && !isIntegratedAdventureMap(campaignWorld)) paintAdventureRoadNetwork(world, geo, matrix, campaignWorld);
   } else {
     world.removeAttribute('data-adventure-render-model');
     world.removeAttribute('data-adventure-water');
@@ -2478,6 +3790,49 @@ function adventure() {
       world.append(element('polygon', { class: 'site', points: cellPoints(matrix, x, y, w, h) }));
     }
   }
+  if (campaignWorld?.id === 'grasslands' && ground && !frameFit.fit?.crossing) {
+    world.append(element('image', {
+      href: 'assets/derivatives/adventure-world-maps-clean-20261025/grasslands-shrine-patch.png',
+      x: 750,
+      y: 390,
+      width: 180,
+      height: 155,
+      preserveAspectRatio: 'none',
+      'data-adventure-shrine-patch': 'grasslands',
+      'pointer-events': 'none',
+    }));
+  }
+  const groundDetails = ground && !frameFit.fit?.crossing
+    ? adventureGroundDetails(geo, campaignWorld?.id || state?.adventureWorldId)
+    : [];
+  if (groundDetails.length) {
+    const detailsLayer = element('g', { class: 'adventure-ground-details', 'pointer-events': 'none', 'aria-hidden': 'true' });
+    const detailDefs = element('defs', {});
+    const wearGrad = element('radialGradient', { id: 'adventure-wear-grad', cx: '50%', cy: '50%', r: '50%' });
+    wearGrad.append(
+      element('stop', { offset: '0%', 'stop-color': '#2b2014', 'stop-opacity': '0.16' }),
+      element('stop', { offset: '100%', 'stop-color': '#2b2014', 'stop-opacity': '0' }),
+    );
+    const scorchGrad = element('radialGradient', { id: 'adventure-scorch-grad', cx: '50%', cy: '50%', r: '50%' });
+    scorchGrad.append(
+      element('stop', { offset: '0%', 'stop-color': '#180c08', 'stop-opacity': '0.24' }),
+      element('stop', { offset: '100%', 'stop-color': '#180c08', 'stop-opacity': '0' }),
+    );
+    detailDefs.append(wearGrad, scorchGrad);
+    detailsLayer.append(detailDefs);
+    for (const detail of groundDetails) {
+      const pt = project(matrix, [detail.cellX, detail.cellY]);
+      detailsLayer.append(element('ellipse', {
+        cx: pt[0],
+        cy: pt[1],
+        rx: detail.rx,
+        ry: detail.ry,
+        fill: detail.kind === 'scorch' ? 'url(#adventure-scorch-grad)' : 'url(#adventure-wear-grad)',
+        'data-ground-detail': detail.id,
+      }));
+    }
+    world.append(detailsLayer);
+  }
   if (!registeredGeometry && ground && state.age === 4 && modeScenes.candidates?.['adventure-gunpowder']?.routeOverlay === 'contract-roads-v1') {
     paintRegisteredAdventureRoads(world, geo, matrix);
   }
@@ -2488,139 +3843,205 @@ function adventure() {
   }
   const onRoad = Boolean(state.adventure && !state.adventure.atTown);
   const visibleAnchors = onRoad ? visibleAdventureAnchors(geo, state.adventure) : [];
-  const travelerLabelPoint = onRoad ? project(matrix, [state.adventure.x + 0.5, state.adventure.y + 0.5]) : null;
-  for (const point of visibleAnchors) {
-    const anchorPoint = project(matrix, [point.x, point.y]);
-    const closeToTraveler = travelerLabelPoint && adventureAnchorLabelOverlapsTraveler(anchorPoint, travelerLabelPoint, frameFit.fit.scale);
-    const pendingCell = state.adventure?.pendingEncounter?.cell;
-    const engagedGuard = point.kind === 'guard' && Array.isArray(pendingCell)
-      && pendingCell[0] === Math.floor(point.x) && pendingCell[1] === Math.floor(point.y);
-    paintAdventureAnchor(world, geo, matrix, point, map, Boolean(closeToTraveler), engagedGuard);
-  }
+  const paintVisibleAnchors = (travelerY, side) => {
+    const travelerLabelPoint = onRoad ? project(matrix, [state.adventure.x + 0.5, state.adventure.y + 0.5]) : null;
+    for (const point of visibleAnchors) {
+      const anchorPoint = project(matrix, [point.x, point.y]);
+      const after = depthComesAfter(anchorPoint[1], travelerY);
+      if (side === 'before' && after) continue;
+      if (side === 'after' && !after) continue;
+      const closeToTraveler = travelerLabelPoint && adventureAnchorLabelOverlapsTraveler(anchorPoint, travelerLabelPoint, frameFit.fit.scale);
+      const pendingCell = state.adventure?.pendingEncounter?.cell;
+      const engagedGuard = point.kind === 'guard' && Array.isArray(pendingCell)
+        && pendingCell[0] === Math.floor(point.x) && pendingCell[1] === Math.floor(point.y);
+      paintAdventureAnchor(world, geo, matrix, point, map, Boolean(closeToTraveler), engagedGuard);
+    }
+  };
   if (state.adventure && !state.adventure.atTown) {
     const committed = [state.adventure.x, state.adventure.y];
     let shown = [committed[0] + 0.5, committed[1] + 0.5];
     let facing = 1;
     let moving = false;
     if (travelMotion && !state.settings.reducedMotion) {
-      const u = travelProgress(travelMotion.started, motionTime, travelMotion.duration);
+      const u = heroTravelEase(travelProgress(travelMotion.started, motionTime, travelMotion.duration));
       const sample = travelSample(travelMotion.points, u);
       shown = [sample.x, sample.y];
       facing = sample.facing;
       moving = u < 1;
-      if (u >= 1) travelMotion = null;
+      if (u >= 1) settleFinishedAdventureTravel();
     }
     const travelerMode = adventureTravelerMode(geo, state.adventure, moving);
+    const heroBiome = biomeForAdventureWorld(campaignWorld || state.adventureWorldId);
+    const heroMountId = mountForBiome(heroBiome);
     const approachedSite = travelerMode === 'on-foot'
       ? geo.sites.find(site => site.id !== 'town' && site.approach[0] === state.adventure.x && site.approach[1] === state.adventure.y)
       : null;
     world.setAttribute('data-adventure-traveler-mode', travelerMode);
+    world.setAttribute('data-hero-biome', heroBiome);
+    world.setAttribute('data-hero-mount', travelerMode === 'mounted' ? heroMountId : 'none');
     if (approachedSite) world.setAttribute('data-adventure-site-approach', approachedSite.id);
     else world.removeAttribute('data-adventure-site-approach');
     if (travelPreview?.cells?.length) {
       const routeScale = frameFit.crossingFocus ? frameFit.crossingFocus.sourceRect[2] / frameFit.sourceSize[0] : 1;
-      const routeCells = [[state.adventure.x, state.adventure.y], ...travelPreview.cells];
-      const previewPoints = routeCells.map(cell => project(matrix, [cell[0] + 0.5, cell[1] + 0.5]).join(','));
-      world.append(element('polyline', { points: previewPoints.join(' '), fill: 'none', stroke: '#09262c', 'stroke-width': 16 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: '0.9' }));
-      world.append(element('polyline', { points: previewPoints.join(' '), fill: 'none', stroke: '#8de0d4', 'stroke-width': 7 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '12 8' }));
+      const canMove = canConfirmRoute(travelPreview, state.adventure.moves);
+      const pathColor = canMove ? '#4ade80' : '#f59e0b';
+      const pathCore = canMove ? '#bbf7d0' : '#fde68a';
+      const startCell = [state.adventure.x, state.adventure.y];
+      const segmented = segmentAdventureRoute(
+        startCell,
+        travelPreview.cells,
+        (cell, _idx, prev) => {
+          try { return stepCost(map, prev || startCell, cell); }
+          catch { return 1; }
+        },
+        state.adventure.moves,
+      );
+      const routeCells = [startCell, ...travelPreview.cells];
+      const projectedCells = routeCells.map(cell => project(matrix, [cell[0] + 0.5, cell[1] + 0.5]));
+      const previewPoints = curvedRoutePoints(matrix, routeCells);
+      world.append(element('polyline', {
+        points: previewPoints, fill: 'none', stroke: '#071f12',
+        'stroke-width': 18 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        opacity: '0.88',
+        'data-route-cells': travelPreview.cells.map(cell => `${cell[0]},${cell[1]}`).join(' '),
+        'data-route-curve': 'rounded',
+        'pointer-events': 'none',
+      }));
+      if (segmented.currentTurnPoints.length >= 2) {
+        const curPoints = curvedRoutePoints(matrix, segmented.currentTurnPoints);
+        world.append(element('polyline', {
+          points: curPoints, fill: 'none', stroke: '#34d399',
+          'stroke-width': 8.5 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          class: 'adventure-route-current',
+          'data-route-segment': 'current',
+          'data-route-curve': 'rounded',
+          'pointer-events': 'none',
+        }));
+      }
+      if (segmented.futureTurnPoints.length >= 2) {
+        const futPoints = curvedRoutePoints(matrix, segmented.futureTurnPoints);
+        world.append(element('polyline', {
+          points: futPoints, fill: 'none', stroke: '#f59e0b',
+          'stroke-width': 8.5 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          class: 'adventure-route-future',
+          'data-route-segment': 'future',
+          'data-route-curve': 'rounded',
+          'pointer-events': 'none',
+        }));
+      }
+      for (let i = 1; i < projectedCells.length - 1; i += 1) {
+        const pt = projectedCells[i];
+        const stepReachable = (i - 1) <= segmented.turnLimitIndex;
+        world.append(element('circle', {
+          cx: pt[0], cy: pt[1], r: 5.5 * routeScale,
+          fill: stepReachable ? '#bbf7d0' : '#fde68a',
+          stroke: stepReachable ? '#064e3b' : '#451a03',
+          'stroke-width': 2 * routeScale,
+          'pointer-events': 'none',
+          'data-route-step': String(i),
+          'data-route-reach': stepReachable ? 'current' : 'future',
+        }));
+      }
+      if (segmented.turnThresholdCell) {
+        const thresholdPt = project(matrix, [segmented.turnThresholdCell[0] + 0.5, segmented.turnThresholdCell[1] + 0.5]);
+        const thresholdGroup = element('g', {
+          class: 'adventure-turn-threshold',
+          'data-route-turn-threshold': `${segmented.turnThresholdCell[0]},${segmented.turnThresholdCell[1]}`,
+          'pointer-events': 'none',
+        });
+        thresholdGroup.append(element('circle', {
+          cx: thresholdPt[0], cy: thresholdPt[1], r: 10.5 * routeScale,
+          fill: '#132a1fe8', stroke: '#fbbf24', 'stroke-width': 2.4 * routeScale,
+        }));
+        thresholdGroup.append(element('circle', {
+          cx: thresholdPt[0], cy: thresholdPt[1], r: 4.5 * routeScale,
+          fill: '#34d399',
+        }));
+        world.append(thresholdGroup);
+      }
       const destinationCell = travelPreview.cells.at(-1);
-      const destination = project(matrix, [destinationCell[0] + 0.5, destinationCell[1] + 0.5]);
-      world.append(element('circle', { cx: destination[0], cy: destination[1], r: 22 * routeScale, fill: '#09262ca8', stroke: '#f1d99e', 'stroke-width': 4 * routeScale, 'data-route-destination': '1' }));
-      world.append(element('circle', { cx: destination[0], cy: destination[1], r: 7 * routeScale, fill: '#8de0d4', stroke: '#fff2cb', 'stroke-width': 2 * routeScale }));
-      queueLabel(travelPreview.destination || 'Destination', destination[0], destination[1], { priority: 16, placement: 'above' });
+      const destination = projectedCells.at(-1);
+      const prevPt = projectedCells.length >= 2 ? projectedCells[projectedCells.length - 2] : projectedCells[0];
+      const angleDeg = Math.atan2(destination[1] - prevPt[1], destination[0] - prevPt[0]) * (180 / Math.PI);
+      const destGroup = element('g', {
+        class: 'adventure-route-destination-marker',
+        role: 'button',
+        tabindex: 0,
+        'aria-label': `Confirm route to ${travelPreview.destination || `${destinationCell[0]},${destinationCell[1]}`}`,
+        style: 'cursor:pointer',
+      });
+      destGroup.append(element('circle', {
+        cx: destination[0], cy: destination[1], r: 24 * routeScale,
+        fill: canMove ? '#0b3b21cc' : '#3b250bcc',
+        stroke: pathColor, 'stroke-width': 4 * routeScale,
+        'data-route-destination': '1',
+      }));
+      destGroup.append(element('circle', {
+        cx: destination[0], cy: destination[1], r: 15 * routeScale,
+        fill: 'none', stroke: pathCore, 'stroke-width': 2 * routeScale, 'stroke-dasharray': '5 4',
+      }));
+      destGroup.append(element('path', {
+        d: 'M -8 -7 L 10 0 L -8 7 L -4 0 Z',
+        fill: pathCore, stroke: '#072814', 'stroke-width': 1.8,
+        transform: `translate(${destination[0]} ${destination[1]}) rotate(${angleDeg.toFixed(1)}) scale(${routeScale})`,
+      }));
+      destGroup.addEventListener('click', event => {
+        event.stopPropagation();
+        executeAdventureRouteMove();
+      });
+      world.append(destGroup);
+      queueLabel(travelPreview.destination ? `${travelPreview.destination} · ${travelPreview.cost} move${travelPreview.cost === 1 ? '' : 's'}` : `Move (${travelPreview.cost})`, destination[0], destination[1], { priority: 16, placement: 'above' });
     }
+    const liveHero = element('g', { 'data-live-hero': '1', 'pointer-events': 'none' });
     const placeTraveler = (at) => {
-      if (travelerMode === 'on-foot') {
-        const walker = drawActor(world, element, state.hero.class, {
-          x: at[0],
-          y: at[1],
-          scale: 0.2,
-          facing,
-          clip: moving ? 'walk' : 'idle',
-          time: animTime(),
-          reduced: Boolean(state.settings.reducedMotion),
-          worn: wornKit(),
-        }) || drawBoundActor(world, element, state.hero.class, {
-          x: at[0],
-          y: at[1],
-          scale: 0.46,
-          facing,
-          clip: moving ? 'walk' : 'idle',
-          time: animTime(),
-          reduced: Boolean(state.settings.reducedMotion),
-          worn: wornKit(),
-        });
-        if (walker) {
-          walker.setAttribute('data-adventure-travel-mode', 'on-foot');
-          walker.setAttribute('pointer-events', 'none');
-          walker.setAttribute('role', 'img');
-          walker.setAttribute('aria-label', 'Your hero on foot');
-        }
-        else groundToken(world, at[0], at[1], state.hero.class);
-        return;
+      const world = liveHero;
+      const onFoot = travelerMode === 'on-foot';
+      const footScale = heroFigureScale(heroLocalHeight('on-foot', state.hero.class), frameFit.fit.scale || 1) * rowDepthScale(shown[1], geo.rows);
+      const mountedScale = heroFigureScale(heroLocalHeight('mounted', state.hero.class), frameFit.fit.scale || 1) * rowDepthScale(shown[1], geo.rows);
+      const walker = onFoot
+        ? (drawActor(world, element, state.hero.class, {
+            x: at[0],
+            y: at[1],
+            scale: footScale,
+            facing,
+            clip: moving ? 'walk' : 'idle',
+            time: animTime(),
+            reduced: Boolean(state.settings.reducedMotion),
+            worn: wornKit(),
+            rigShadow: false,
+          }) || drawBoundActor(world, element, state.hero.class, {
+            x: at[0],
+            y: at[1],
+            scale: footScale,
+            facing,
+            clip: moving ? 'walk' : 'idle',
+            time: animTime(),
+            reduced: Boolean(state.settings.reducedMotion),
+            worn: wornKit(),
+          }))
+        : drawMount(world, element, {
+            x: at[0],
+            y: at[1],
+            scale: mountedScale,
+            facing,
+            time: animTime(),
+            reduced: Boolean(state.settings.reducedMotion),
+            moving,
+            riderClass: state.hero.class,
+            worn: wornKit(),
+            rigShadow: false,
+            mountId: heroMountId,
+          });
+      if (walker) {
+        walker.setAttribute('data-adventure-travel-mode', onFoot ? 'on-foot' : 'mounted');
+        walker.setAttribute('pointer-events', 'none');
+        walker.setAttribute('role', 'img');
+        walker.setAttribute('aria-label', onFoot ? 'Your hero on foot' : 'Your hero');
       }
-      const agedMount = staticMountForAge(state.age);
-      if (state.age < 6 && drawMount(world, element, {
-        x: at[0], y: at[1], scale: 0.056 / (frameFit.fit.scale || 1), facing, moving,
-        time: animTime(), reduced: state.settings.reducedMotion,
-        riderClass: state.hero.class, worn: wornKit(),
-      })) return;
-      if (agedMount && drawStaticMount(world, element, agedMount, at[0], at[1], {
-        facing, moving, time: animTime(), reduced: state.settings.reducedMotion,
-        riderClass: state.hero.class, worn: wornKit(),
-      })) return;
-      const review = drawReviewMount(world, element, {
-        x: at[0], y: at[1], facing, moving,
-        time: animTime(), reduced: state.settings.reducedMotion,
-      });
-      if (review) {
-        const riderClip = moving && !state.settings.reducedMotion ? 'mountWalk' : 'idle';
-        const rider = drawActor(world, element, state.hero.class, {
-          x: review.saddle.x + facing * -2,
-          y: review.saddle.y + 34,
-          scale: 0.1,
-          facing,
-          clip: riderClip,
-          time: animTime(),
-          reduced: Boolean(state.settings.reducedMotion) || !moving,
-          worn: wornKit(),
-        }) || drawBoundActor(world, element, state.hero.class, {
-          x: review.saddle.x + facing * -2,
-          y: review.saddle.y + 34,
-          scale: 0.34,
-          facing,
-          clip: riderClip,
-          time: animTime(),
-          reduced: state.settings.reducedMotion || !moving,
-        });
-        if (rider) {
-          rider.setAttribute('data-mount-mark', 'review-horse-v4');
-          rider.setAttribute('data-rider', 'painted-partial');
-        } else groundToken(world, review.saddle.x, review.saddle.y, state.hero.class);
-        return;
-      }
-      const rider = drawActor(world, element, state.hero.class, {
-        x: at[0],
-        y: at[1],
-        scale: 0.1,
-        facing,
-        clip: moving ? 'walk' : 'idle',
-        time: animTime(),
-        reduced: Boolean(state.settings.reducedMotion),
-        worn: wornKit(),
-      }) || drawBoundActor(world, element, state.hero.class, {
-        x: at[0],
-        y: at[1],
-        scale: 0.46,
-        facing,
-        clip: 'idle',
-        time: animTime(),
-        reduced: true,
-      });
-      if (!rider) groundToken(world, at[0], at[1], state.hero.class);
-      else rider.setAttribute('data-rider', rider.getAttribute('data-gait') === 'per-joint' ? 'per-joint' : 'painted-partial');
+      else groundToken(world, at[0], at[1], state.hero.class);
     };
     const showRoute = route => {
+      if (travelMotion) return;
       travelPreview = { path: route.cells, cells: route.cells, cost: route.cost };
       render();
     };
@@ -2634,28 +4055,85 @@ function adventure() {
           'data-adventure-cell': `${x},${y}`,
           'data-open': open ? '1' : '0',
         });
-        if (open) {
-          hit.style.cursor = 'pointer';
-          hit.onclick = event => {
-            event.stopPropagation();
-            try { showRoute(routeTo(map, committed, [x, y])); }
-            catch (error) { say(error.message); }
-          };
-        }
+        hit.style.cursor = open ? 'pointer' : 'default';
+        hit.onclick = event => {
+          event.stopPropagation();
+          if (!open) { say('Blocked terrain'); return; }
+          if (committed[0] === x && committed[1] === y) return;
+          try { commitOrPreviewAdventureRoute(routeTo(map, committed, [x, y])); }
+          catch (error) { say(error.message); }
+        };
         world.append(hit);
       }
     }
     const traveler = project(matrix, shown);
-    if (!crossingFocus) world.append(element('circle', { cx: traveler[0], cy: traveler[1] - 8, r: 22, fill: '#70b9c533', stroke: '#c4e5d9', 'stroke-width': 3, 'data-map-marker': 'traveler' }));
-    paintAdventureSites({ before: traveler[1] });
+    if (!frameFit.fit?.crossing) {
+      const heroDepth = rowDepthScale(shown[1], geo.rows);
+      const heroShadow = contactShadowAttrs(spriteWorldSize({ displayHeightAt1280: 66, width: 70, height: 90 }).width * heroDepth, 'hero');
+      appendFeatheredContactShadow(liveHero, element, heroShadow, {
+        cx: traveler[0] + heroShadow.dx,
+        cy: traveler[1] + heroShadow.dy,
+        id: 'hero',
+      });
+      liveHero.append(element('ellipse', {
+        cx: traveler[0], cy: traveler[1] - 2, rx: 16, ry: 6,
+        fill: 'rgba(231, 197, 106, 0.16)', stroke: 'rgba(231, 197, 106, 0.45)', 'stroke-width': 1.2,
+        'data-map-marker': 'traveler', 'pointer-events': 'none',
+      }));
+      liveHero.append(element('line', {
+        x1: traveler[0] + 6, y1: traveler[1] - 20,
+        x2: traveler[0] + 6, y2: traveler[1] - 48,
+        stroke: '#4a3b22', 'stroke-width': 1.5,
+        'stroke-linecap': 'round', 'pointer-events': 'none',
+      }));
+      liveHero.append(element('path', {
+        d: `M ${traveler[0] + 6} ${traveler[1] - 48} h 12 l -3 5 l 3 5 h -12 z`,
+        fill: '#d4a017', stroke: '#4a350c', 'stroke-width': 0.8,
+        'data-player-banner': 'hero', 'pointer-events': 'none',
+      }));
+    }
+    paintVisibleAnchors(traveler[1], 'before');
+    paintAdventureSiteLayer({ before: traveler[1] });
+    world.append(liveHero);
     placeTraveler(traveler);
-    paintAdventureSites({ after: traveler[1] });
-    if (travelerMode !== 'on-foot') queueLabel('Your hero', traveler[0], traveler[1], { priority: 10, placement: 'below' });
+    bindLiveHero(liveHero, traveler[0], traveler[1], matrix);
+    paintVisibleAnchors(traveler[1], 'after');
+    paintAdventureSiteLayer({ after: traveler[1] });
+    paintWorldReward(world, matrix);
+    if (permanentHeroLabel()) queueLabel(permanentHeroLabel(), traveler[0], traveler[1], { priority: 10, placement: 'below' });
+    const ambientList = adventureAmbientEffects(geo, campaignWorld?.id || state?.adventureWorldId, isAdventureReducedMotion());
+    let ambientCount = 0;
+    const ambientMap = { 'chimney-smoke': 0, 'crystal-sparkle': 1, 'water-shimmer': 2, 'lava-glow': 3, bird: 4 };
+    for (const hook of ambientList) {
+      if (ambientCount >= 24) break;
+      if (hook.id === 'ambient-sparkle-shrine' && state.adventure?.claimedSites?.includes('shrine')) continue;
+      const pt = project(matrix, [hook.x, hook.y]);
+      fxAmbientXs[ambientCount] = pt[0];
+      fxAmbientYs[ambientCount] = pt[1];
+      fxAmbientKinds[ambientCount] = ambientMap[hook.kind] ?? 0;
+      ambientCount += 1;
+    }
+    if (!isAdventureReducedMotion()) {
+      for (const cachePt of visibleAnchors) {
+        if (ambientCount >= 24) break;
+        if (cachePt.kind !== 'cache') continue;
+        const pt = project(matrix, [cachePt.x, cachePt.y - 0.18]);
+        fxAmbientXs[ambientCount] = pt[0];
+        fxAmbientYs[ambientCount] = pt[1];
+        fxAmbientKinds[ambientCount] = 5;
+        ambientCount += 1;
+      }
+    }
+    syncAmbientEffects(fxAmbientXs, fxAmbientYs, fxAmbientKinds, ambientCount);
+    rememberAdventureStatic();
     if (worldOnly) return;
     const movesLabel = `${state.adventure.moves} ${state.adventure.moves === 1 ? 'move' : 'moves'}`;
     const routeBlocked = Boolean(travelPreview && !canConfirmRoute(travelPreview, state.adventure.moves));
+    const dayCap = dailyMoves(state, data);
     const routeLimitCopy = routeBlocked
-      ? `${travelPreview.cost} needed · ${state.adventure.moves} left. Shorten route or end day.`
+      ? (travelPreview.cost > dayCap
+        ? `${travelPreview.cost} needed · a day allows ${dayCap}. Choose a closer step.`
+        : `${travelPreview.cost} needed · ${state.adventure.moves} left. End the day or choose a closer step.`)
       : '';
     const travelAction = travelCommitAction(routeWithCurrentCell(travelPreview, committed), geo.bridges);
     sceneStatus(travelPreview?.destination || (travelAction.bridgeId ? 'Bridge crossing' : campaignWorld?.title) || 'Explore the valley', travelPreview
@@ -2666,6 +4144,7 @@ function adventure() {
     paintAdventureMinimap(geo, state.adventure, travelPreview, ground);
     paintAdventureHeroPanel($('stage-field'));
     paintAdventureQuickAccess($('stage-field'));
+    paintAdventureCameraControls($('stage-field'));
     $('selected').textContent = `${campaignWorld?.title || 'Valley journey'} · ${movesLabel}`;
     const queueStep = (dx, dy) => {
       const from = travelPreview?.cells?.at(-1) || committed;
@@ -2676,7 +4155,7 @@ function adventure() {
     const reachedSite = geo.sites.find(site => site.id !== 'town'
       && site.approach[0] === state.adventure.x
       && site.approach[1] === state.adventure.y);
-    if (reachedSite && ['ruin', 'mill', 'mine'].includes(reachedSite.id)) {
+    if (reachedSite && ['ruin', 'mill', 'outpost-fort'].includes(reachedSite.id)) {
       const siteId = reachedSite.id;
       const claimed = state.adventure.claimedSites?.includes(siteId) ?? false;
       choiceHeading(SITE_TITLES[siteId]);
@@ -2684,35 +4163,97 @@ function adventure() {
         if (siteId === 'ruin') {
           const xp = Math.round(state.adventure.siteOffers.ruinXp * (1 + 0.15 * levelOf('hall')));
           $('choices').append(button(`Study the ruins · +${xp} XP`, () => act('CLAIM_ADVENTURE_SITE', { id: siteId }), false, `claim-site:${siteId}`));
-        } else if (siteId === 'mill') {
-          const amount = state.adventure.siteOffers.millFood;
-          $('choices').append(button(`Collect provisions · +${amount} food`, () => act('CLAIM_ADVENTURE_SITE', { id: siteId }), false, `claim-site:${siteId}`));
-        } else {
-          const amount = state.adventure.siteOffers.mineGold;
-          $('choices').append(button(`Recover gold · +${amount}`, () => act('CLAIM_ADVENTURE_SITE', { id: siteId }), false, `claim-site:${siteId}`));
-        }
+        } else $('choices').append(sceneCopy('Kingdom production supplies this resource.', 'kingdom-production'));
       } else $('choices').append(sceneCopy('This site has already been explored.', 'adventure-site-claimed'));
     }
-    const skillShrine = reachedSite?.id === 'shrine';
-    if (skillShrine) {
-      const shrineOffer = state.hero.offers.find(item => item.source === 'adventure-shrine' && !item.chosen && !item.declined);
-      const activeOffer = state.hero.offers.find(item => !item.chosen && !item.declined);
-      choiceHeading('Skill monument');
-      if (shrineOffer) {
-        for (const id of shrineOffer.choices) {
-          const skill = data.SKILLS[id];
-          const level = state.hero.skills[id];
-          $('choices').append(button(`Learn ${skill.n} · ${level + 1}/3`, () => act('CHOOSE_SKILL', { skill: id }), false, `shrine-skill:${id}`));
+    const currentRegion = getRegionDefinition(state.adventureWorldId);
+    if (currentRegion?.exit) {
+      const atExit = (state.adventure.x === currentRegion.exit.approach[0] && state.adventure.y === currentRegion.exit.approach[1])
+        || (state.adventure.x === currentRegion.exit.cell[0] && state.adventure.y === currentRegion.exit.cell[1]);
+      if (atExit) {
+        choiceHeading(currentRegion.exit.landmark || 'Realm Gate');
+        if (!currentRegion.nextRegionId) {
+          const complete = adventureJourneyComplete(state);
+          $('choices').append(sceneCopy(complete ? 'All twelve realms are cleared. The Dominion journey is complete.' : regionExitUnlocked(state, currentRegion) ? 'This realm is cleared. Finish the earlier realms to complete your journey.' : 'Clear the regional guardian before completing this realm.', complete ? 'dominion-journey-complete' : 'dominion-journey-pending'));
+        } else {
+          const unlocked = regionExitUnlocked(state, currentRegion);
+          if (unlocked) {
+            const nextRegion = getRegionDefinition(currentRegion.nextRegionId);
+            $('choices').append(button(`Travel to ${nextRegion?.title || 'Next Realm'}`, () => act('TRAVEL_REGION', { targetRegionId: currentRegion.nextRegionId }), false, 'travel-next-region', true));
+          } else {
+            const reqs = currentRegion.requiredObjectives?.map(obj => `${obj.description} [Pending]`).join('. ') || 'Defeat the regional guardian to proceed.';
+            $('choices').append(sceneCopy(`The gate is sealed. ${reqs}`, 'exit-locked'));
+            $('choices').append(sceneCopy('Optional caches, shrines, and creature recruitment do not block progression.', 'exit-optional-hint'));
+          }
         }
-        $('choices').append(button('Decline this lesson', () => act('DECLINE_SKILL', {}), false, 'decline-shrine-skill'));
-      } else if (state.adventure.claimedSites?.includes('shrine')) {
-        $('choices').append(sceneCopy('The monument has already shared its lesson.', 'shrine-claimed'));
-      } else if (activeOffer) {
-        $('choices').append(sceneCopy('Resolve your pending skill offer before studying this monument.', 'shrine-pending-skill'));
-      } else if (SKILL_IDS.every(id => state.hero.skills[id] >= 3)) {
-        $('choices').append(sceneCopy('Every skill has been mastered; the monument is quiet.', 'shrine-skills-mastered'));
+      }
+    }
+    if (currentRegion?.prevRegionId) {
+      const atEntrance = (state.adventure.x === currentRegion.entrance[0] && state.adventure.y === currentRegion.entrance[1]);
+      const townApproach = geo.sites.find(site => site.id === 'town')?.approach;
+      const atTownApproach = townApproach && state.adventure.x === townApproach[0] && state.adventure.y === townApproach[1];
+      const settlementDef = currentRegion?.settlement;
+      const canBacktrackFromTown = atTownApproach && (!settlementDef?.hostile || state.adventure.capturedSettlements?.includes('town'));
+      if (atEntrance || canBacktrackFromTown) {
+        choiceHeading('Return Passage');
+        const prevRegion = getRegionDefinition(currentRegion.prevRegionId);
+        $('choices').append(button(`Backtrack to ${prevRegion?.title || 'Previous Realm'}`, () => act('TRAVEL_REGION', { targetRegionId: currentRegion.prevRegionId }), false, 'travel-prev-region'));
+      }
+    }
+    const atShrine = reachedSite?.id === 'shrine';
+    if (atShrine) {
+      const shrineType = currentRegion?.shrine?.type || 'skill';
+      if (shrineType === 'spell') {
+        choiceHeading('Arcane Wisdom Shrine');
+        const activeOffer = state.hero.offers.find(item => !item.chosen && !item.declined);
+        if (state.adventure.claimedSites?.includes('shrine')) {
+          $('choices').append(sceneCopy('The wisdom runes have already imparted their secret to your hero.', 'shrine-claimed'));
+        } else if (activeOffer) {
+          $('choices').append(sceneCopy('Resolve your pending skill offer before studying this monument.', 'shrine-pending-skill'));
+        } else if (state.hero.skills.wisdom >= 3) {
+          $('choices').append(sceneCopy('Your hero has achieved supreme Wisdom (Rank 3); the runes glow silently.', 'shrine-wisdom-max'));
+        } else {
+          const nextRank = state.hero.skills.wisdom + 1;
+          const unlockSpell = nextRank === 1 ? 'Enables Level 2 Spells: Slow & Lightning Bolt'
+            : nextRank === 2 ? 'Enables Level 3 Spell: Fireball'
+            : 'Enables Level 4 Spell: Resurrection';
+          $('choices').append(sceneCopy(`Wisdom Rank ${nextRank}/3: ${unlockSpell} (Level 1 spells remain available).`, 'wisdom-shrine-desc'));
+          $('choices').append(button(`Study Wisdom · Rank ${nextRank}/3`, () => act('CLAIM_ADVENTURE_SHRINE_WISDOM', {}), false, 'study-wisdom-shrine', true));
+        }
+      } else if (shrineType === 'kno') {
+        choiceHeading('Shrine of Deep Knowledge');
+        if (state.adventure.claimedSites?.includes('shrine')) {
+          $('choices').append(sceneCopy('The arcane pool has already granted its ancient knowledge.', 'shrine-claimed'));
+        } else {
+          $('choices').append(button('Commune for Knowledge · +1 Knowledge, +10 max mana, +10 mana', () => act('CLAIM_ADVENTURE_SHRINE_KNO', {}), false, 'claim-kno-shrine', true));
+        }
+      } else if (shrineType === 'xp') {
+        choiceHeading('Sanctuary of Valor');
+        if (state.adventure.claimedSites?.includes('shrine')) {
+          $('choices').append(sceneCopy('The sacred brazier has already blessed your hero with valor.', 'shrine-claimed'));
+        } else {
+          $('choices').append(button('Claim Heroic Valor · +150 XP', () => act('CLAIM_ADVENTURE_SHRINE_XP', {}), false, 'claim-xp-shrine', true));
+        }
       } else {
-        $('choices').append(button('Study the monument', () => act('OFFER_ADVENTURE_SHRINE_SKILL', {}), false, 'study-skill-monument'));
+        const shrineOffer = state.hero.offers.find(item => item.source === 'adventure-shrine' && !item.chosen && !item.declined);
+        const activeOffer = state.hero.offers.find(item => !item.chosen && !item.declined);
+        choiceHeading('Skill monument');
+        if (shrineOffer) {
+          for (const id of shrineOffer.choices) {
+            const skill = data.SKILLS[id];
+            const level = state.hero.skills[id];
+            $('choices').append(button(`Learn ${skill.n} · ${level + 1}/3`, () => act('CHOOSE_SKILL', { skill: id }), false, `shrine-skill:${id}`));
+          }
+          $('choices').append(button('Decline this lesson', () => act('DECLINE_SKILL', {}), false, 'decline-shrine-skill'));
+        } else if (state.adventure.claimedSites?.includes('shrine')) {
+          $('choices').append(sceneCopy('The monument has already shared its lesson.', 'shrine-claimed'));
+        } else if (activeOffer) {
+          $('choices').append(sceneCopy('Resolve your pending skill offer before studying this monument.', 'shrine-pending-skill'));
+        } else if (SKILL_IDS.every(id => state.hero.skills[id] >= 3)) {
+          $('choices').append(sceneCopy('Every skill has been mastered; the monument is quiet.', 'shrine-skills-mastered'));
+        } else {
+          $('choices').append(button('Study the monument', () => act('OFFER_ADVENTURE_SHRINE_SKILL', {}), false, 'study-skill-monument'));
+        }
       }
     }
     const atDwelling = Boolean(dwellingSite && state.adventure.x === dwellingSite.approach[0] && state.adventure.y === dwellingSite.approach[1]);
@@ -2769,10 +4310,14 @@ function adventure() {
       control.append(glyph(icon));
       travelControls.append(control);
     }
-    $('choices').append(travelControls);
-    choiceHeading('Discovered places');
+    const secNav = document.createElement('details');
+    secNav.className = 'adventure-secondary-navigation';
+    const secSummary = document.createElement('summary');
+    secSummary.textContent = 'Manual navigation & places';
+    secNav.append(secSummary);
+    secNav.append(travelControls);
     for (const site of geo.sites.filter(entry => discoveredSite(entry, state.adventure))) {
-      $('choices').append(button(SITE_TITLES[site.id], () => {
+      secNav.append(button(SITE_TITLES[site.id], () => {
         try {
           const route = routeTo(map, committed, site.approach);
           travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, destination: SITE_TITLES[site.id] };
@@ -2780,6 +4325,7 @@ function adventure() {
         } catch (error) { say(error.message); }
       }, false, `travel-site:${site.id}`));
     }
+    $('choices').append(secNav);
     const confirmRoute = button(travelAction.label, () => {
       if (!travelPreview) { say('Preview a route before confirming.'); return; }
       if (travelPreview.cost > state.adventure.moves) { say(routeLimitCopy); return; }
@@ -2788,7 +4334,9 @@ function adventure() {
       const moves = state.adventure.moves;
       act('MOVE', { path });
       if (state.adventure.moves < moves) {
-        travelMotion = { points: [from, ...path], started: motionTime, duration: Math.max(0.35, path.length * 0.45) };
+        adventureCameraView.followTravel = true;
+        travelMotion = adventureTravelMotion(isAdventureReducedMotion(), from, path, motionTime);
+        if (!travelMotion) adventureCameraView.center = null;
         travelPreview = null;
         if (adventurePanelRequested) setPanel(false);
         render();
@@ -2825,13 +4373,37 @@ function adventure() {
     }
     if (travelPreview && !$('panel').classList.contains('open')) dockIcon('Cancel route', 'Clear the preview without spending movement', 'M5 4 L12 10 L19 4 L21 6 L14 12 L21 18 L19 20 L12 14 L5 20 L3 18 L10 12 L3 6 Z', () => { travelPreview = null; render(); }, false, 'cancel-route');
     $('choices').append(button('Rest · spend 1 move to restore mana', () => { travelPreview = null; act('REST', {}); }, state.adventure.moves < 1, 'rest'));
-    $('choices').append(button('End day · Restore daily movement', () => { travelPreview = null; act('END_DAY', {}); }, false, 'adventure-end-day', state.adventure.moves === 0));
-    const approach = geo.sites.find(site => site.id === 'town').approach;
-    const atApproach = state.adventure.x === approach[0] && state.adventure.y === approach[1];
-    const returnReason = state.adventure.pendingEncounter ? 'Clear the guard before returning.' : atApproach ? '' : 'Reach the town approach first.';
-    $('choices').append(button(returnReason ? `Return — ${returnReason}` : 'Return to town', () => { travelMotion = null; act('RETURN_TOWN', {}); view = 'kingdom'; render(); }, Boolean(returnReason), 'return-town', true));
-    const returnControl = $('dock').querySelector('[data-choice="return-town"]');
-    if (returnControl) { returnControl.classList.add('icon-medallion'); returnControl.setAttribute('aria-label', returnReason ? `Return — ${returnReason}` : 'Return to town'); returnControl.replaceChildren(glyph(navGlyphs.kingdom)); }
+    $('choices').append(button('End day · Restore daily movement', () => { travelPreview = null; act('END_DAY', {}); }, false, 'adventure-end-day'));
+    const settlementDef = currentRegion?.settlement;
+    const approach = geo.sites.find(site => site.id === 'town')?.approach;
+    const atApproach = approach && state.adventure.x === approach[0] && state.adventure.y === approach[1];
+    if (settlementDef?.isHome) {
+      const returnReason = state.adventure.pendingEncounter ? 'Clear the guard before returning.' : atApproach ? '' : 'Reach the Citadel of Haven approach first.';
+      $('choices').append(button(returnReason ? `Return to Haven — ${returnReason}` : 'Return to Citadel of Haven', () => { travelMotion = null; act('RETURN_TOWN', {}); view = 'kingdom'; render(); }, Boolean(returnReason), 'return-town', Boolean(atApproach && !state.adventure.pendingEncounter)));
+      const returnControl = $('dock').querySelector('[data-choice="return-town"]');
+      if (returnControl) { returnControl.classList.add('icon-medallion'); returnControl.setAttribute('aria-label', returnReason ? `Return — ${returnReason}` : 'Return to Citadel of Haven'); returnControl.replaceChildren(glyph(navGlyphs.kingdom)); }
+    } else if (settlementDef?.hostile) {
+      const captured = state.adventure.capturedSettlements?.includes('town') ?? false;
+      if (!captured) {
+        choiceHeading(settlementDef.name);
+        $('choices').append(sceneCopy(`A heavily fortified enemy stronghold. Assault the defenses to liberate this realm.`, 'stronghold-hostile-copy'));
+        const assaultReason = state.adventure.pendingEncounter ? 'Clear the guard before assaulting.' : atApproach ? '' : `Reach ${settlementDef.name} approach first.`;
+        $('choices').append(button(assaultReason ? `Assault ${settlementDef.name} — ${assaultReason}` : `Assault ${settlementDef.name} · Siege Defense`, () => { travelMotion = null; startAdventureDefense('town'); }, Boolean(assaultReason), 'assault-stronghold', Boolean(atApproach && !state.adventure.pendingEncounter)));
+      } else {
+        choiceHeading(`${settlementDef.name} · Liberated`);
+        $('choices').append(sceneCopy('The stronghold flies your banner. Outlying defenses are secured under your command.', 'stronghold-liberated-copy'));
+        if (atApproach) {
+          $('choices').append(button('Rest at Stronghold · Restore mana', () => { travelPreview = null; act('REST', {}); }, state.adventure.moves < 1, 'settlement-rest'));
+        }
+      }
+    } else if (settlementDef) {
+      choiceHeading(settlementDef.name);
+      $('choices').append(sceneCopy(`A peaceful outpost of ${currentRegion?.realm || 'this realm'}. Rest and resupply are available here.`, 'settlement-friendly-copy'));
+      if (atApproach) {
+        $('choices').append(button('Rest at Settlement · Restore mana', () => { travelPreview = null; act('REST', {}); }, state.adventure.moves < 1, 'settlement-rest'));
+        $('choices').append(button('Inspect Kingdom Codex', () => { setPanel(false); view = 'army'; render(); }, false, 'inspect-army-codex'));
+      }
+    }
     if (state.adventure.pendingEncounter && !state.battle) $('choices').append(button('Fight the guard', () => { travelMotion = null; act('BEGIN_ENCOUNTER', {}); if (state.battle) { view = 'tactical'; render(); } }, false, 'begin-encounter', true));
     const preview = travelPreview ? ` Preview cost ${travelPreview.cost}. Confirm spends that cost once.` : '';
     const dwellingLine = atDwelling ? (state.dwelling && !state.dwelling.claimed ? ` The dwelling offers ${state.dwelling.count} ${data.CREATURES[state.dwelling.type].n}.` : ' A creature dwelling is here. Ask for an offer.') : '';
@@ -2842,16 +4414,27 @@ function adventure() {
       : 'This world has no blocked water channel; site footprints stay blocked.';
     say((state.adventure.pendingEncounter ? 'An unresolved guard is waiting. Movement stays spent until that guard is cleared.' : `Road steps cost 1. ${travelRule}`) + preview + dwellingLine + cue());
   } else if (!worldOnly) {
-    paintAdventureSites();
-    sceneStatus(campaignWorld?.title || 'Beyond the gates', 'Leave town to explore. Discover landmarks, meet guards and find creatures.', 'adventure-town');
-    $('selected').textContent = campaignWorld?.title || 'Adventure';
-    $('choices').append(button('Leave town', () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); }, false, 'enter-adventure', true));
+    const currentRegion = getRegionDefinition(state.adventureWorldId);
+    paintAdventureSiteLayer();
+    const settlementDef = currentRegion?.settlement;
+    if (settlementDef?.isHome) {
+      sceneStatus(campaignWorld?.title || 'Beyond the gates', 'Citadel of Haven. Leave town to explore the valley or enter your kingdom.', 'adventure-town');
+      $('selected').textContent = campaignWorld?.title || 'Adventure';
+      $('choices').append(button('Leave town', () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); }, false, 'enter-adventure', true));
+      $('choices').append(button('Enter Kingdom', () => { view = 'kingdom'; render(); }, false, 'enter-kingdom'));
+    } else {
+      sceneStatus(settlementDef?.name || campaignWorld?.title || 'Regional Settlement', `You are at ${settlementDef?.name || 'the settlement'}. Leave to resume the realm journey.`, 'adventure-town');
+      $('selected').textContent = settlementDef?.name || campaignWorld?.title || 'Adventure';
+      $('choices').append(button('Resume journey', () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); }, false, 'enter-adventure', true));
+    }
     const remaining = state.adventure ? state.adventure.moves : dailyMoves(state, data);
     const line = state.adventure
       ? `Saved movement is ${remaining}. Leaving town again does not refill it.`
       : `Daily movement is ${remaining}. Leave town to spend it on the road.`;
     say(line + cue());
   }
+  if (!worldOnly) paintAdventureMapCards();
+  rememberAdventureStatic();
 }
 
 const classChoiceOpen = () => Boolean(state) && !valleyEntered && !state.story.flags.enteredValley && state.hero.xp === 0 && !state.inventory.length && !Object.values(state.hero.equip).some(Boolean) && !state.adventure && !state.battle;
@@ -2863,12 +4446,12 @@ function sceneCopy(text, name) {
 }
 function slotMark(slot) {
   return {
-    helm: 'M8 16 V11 Q8 4 12 4 Q16 4 16 11 V16 Z',
-    weapon: 'M11 3 H13 V15 L17 21 H7 L11 15 Z',
-    offhand: 'M12 3 L18 7 V13 Q12 20 6 13 V7 Z',
-    armor: 'M6 7 L12 3 L18 7 V17 H6 Z',
-    boots: 'M6 6 H13 V13 H18 V18 H6 Z',
-    accessory: 'M12 5 A3.5 3.5 0 1 0 11.9 5 Z',
+    helm: 'M5 17 V10 C5 5 8 3 12 3 C16 3 19 5 19 10 V17 L16 19 V13 H13 V19 H11 V13 H8 V19 Z M11.2 4 H12.8 V10 H11.2 Z',
+    weapon: 'M17.5 3 L21 3 L21 6.5 L10.5 17 L8 14.5 Z M5.5 12 L12 18.5 L10.5 20 L4 13.5 Z M3 19.5 L6.5 16 L8 17.5 L4.5 21 Z',
+    offhand: 'M12 2.5 L20 6 V12.5 C20 17.5 16.5 20.5 12 22 C7.5 20.5 4 17.5 4 12.5 V6 Z M12 5.2 L6.5 7.6 V12.3 C6.5 15.8 9 18.1 12 19.3 C15 18.1 17.5 15.8 17.5 12.3 V7.6 Z M11.2 7.5 H12.8 V16.5 H11.2 Z M8 11.2 H16 V12.8 H8 Z',
+    armor: 'M8 4 L12 6 L16 4 L20 8 L17.5 11.5 L16 9.8 V20 H8 V9.8 L6.5 11.5 L4 8 Z M11.2 6.5 H12.8 V19 H11.2 Z',
+    boots: 'M7 4 H14 V13 L19 15 V19 H6 V13 H7 Z M7 7 H14 V8.5 H7 Z',
+    accessory: 'M12 7 A6.5 6.5 0 1 0 12.01 7 Z M12 9.5 A4 4 0 1 1 11.99 9.5 Z M9.5 6 L12 2.5 L14.5 6 Z',
   }[slot];
 }
 function heroSlotButton(slot) {
@@ -4022,7 +5605,7 @@ function drawJointedRole(world, at, role, clip, { scale = 0.08, reduced = false,
     worn,
   });
 }
-function drawFigure(world, origin, stack, alive) {
+function drawFigure(world, origin, stack, alive, scale = 1, vast = false) {
   const plate = plateForStack(stack);
   const reduced = Boolean(state?.settings?.reducedMotion);
   const battle = state?.battle;
@@ -4030,16 +5613,19 @@ function drawFigure(world, origin, stack, alive) {
   const figureClip = event?.clip || (!alive ? 'death' : 'idle');
   const clipTime = event?.progress ?? animTime();
   if (event?.kind === 'move' && event.sourceId === stack.id && event.from && event.to) {
-    const matrix = contract.geometry.tactical.worldToSource;
+    const matrix = tacticalBoardGeometry(battle, contract.geometry.tactical).worldToSource;
     const from = project(matrix, [event.from[0] + .5, event.from[1] + .5]);
     const to = project(matrix, [event.to[0] + .5, event.to[1] + .5]);
     origin = [origin[0] + (from[0] - to[0]) * (1 - event.progress), origin[1] + (from[1] - to[1]) * (1 - event.progress)];
   }
+  const anchorX = origin[0];
+  const anchorY = origin[1] + 8;
   const figGroup = element('g', {
     'data-stack-id': stack.id,
     'data-stack-side': stack.side || 'p',
     'data-clip': figureClip,
     'pointer-events': 'none',
+    ...(scale !== 1 ? { transform: `translate(${anchorX.toFixed(1)}, ${anchorY.toFixed(1)}) scale(${scale}) translate(${(-anchorX).toFixed(1)}, ${(-anchorY).toFixed(1)})` } : {}),
     ...(event?.targetClip ? { 'data-target-clip': event.targetClip } : {}),
     ...(event?.role ? { 'data-spell-role': event.role } : {}),
     ...(event?.spellId ? { 'data-spell-id': event.spellId } : {}),
@@ -4047,14 +5633,15 @@ function drawFigure(world, origin, stack, alive) {
     ...(event?.selfTarget ? { 'data-self-target': '1' } : {}),
   });
   world.append(figGroup);
-  if (plate && drawPlate(figGroup, element, plate, origin[0], origin[1] + 8, alive ? 54 : 42, {
+  const baseHeight = alive ? (vast ? 44 : 54) : (vast ? 34 : 42);
+  if (plate && drawPlate(figGroup, element, plate, origin[0], anchorY, baseHeight, {
     opacity: alive ? 1 : 0.35,
     time: clipTime,
     fly: false,
     clip: figureClip,
     reduced,
   })) return;
-  if (stack?.kind === 'role' && drawJointedRole(figGroup, [origin[0], origin[1] + 8], stack.type, figureClip, { reduced: reduced || !alive, time: clipTime })) return;
+  if (stack?.kind === 'role' && drawJointedRole(figGroup, [origin[0], anchorY], stack.type, figureClip, { reduced: reduced || !alive, time: clipTime })) return;
   figGroup.append(element('circle', { cx: origin[0], cy: origin[1], r: 5, fill: alive ? '#d5b573' : '#6d6458' }));
 }
 
@@ -4214,43 +5801,438 @@ function drawTacticalCommittedFeedback(world, matrix, battle, feedbackEvents) {
         effectGroup.append(badge);
         world.append(effectGroup);
       }
-    } else if (ev.reduced) {
-      const targetOrActorId = ev.targetId || ev.sourceId;
-      const stack = battle.stacks.find(s => s.id === targetOrActorId);
-      const coord = stack?.x != null
-        ? [stack.x + 0.5, stack.y + 0.5]
-        : ev.to ? [ev.to[0] + 0.5, ev.to[1] + 0.5] : null;
-      const centre = coord ? project(matrix, coord) : null;
-      if (centre) {
-        const group = element('g', {
-          class: 'tactical-action-feedback',
-          'data-committed-feedback': ev.kind,
-          'data-source-id': ev.sourceId,
-          'data-target-id': ev.targetId || '',
-          'data-reduced-motion': '1',
-          'pointer-events': 'none',
-        });
-        group.append(element('ellipse', {
-          cx: centre[0],
-          cy: centre[1] + 4,
-          rx: 26,
-          ry: 12,
+    } else {
+      const attacker = battle.stacks.find(s => s.id === ev.sourceId);
+      const defender = battle.stacks.find(s => s.id === ev.targetId);
+      if (ev.kind === 'move' && ev.from && ev.to) {
+        const fromPt = project(matrix, [ev.from[0] + 0.5, ev.from[1] + 0.5]);
+        const toPt = project(matrix, [ev.to[0] + 0.5, ev.to[1] + 0.5]);
+        const isFlyer = Boolean(attacker?.fly || data.CREATURES[attacker?.type]?.fly);
+        const pathData = isFlyer
+          ? flyerArcPath(fromPt, toPt)
+          : `M ${fromPt[0].toFixed(1)} ${fromPt[1].toFixed(1)} L ${toPt[0].toFixed(1)} ${toPt[1].toFixed(1)}`;
+        world.append(element('path', {
+          d: pathData,
+          class: isFlyer ? 'tactical-trajectory-arc tactical-flyer-arc' : 'tactical-trajectory-arc tactical-move-trail',
+          'data-trajectory': isFlyer ? 'flyer' : 'move',
           fill: 'none',
-          stroke: ev.kind === 'move' ? '#b8d6bc' : '#f07148',
-          'stroke-width': 2,
-          'stroke-dasharray': '4 3',
+          stroke: isFlyer ? '#9dd4ff' : '#c6dfb7',
+          'stroke-width': isFlyer ? 2.4 : 2,
+          'stroke-dasharray': isFlyer ? '6 4' : '4 3',
+          opacity: ev.reduced ? 0.65 : 0.88,
+          'pointer-events': 'none',
         }));
-        world.append(group);
+      } else if (['strike', 'retaliate'].includes(ev.kind) && attacker?.x != null && defender?.x != null) {
+        const fromPt = project(matrix, [attacker.x + 0.5, attacker.y + 0.5]);
+        const toPt = project(matrix, [defender.x + 0.5, defender.y + 0.5]);
+        const dist = Math.max(Math.abs(attacker.x - defender.x), Math.abs(attacker.y - defender.y));
+        const isRanged = Boolean((attacker.rng ?? data.CREATURES[attacker.type]?.rng) && dist > 1);
+        if (isRanged) {
+          const arcGroup = element('g', {
+            class: 'tactical-trajectory-arc tactical-ranged-arc',
+            'data-trajectory': 'ranged',
+            'pointer-events': 'none',
+          });
+          arcGroup.append(element('path', {
+            d: rangedTrajectoryArc([fromPt[0], fromPt[1] - 12], [toPt[0], toPt[1] - 12]),
+            fill: 'none',
+            stroke: '#f7d588',
+            'stroke-width': 2.5,
+            'stroke-dasharray': '7 4',
+            opacity: 0.92,
+          }));
+          arcGroup.append(element('circle', {
+            cx: toPt[0],
+            cy: toPt[1] - 12,
+            r: 5,
+            fill: '#ffd97d',
+            stroke: '#b53a2e',
+            'stroke-width': 1.5,
+          }));
+          world.append(arcGroup);
+        } else {
+          const sx = toPt[0];
+          const sy = toPt[1] - 14;
+          world.append(element('path', {
+            d: `M ${sx - 20} ${sy - 10} Q ${sx + 4} ${sy - 26} ${sx + 22} ${sy + 10}`,
+            class: 'tactical-melee-slash',
+            'data-trajectory': 'melee',
+            fill: 'none',
+            stroke: '#ffcb77',
+            'stroke-width': 3.2,
+            'stroke-linecap': 'round',
+            opacity: 0.92,
+            'pointer-events': 'none',
+          }));
+        }
+      }
+      if (ev.reduced) {
+        const targetOrActorId = ev.targetId || ev.sourceId;
+        const stack = battle.stacks.find(s => s.id === targetOrActorId);
+        const coord = stack?.x != null
+          ? [stack.x + 0.5, stack.y + 0.5]
+          : ev.to ? [ev.to[0] + 0.5, ev.to[1] + 0.5] : null;
+        const centre = coord ? project(matrix, coord) : null;
+        if (centre) {
+          const group = element('g', {
+            class: 'tactical-action-feedback',
+            'data-committed-feedback': ev.kind,
+            'data-source-id': ev.sourceId,
+            'data-target-id': ev.targetId || '',
+            'data-reduced-motion': '1',
+            'pointer-events': 'none',
+          });
+          group.append(element('ellipse', {
+            cx: centre[0],
+            cy: centre[1] + 4,
+            rx: 26,
+            ry: 12,
+            fill: 'none',
+            stroke: ev.kind === 'move' ? '#b8d6bc' : '#f07148',
+            'stroke-width': 2,
+            'stroke-dasharray': '4 3',
+          }));
+          world.append(group);
+        }
       }
     }
   }
 }
 
+function tacticalCellKey(entry) {
+  const coord = Array.isArray(entry) ? entry : entry?.coord;
+  return Array.isArray(coord) ? `${coord[0]},${coord[1]}` : '';
+}
+
+function drawTacticalObstacle(world, matrix, obstacle) {
+  const coord = Array.isArray(obstacle) ? obstacle : obstacle?.coord;
+  if (!Array.isArray(coord)) return;
+  const [x, y] = coord;
+  const kind = (typeof obstacle === 'object' && !Array.isArray(obstacle) ? obstacle.kind : 'rock') || 'rock';
+  const height = Number(typeof obstacle === 'object' && !Array.isArray(obstacle) ? (obstacle.height ?? 1) : 1);
+  const tall = height >= 2;
+  const centre = project(matrix, [x + 0.5, y + 0.5]);
+  const group = element('g', {
+    class: 'tactical-obstacle',
+    'data-obstacle-kind': kind,
+    'data-los-blocker': tall ? '1' : '0',
+    'pointer-events': 'none',
+  });
+  group.append(element('polygon', {
+    points: cellPoints(matrix, x, y),
+    fill: tall ? 'rgba(18, 22, 26, 0.45)' : 'rgba(34, 38, 32, 0.34)',
+    stroke: tall ? 'rgba(204, 174, 114, 0.55)' : 'rgba(130, 138, 120, 0.42)',
+    'stroke-width': tall ? 1.4 : 1,
+  }));
+  const cx = centre[0];
+  const cy = centre[1];
+  if (kind === 'tree') {
+    group.append(element('ellipse', { cx, cy: cy + 6, rx: 14, ry: 7, fill: 'rgba(0,0,0,0.42)' }));
+    group.append(element('rect', { x: cx - 3, y: cy - 12, width: 6, height: 18, rx: 2, fill: '#573d28' }));
+    group.append(element('polygon', { points: `${cx},${cy - 34} ${cx - 15},${cy - 8} ${cx + 15},${cy - 8}`, fill: '#2c4c34', stroke: '#7fa87e', 'stroke-width': 1 }));
+    if (tall) group.append(element('polygon', { points: `${cx},${cy - 44} ${cx - 11},${cy - 20} ${cx + 11},${cy - 20}`, fill: '#396142', stroke: '#9fc59d', 'stroke-width': 1 }));
+  } else if (kind === 'wall' || kind === 'ruin' || kind === 'bastion') {
+    const wallH = tall ? 26 : 14;
+    group.append(element('ellipse', { cx, cy: cy + 6, rx: 18, ry: 8, fill: 'rgba(0,0,0,0.45)' }));
+    group.append(element('rect', {
+      x: cx - 15,
+      y: cy - wallH,
+      width: 30,
+      height: wallH + 4,
+      rx: 2,
+      fill: kind === 'ruin' ? '#635d52' : '#7b7162',
+      stroke: tall ? '#d9be83' : '#9c8f78',
+      'stroke-width': tall ? 1.5 : 1,
+    }));
+    if (tall) {
+      group.append(element('path', {
+        d: `M ${cx - 15} ${cy - wallH} h7 v-5 h7 v5 h6 v-5 h6 v5 h4`,
+        fill: '#8e826e',
+        stroke: '#e3cc96',
+        'stroke-width': 1,
+      }));
+    }
+  } else {
+    group.append(element('ellipse', { cx, cy: cy + 5, rx: 16, ry: 7, fill: 'rgba(0,0,0,0.4)' }));
+    const peak = tall ? 24 : 13;
+    group.append(element('polygon', {
+      points: `${cx - 14},${cy + 4} ${cx - 7},${cy - peak} ${cx + 6},${cy - peak + 3} ${cx + 15},${cy + 4}`,
+      fill: '#5c605c',
+      stroke: tall ? '#c7b898' : '#8d9086',
+      'stroke-width': tall ? 1.4 : 1,
+    }));
+  }
+  world.append(group);
+}
+
+function drawTacticalWeather(world, weather) {
+  if (!weather || weather === 'clear') return;
+  const layer = element('g', {
+    class: 'tactical-weather-layer',
+    'data-weather': weather,
+    'pointer-events': 'none',
+  });
+  if (weather === 'rain' || weather === 'storm') {
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 173 + 47) % 1340 + 18;
+      const y = (i * 97 + 29) % 700 + 12;
+      layer.append(element('line', {
+        x1: x,
+        y1: y,
+        x2: x - 14,
+        y2: y + 28,
+        stroke: weather === 'storm' ? 'rgba(182, 214, 245, 0.34)' : 'rgba(176, 208, 236, 0.25)',
+        'stroke-width': 1.3,
+        'stroke-linecap': 'round',
+      }));
+    }
+  } else if (weather === 'snow' || weather === 'blizzard') {
+    for (let i = 0; i < 42; i++) {
+      const x = (i * 191 + 53) % 1350 + 12;
+      const y = (i * 113 + 37) % 740 + 14;
+      layer.append(element('circle', {
+        cx: x,
+        cy: y,
+        r: (i % 3) + 1.4,
+        fill: weather === 'blizzard' ? 'rgba(235, 245, 255, 0.45)' : 'rgba(240, 248, 255, 0.36)',
+      }));
+    }
+  } else if (weather === 'ash' || weather === 'embers') {
+    for (let i = 0; i < 34; i++) {
+      const x = (i * 167 + 31) % 1340 + 16;
+      const y = (i * 127 + 41) % 720 + 20;
+      const ember = i % 3 === 0 || weather === 'embers';
+      layer.append(element('circle', {
+        cx: x,
+        cy: y,
+        r: ember ? 2.1 : 1.6,
+        fill: ember ? 'rgba(255, 134, 56, 0.5)' : 'rgba(188, 178, 168, 0.32)',
+      }));
+    }
+  } else if (weather === 'fog' || weather === 'mist') {
+    for (let i = 0; i < 7; i++) {
+      layer.append(element('ellipse', {
+        cx: 160 + i * 195,
+        cy: 180 + (i % 3) * 185,
+        rx: 220,
+        ry: 58,
+        fill: 'rgba(205, 224, 234, 0.11)',
+      }));
+    }
+  } else if (weather === 'sand' || weather === 'dust' || weather === 'heat') {
+    for (let i = 0; i < 24; i++) {
+      const x = (i * 181 + 61) % 1280 + 20;
+      const y = (i * 103 + 23) % 720 + 20;
+      layer.append(element('line', {
+        x1: x,
+        y1: y,
+        x2: x + 46,
+        y2: y + 6,
+        stroke: 'rgba(232, 196, 128, 0.22)',
+        'stroke-width': 1.4,
+        'stroke-linecap': 'round',
+      }));
+    }
+  }
+  world.append(layer);
+}
+
+function renderFireballAoEInto(layer, matrix, center, battle) {
+  if (!layer) return;
+  layer.replaceChildren();
+  if (!center) return;
+  const cells = fireballAoECells(center, battle);
+  for (const [cx, cy] of cells) {
+    layer.append(element('polygon', {
+      points: cellPoints(matrix, cx, cy),
+      class: 'tactical-fireball-cell',
+      'data-aoe-cell': `${cx},${cy}`,
+      fill: 'rgba(242, 92, 36, 0.34)',
+      stroke: '#ffbe66',
+      'stroke-width': 2,
+      'pointer-events': 'none',
+    }));
+  }
+}
+
+function closeTacticalGrimoire() {
+  const dialog = $('tactical-grimoire');
+  if (!dialog) return;
+  if (dialog.open && typeof dialog.close === 'function') dialog.close();
+  else {
+    dialog.removeAttribute('open');
+    dialog.hidden = true;
+  }
+}
+
+function populateTacticalGrimoire(battle, spellState) {
+  const dialog = $('tactical-grimoire');
+  const grid = $('grimoire-spells');
+  if (!dialog || !grid || !battle) return;
+  const manaNode = $('grimoire-mana');
+  if (manaNode) manaNode.textContent = `Mana ${battle.mana ?? 0}`;
+  const statusNode = $('grimoire-status');
+  if (statusNode) statusNode.textContent = spellState?.detail || 'Choose a battle spell';
+  const offers = spellState?.offers || [];
+  const wisdom = battle.wisdom || 0;
+  grid.replaceChildren();
+  for (const [id, spell] of Object.entries(data.SPELLS)) {
+    const known = spell.lv <= 1 + wisdom;
+    const affordable = (battle.mana ?? 0) >= spell.mana;
+    const spellOffers = offers.filter(item => item.spellId === id);
+    const hasTargets = spellOffers.length > 0;
+    const ready = known && affordable && !battle.castThisRound && hasTargets;
+    const note = !known
+      ? `Wisdom ${Math.max(0, spell.lv - 1)}`
+      : battle.castThisRound
+        ? '1/round used'
+        : !affordable
+          ? `Need ${spell.mana} MP`
+          : !hasTargets
+            ? 'No target'
+            : `${spellOffers.length} target${spellOffers.length === 1 ? '' : 's'}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'grimoire-spell';
+    btn.dataset.spellId = id;
+    btn.dataset.choice = `grimoire-spell:${id}`;
+    btn.dataset.spellReady = ready ? '1' : '0';
+    btn.disabled = !ready;
+    btn.setAttribute('aria-pressed', String(selectedSpellId === id));
+    btn.setAttribute('aria-label', `${spell.n}, level ${spell.lv}, ${spell.mana} mana. ${note}`);
+    const iconFile = SPELL_ICON_PATHS[id];
+    if (iconFile) {
+      const img = document.createElement('img');
+      img.src = resolveAssetUrl(iconFile);
+      img.alt = '';
+      btn.append(img);
+    }
+    const copy = document.createElement('span');
+    copy.className = 'grimoire-spell-copy';
+    const nameEl = document.createElement('strong');
+    nameEl.textContent = spell.n;
+    const metaEl = document.createElement('small');
+    metaEl.textContent = `Lv ${spell.lv} · ${spell.mana} MP`;
+    const noteEl = document.createElement('span');
+    noteEl.className = 'grimoire-spell-note';
+    noteEl.textContent = note;
+    copy.append(nameEl, metaEl, noteEl);
+    btn.append(copy);
+    btn.addEventListener('click', () => {
+      if (!ready) return;
+      selectedSpellId = id;
+      tacticalIntent = 'spell';
+      const firstTarget = spellOffers[0]?.target;
+      hoveredSpellCell = id === 'fireball' && firstTarget?.x != null ? [firstTarget.x, firstTarget.y] : null;
+      closeTacticalGrimoire();
+      setPanel(false);
+      render();
+    });
+    grid.append(btn);
+  }
+}
+
+function openTacticalGrimoire(battle, spellState) {
+  const dialog = $('tactical-grimoire');
+  if (!dialog || !battle) return;
+  populateTacticalGrimoire(battle, spellState);
+  dialog.hidden = false;
+  if (!dialog.open) {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+}
+
+function bindTacticalGrimoire() {
+  const dialog = $('tactical-grimoire');
+  if (!dialog || dialog.dataset.grimoireBound === '1') return;
+  dialog.dataset.grimoireBound = '1';
+  const handle = dialog.querySelector('.drag-handle');
+  const closeBtn = $('grimoire-close');
+  dialog.addEventListener('close', () => { dialog.hidden = true; });
+  closeBtn?.addEventListener('click', () => closeTacticalGrimoire());
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    dialog.addEventListener('click', event => {
+      if (!dialog.open || event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
+        dialog.close();
+      }
+    });
+  }
+  if (!handle) return;
+  let dragging = null;
+  const clampPosition = (left, top, width, height) => {
+    const margin = 12;
+    const maxX = Math.max(margin, window.innerWidth - width - margin);
+    const maxY = Math.max(margin, window.innerHeight - height - margin);
+    return [
+      Math.max(margin, Math.min(maxX, left)),
+      Math.max(margin, Math.min(maxY, top)),
+    ];
+  };
+  const endDrag = event => {
+    if (!dragging || event.pointerId !== dragging.pointerId) return;
+    handle.classList.remove('dragging');
+    try { handle.releasePointerCapture?.(event.pointerId); } catch { /* ignore */ }
+    dragging = null;
+  };
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    if (event.target?.closest?.('button, a, input, select')) return;
+    event.preventDefault();
+    const rect = dialog.getBoundingClientRect();
+    dialog.dataset.positioned = '1';
+    dialog.style.left = `${rect.left}px`;
+    dialog.style.top = `${rect.top}px`;
+    dragging = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    handle.classList.add('dragging');
+    try { handle.setPointerCapture?.(event.pointerId); } catch { /* synthetic pointer */ }
+  });
+  handle.addEventListener('pointermove', event => {
+    if (!dragging || event.pointerId !== dragging.pointerId) return;
+    const [nextLeft, nextTop] = clampPosition(
+      dragging.origLeft + (event.clientX - dragging.startX),
+      dragging.origTop + (event.clientY - dragging.startY),
+      dragging.width,
+      dragging.height,
+    );
+    dialog.style.left = `${nextLeft}px`;
+    dialog.style.top = `${nextTop}px`;
+  });
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+  handle.addEventListener('lostpointercapture', endDrag);
+  handle.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 40 : 16;
+    const delta = event.key === 'ArrowLeft' ? [-step, 0]
+      : event.key === 'ArrowRight' ? [step, 0]
+      : event.key === 'ArrowUp' ? [0, -step]
+      : event.key === 'ArrowDown' ? [0, step]
+      : null;
+    if (!delta) return;
+    event.preventDefault();
+    const rect = dialog.getBoundingClientRect();
+    dialog.dataset.positioned = '1';
+    const [nextLeft, nextTop] = clampPosition(rect.left + delta[0], rect.top + delta[1], rect.width, rect.height);
+    dialog.style.left = `${nextLeft}px`;
+    dialog.style.top = `${nextTop}px`;
+  });
+}
+
 function tactical() {
   const world = $('world');
-  const geo = contract.geometry.tactical;
-  const matrix = geo.worldToSource;
   const battle = state.battle;
+  const geo = tacticalBoardGeometry(battle, contract.geometry.tactical);
+  const matrix = geo.worldToSource;
   const deployment = battle?.status === 'PENDING' ? battle.deployment : null;
   const active = battle?.status === 'ACTIVE' ? activeStackId(battle) : null;
   const legal = active ? legalTargets(battle, active) : { melee: [], ranged: [], moves: [] };
@@ -4260,6 +6242,9 @@ function tactical() {
   if (battle && battle.id !== tacticalBattleId) {
     tacticalBattleId = battle.id;
     tacticalIntent = null;
+    selectedSpellId = null;
+    hoveredSpellCell = null;
+    closeTacticalGrimoire();
     deploymentSelection = deployment?.movableIds[0] ?? null;
     attackModeMenuOpen = false;
     battleEvents = battleEvents.filter(event => event.sessionId === battle.id);
@@ -4274,30 +6259,69 @@ function tactical() {
     retreatArmed = false;
   }
   if (actor?.side === 'p') tacticalIntent = keepIntent(tacticalIntent, legal, offers.length, Boolean(actor.waited), actor.bonusPending === true);
-  const ground = modeGround('tactical');
+  if (tacticalIntent !== 'spell' || !battle || battle.status !== 'ACTIVE' || actor?.side !== 'p') {
+    selectedSpellId = null;
+    hoveredSpellCell = null;
+    closeTacticalGrimoire();
+  } else if (selectedSpellId && !offers.some(o => o.spellId === selectedSpellId)) {
+    selectedSpellId = null;
+    hoveredSpellCell = null;
+  }
+  const fallbackGround = modeGround('tactical');
+  const arenaBackdrop = battle?.arena ? tacticalArenaBackdrop(battle, fallbackGround) : '';
+  if (arenaBackdrop) {
+    showTerrain(arenaBackdrop, `${battle.arena.biome || 'plains'} ${battle.arena.type || 'tactical'} arena`, 'tactical-arena-v1');
+  }
+  const ground = arenaBackdrop || fallbackGround;
   world.setAttribute('data-board', ground ? 'tactical-painted-v1' : 'tactical-provisional-v1');
   world.setAttribute('data-registration', modeScenes.registration);
+  if (battle?.arena) {
+    world.setAttribute('data-arena-type', battle.arena.type || 'open-field');
+    world.setAttribute('data-arena-biome', battle.arena.biome || 'plains');
+  } else {
+    world.removeAttribute('data-arena-type');
+    world.removeAttribute('data-arena-biome');
+  }
   if (!ground) world.append(element('rect', { width: 1376, height: 768, fill: '#243028' }));
+  const bridgeSet = new Set();
+  for (const bridge of geo.bridges ?? []) {
+    for (const cell of bridge.cells ?? []) bridgeSet.add(tacticalCellKey(cell));
+  }
+  const blockedSet = new Set();
+  for (const cell of geo.blocked ?? []) {
+    const k = tacticalCellKey(cell);
+    if (k && !bridgeSet.has(k)) blockedSet.add(k);
+  }
+  const obstacleMap = new Map();
+  for (const obs of geo.obstacles ?? []) {
+    const k = tacticalCellKey(obs);
+    if (k) obstacleMap.set(k, Array.isArray(obs) ? { coord: obs, kind: 'rock', height: 1 } : obs);
+  }
+  const fireballAim = Boolean(actor?.side === 'p' && tacticalIntent === 'spell' && selectedSpellId === 'fireball');
   for (let y = 0; y < geo.rows; y++) for (let x = 0; x < geo.cols; x++) {
-    const blockedCell = (geo.blocked ?? []).some(cell => cell[0] === x && cell[1] === y) && !(geo.bridges ?? []).some(bridge => bridge.cells.some(cell => cell[0] === x && cell[1] === y));
-    const obstacle = (geo.obstacles ?? []).some(cell => cell[0] === x && cell[1] === y);
+    const k = `${x},${y}`;
+    const blockedCell = blockedSet.has(k);
+    const isBridge = bridgeSet.has(k);
+    const obstacle = obstacleMap.has(k);
     const here = battle?.stacks.some(stack => stack.id === active && stack.x === x && stack.y === y);
     const deploymentOpen = Boolean(deployment && deploymentSelection
       && legalDeploymentCells(battle, deploymentSelection).some(cell => cell[0] === x && cell[1] === y));
     const open = deploymentOpen || Boolean(actor?.side === 'p' && tacticalIntent === 'move' && legal.moves.some(cell => cell[0] === x && cell[1] === y));
     const poly = element('polygon', {
       points: cellPoints(matrix, x, y),
-      fill: deploymentOpen ? '#b9d6aa55' : open ? '#b8d6bc24' : here ? '#d5b57333' : 'none',
-      stroke: deploymentOpen ? '#ecdfaa' : open ? '#d5e5c577' : here ? '#e6ce91' : 'none',
+      fill: deploymentOpen ? '#b9d6aa55' : open ? '#b8d6bc24' : here ? '#d5b57333' : isBridge ? 'rgba(136, 108, 68, 0.24)' : 'none',
+      stroke: deploymentOpen ? '#ecdfaa' : open ? '#d5e5c577' : here ? '#e6ce91' : isBridge ? 'rgba(214, 178, 114, 0.48)' : battle?.arena ? 'rgba(232, 212, 168, 0.14)' : 'none',
       'stroke-width': here ? 2 : 0.8,
-      'data-cell': `${x},${y}`,
+      'data-cell': k,
       'data-open': open ? '1' : '0',
+      ...(isBridge ? { 'data-bridge': '1' } : {}),
       ...(deploymentOpen ? { 'data-kind': 'deployment' } : {}),
     });
-    if (!blockedCell && !open && !here && !obstacle) poly.setAttribute('pointer-events', 'none');
-    if (open) poly.style.cursor = 'pointer';
+    if (!blockedCell && !open && !here && !obstacle && !fireballAim) poly.setAttribute('pointer-events', 'none');
+    if (open || fireballAim) poly.style.cursor = 'pointer';
     world.append(poly);
   }
+  for (const obstacle of obstacleMap.values()) drawTacticalObstacle(world, matrix, obstacle);
   $('selected').textContent = deployment ? 'Tactical deployment' : battle ? `Battle round ${battle.round}` : 'No battle';
   if (!battle) {
     if (!worldOnly) {
@@ -4308,17 +6332,36 @@ function tactical() {
     return;
   }
   const committedFeedback = activeCommittedFeedback(battleEvents, battle.id, motionTime, Boolean(state.settings.reducedMotion));
+  const fireballLayer = element('g', { id: 'tactical-fireball-aoe', class: 'tactical-fireball-aoe', 'pointer-events': 'none' });
+  world.append(fireballLayer);
+  if (fireballAim) {
+    const fallbackFireball = offers.find(o => o.spellId === 'fireball')?.target;
+    const initialCenter = hoveredSpellCell || (fallbackFireball?.x != null ? [fallbackFireball.x, fallbackFireball.y] : null);
+    renderFireballAoEInto(fireballLayer, matrix, initialCenter, battle);
+  }
+  const selectedSpellOffers = tacticalIntent === 'spell' && selectedSpellId
+    ? offers.filter(o => o.spellId === selectedSpellId)
+    : [];
+  const selectedSpellTargets = new Set(selectedSpellOffers.map(o => o.target.id));
+  const actorCentre = actor?.x != null ? project(matrix, [actor.x + 0.5, actor.y + 0.5]) : null;
   for (const stack of battle.stacks) {
     const activeMotion = motionFor(battleEvents, battle.id, stack.id, motionTime, state.settings.reducedMotion);
     const inFeedback = committedFeedback.some(ev => ev.sourceId === stack.id || ev.targetId === stack.id || ev.affectedTargets?.some(t => t.id === stack.id));
     if (stack.x == null || (stack.dead && !activeMotion && !inFeedback)) continue;
     const centre = project(matrix, [stack.x + 0.5, stack.y + 0.5]);
-    const shown = Math.min(6, Math.max(1, stack.maxCount || stack.count));
+    const vast = Boolean(battle.arena);
+    const offsets = vast
+      ? battalionFormationOffsets(stack)
+      : Array.from({ length: Math.min(6, Math.max(1, stack.maxCount || stack.count)) }, (_, figure) => [
+          ((figure % 3) - 1) * 21,
+          Math.floor(figure / 3) * 18,
+          1,
+        ]);
+    const shown = offsets.length;
     const livingFigures = Math.max(0, Math.min(shown, Math.round(shown * stack.count / (stack.maxCount || stack.count))));
     for (let figure = 0; figure < shown; figure++) {
-      const column = figure % 3;
-      const row = Math.floor(figure / 3);
-      drawFigure(world, [centre[0] + (column - 1) * 21, centre[1] + row * 18], stack, figure < livingFigures);
+      const [dx, dy, scale = 1] = offsets[figure];
+      drawFigure(world, [centre[0] + dx, centre[1] + dy], stack, figure < livingFigures, scale, vast);
     }
     if (stack.dead) continue;
     const title = battleTitle(stack);
@@ -4326,18 +6369,62 @@ function tactical() {
     const actionName = stack.id === active ? (actor?.side === 'p' ? (tacticalIntent || 'choose') : 'acting') : '';
     queueLabel(`${title.replace(/ ×\d+$/, '')}  ${stack.count}`, centre[0], centre[1] - 48, { side: stack.side, priority: stack.id === active ? 1 : 0, health: health.maxHp ? health.hp / health.maxHp : 0, fullText: stackCaption({ title, count: stack.count, hp: health.hp, maxHp: health.maxHp, action: actionName }) });
     const hit = targetSourceSize(frameFit.fit.scale || 1);
-    const targetKind = tacticalIntent === 'melee' && legal.melee.includes(stack.id) ? 'melee' : tacticalIntent === 'shoot' && legal.ranged.includes(stack.id) ? 'shoot' : '';
-    const targetable = actor?.side === 'p' && stack.id !== active && targetKind;
+    const spellTargetable = tacticalIntent === 'spell' && selectedSpellId && selectedSpellTargets.has(stack.id);
+    const targetKind = spellTargetable
+      ? 'spell'
+      : tacticalIntent === 'melee' && legal.melee.includes(stack.id)
+        ? 'melee'
+        : tacticalIntent === 'shoot' && legal.ranged.includes(stack.id)
+          ? 'shoot'
+          : '';
+    const targetable = actor?.side === 'p' && (spellTargetable || (stack.id !== active && targetKind));
+    if (targetKind === 'shoot' && actorCentre && stack.side !== actor?.side) {
+      const losActor = battle.arena?.modifiers?.shootBon > 0 ? { ...actor, elevated: true } : actor;
+      const clearLos = hasLineOfSight(battle, losActor, stack);
+      const preview = element('g', {
+        class: 'tactical-targeting-arc',
+        'data-los': clearLos ? 'clear' : 'blocked',
+        'pointer-events': 'none',
+      });
+      preview.append(element('path', {
+        d: rangedTrajectoryArc([actorCentre[0], actorCentre[1] - 12], [centre[0], centre[1] - 12]),
+        fill: 'none',
+        stroke: clearLos ? 'rgba(246, 212, 126, 0.78)' : 'rgba(232, 122, 74, 0.78)',
+        'stroke-width': 2,
+        'stroke-dasharray': clearLos ? '6 4' : '3 4',
+      }));
+      if (!clearLos) {
+        const warn = element('text', {
+          x: centre[0],
+          y: centre[1] - 28,
+          'text-anchor': 'middle',
+          fill: '#ffb07a',
+          'font-size': 10,
+          'font-weight': 700,
+          'data-los-warning': stack.id,
+        });
+        warn.textContent = 'LoS blocked (-50%)';
+        preview.append(warn);
+      }
+      world.append(preview);
+    }
     if (targetable) {
       const pad = element('rect', {
-        x: centre[0] - hit / 2, y: centre[1] - hit / 2, width: hit, height: hit, fill: '#c83e3833', stroke: '#f1e9d9',
+        x: centre[0] - hit / 2,
+        y: centre[1] - hit / 2,
+        width: hit,
+        height: hit,
+        fill: targetKind === 'spell' ? 'rgba(245, 168, 66, 0.24)' : '#c83e3833',
+        stroke: targetKind === 'spell' ? '#ffd982' : '#f1e9d9',
         'data-target': stack.id,
         'data-kind': targetKind,
+        ...(targetKind === 'spell' && selectedSpellId ? { 'data-spell-id': selectedSpellId } : {}),
       });
       pad.style.cursor = 'pointer';
       world.append(pad);
     }
   }
+  drawTacticalWeather(world, battle.arena?.weather);
   drawTacticalCommittedFeedback(world, matrix, battle, committedFeedback);
   if (worldOnly) return;
   if (battle.status === 'ACTIVE' || deployment) paintTacticalHeroPlaque($('stage-field'), battle);
@@ -4345,13 +6432,17 @@ function tactical() {
   if (battle.status === 'ACTIVE' || deployment) paintTacticalRoundBadge($('stage-field'), battle);
   else $('stage-field').querySelector('.tactical-round-badge')?.remove();
   const spellAllowanceText = actor?.side === 'p' ? ` · Spell: ${spellState.detail}` : '';
-  const status = sceneStatus(deployment ? 'Deployment' : battle.pendingSettlement ? (battle.outcome?.winner === 'p' ? 'Victory' : 'Battle ended') : `Round ${battle.round}`, deployment ? 'Arrange your force before combat.' : battle.pendingSettlement ? 'Review the outcome and return to your campaign.' : actor ? `${battleTitle(actor)} · ${actor.side === 'p' ? 'Your turn' : 'Enemy turn'}${spellAllowanceText}` : 'Preparing the next turn', deployment ? 'battle battle-deployment' : 'battle');
+  const activeSpellCue = tacticalIntent === 'spell' && selectedSpellId
+    ? `Casting ${data.SPELLS[selectedSpellId]?.n || selectedSpellId} — click a highlighted target`
+    : '';
+  const status = sceneStatus(deployment ? 'Deployment' : battle.pendingSettlement ? (battle.outcome?.winner === 'p' ? 'Victory' : 'Battle ended') : `Round ${battle.round}`, deployment ? 'Arrange your force before combat.' : battle.pendingSettlement ? 'Review the outcome and return to your campaign.' : activeSpellCue || (actor ? `${battleTitle(actor)} · ${actor.side === 'p' ? 'Your turn' : 'Enemy turn'}${spellAllowanceText}` : 'Preparing the next turn'), deployment ? 'battle battle-deployment' : 'battle');
   const statusSubtitle = status.querySelector('p') || status;
   statusSubtitle.dataset.spellAllowance = spellState.reason || (spellState.enabled ? 'available' : 'unavailable');
   const initiative = document.createElement('div');
   initiative.className = 'initiative';
   initiative.setAttribute('aria-label', 'Living formations');
-  const ordered = battle.queue.map(id => battle.stacks.find(stack => stack.id === id)).filter(stack => stack && !stack.dead);
+  const ordered = battle.queue.map(id => battle.stacks.find(stack => stack.id === id)).filter(stack => stack && !stack.dead).slice(0, 16);
+  initiative.dataset.count = String(ordered.length);
   for (const stack of ordered) {
     const plate = plateForStack(stack);
     const token = document.createElement('div');
@@ -4399,6 +6490,8 @@ function tactical() {
       const choose = () => {
         if (retreatArmed) return;
         if (row.id === 'attack') {
+          selectedSpellId = null;
+          hoveredSpellCell = null;
           if (attacks.length === 1) {
             attackModeMenuOpen = false;
             tacticalIntent = attacks[0].id;
@@ -4414,19 +6507,26 @@ function tactical() {
         if (row.id === 'wait') { act('BATTLE', { action: 'wait', stackId: active }); return; }
         if (row.id === 'skip-bonus') { act('BATTLE', { action: 'skip-bonus', stackId: active }); return; }
         tacticalIntent = row.id;
-        if (row.id === 'spell') { attackModeMenuOpen = false; menuSheet = false; setPanel(true); }
+        if (row.id === 'spell') {
+          attackModeMenuOpen = false;
+          menuSheet = false;
+          setPanel(false);
+          render();
+          openTacticalGrimoire(battle, spellState);
+          return;
+        }
         render();
       };
       const marks = {
-        move: 'M4 11 H15 L11 7 H14 L20 12 L14 17 H11 L15 13 H4 Z',
-        melee: 'M11 2 H13 L14 15 H10 Z M7 15 H17 V18 H7 Z',
-        attack: 'M11 2 H13 L14 15 H10 Z M7 15 H17 V18 H7 Z',
-        shoot: 'M7 4 Q16 12 7 20 H9 Q15 12 9 4 Z',
-        spell: 'M12 2 L14 9 L21 12 L14 15 L12 22 L10 15 L3 12 L10 9 Z',
-        defend: 'M12 3 L18 7 V13 Q12 20 6 13 V7 Z',
-        wait: 'M12 4 A8 8 0 1 0 11.9 4 Z M11 8 H13 V13 H16 V15 H11 Z',
-        auto: 'M6 5 H18 V9 H12 V19 H8 V9 H6 Z',
-        retreat: 'M18 6 L8 12 L18 18 V14 H21 V10 H18 Z',
+        move: 'M4 11 H14.5 L11 7.5 L12.5 6 L18.5 12 L12.5 18 L11 16.5 L14.5 13 H4 Z',
+        melee: 'M17.5 3 L21 3 L21 6.5 L10.5 17 L8 14.5 Z M5.5 12 L12 18.5 L10.5 20 L4 13.5 Z M3 19.5 L6.5 16 L8 17.5 L4.5 21 Z',
+        attack: 'M17.5 3 L21 3 L21 6.5 L10.5 17 L8 14.5 Z M5.5 12 L12 18.5 L10.5 20 L4 13.5 Z M3 19.5 L6.5 16 L8 17.5 L4.5 21 Z',
+        shoot: 'M6 3.5 C15 7.5 15 16.5 6 20.5 L4.8 19 C12.5 15.6 12.5 8.4 4.8 5 Z M4 11.2 H18 L15 8.2 L16.2 7 L21.2 12 L16.2 17 L15 15.8 L18 12.8 H4 Z',
+        spell: 'M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z M12 8.5 A3.5 3.5 0 1 0 12.01 8.5 Z',
+        defend: 'M12 2.5 L20 6 V12.5 C20 17.5 16.5 20.5 12 22 C7.5 20.5 4 17.5 4 12.5 V6 Z M12 5.2 L6.5 7.6 V12.3 C6.5 15.8 9 18.1 12 19.3 C15 18.1 17.5 15.8 17.5 12.3 V7.6 Z',
+        wait: 'M6 3 H18 V6 L14 11 L14 13 L18 18 V21 H6 V18 L10 13 L10 11 L6 6 Z M8.5 5.5 L12 9.8 L15.5 5.5 Z',
+        auto: uiGlyphs.auto,
+        retreat: 'M17 5 L7 12 L17 19 V14.5 H21 V9.5 H17 Z M4 6 H6 V18 H4 Z',
         'skip-bonus': 'M6 6 H9 L18 18 H15 Z M18 6 H15 L6 18 H9 Z',
       };
       const dockNode = button('', choose, !row.enabled, choiceId);
@@ -4491,17 +6591,25 @@ function tactical() {
       }
     }
     if (tacticalIntent === 'spell') {
-      const guidanceNode = sceneCopy('Choose one listed cast. Your hero casts once per battle round.', 'spell-guidance');
+      const guidanceNode = sceneCopy(selectedSpellId ? `Select a target for ${data.SPELLS[selectedSpellId]?.n || selectedSpellId}, or reopen the Grimoire.` : 'Choose one listed cast. Your hero casts once per battle round.', 'spell-guidance');
       guidanceNode.dataset.spellGuidance = '1';
       $('choices').append(guidanceNode);
+      $('choices').append(button('Open Spellbook Grimoire', () => openTacticalGrimoire(battle, spellState), false, 'open-grimoire'));
       $('choices').append(button('Cancel spell selection', () => {
         tacticalIntent = null;
+        selectedSpellId = null;
+        hoveredSpellCell = null;
+        closeTacticalGrimoire();
         setPanel(false);
         render();
       }, false, 'cancel-spell-selection'));
-      for (const offer of offers) {
+      const listedOffers = selectedSpellId ? selectedSpellOffers : offers;
+      for (const offer of listedOffers) {
         $('choices').append(button(spellLabel(offer.spell.n, battleTitle(offer.target), offer.spell.mana), () => {
           setPanel(false);
+          closeTacticalGrimoire();
+          selectedSpellId = null;
+          hoveredSpellCell = null;
           act('BATTLE', { action: 'spell', spell: offer.spellId, targetId: offer.target.id });
         }, false, `spellcast:${offer.spellId}:${offer.target.id}`));
       }
@@ -4912,6 +7020,16 @@ function resumeDestination() {
   if (state?.defense) return 'defense';
   return isResumableView(lastSavedView) ? lastSavedView : 'kingdom';
 }
+async function startNormalNewCampaign() {
+  if (replacementPending || initial.status === 'UNAVAILABLE') return;
+  if (state && !confirm('Replace the current campaign on this device?')) return;
+  setPanel(false);
+  const replaced = await replaceLive(freshCampaign(DEFAULT_ADVENTURE_WORLD_ID), 'hero', 'New campaign started. Choose a class, then enter the valley.');
+  if (!replaced) {
+    view = 'home';
+    render();
+  }
+}
 function openCampaignWorldSelect() {
   if (replacementPending) return;
   if (initial.status === 'UNAVAILABLE') { say(initial.error || 'Campaign storage is unavailable.'); return; }
@@ -4945,14 +7063,14 @@ function campaignMapSelect() {
   $('world').setAttribute('data-selected-world', chosen.id);
   $('world').setAttribute('aria-label', `${chosen.title}. ${chosen.summary}`);
   $('selected').textContent = chosen.title;
-  choiceHeading(`Campaign world ${adventureWorlds.findIndex(world => world.id === chosen.id) + 1} of ${adventureWorlds.length}`);
+  choiceHeading('Optional scenario start');
   $('choices').append(sceneCopy(`${chosen.realm} · ${chosen.biome}. ${chosen.summary}`, 'campaign-world-summary'));
   $('choices').append(button(`Begin ${chosen.title}`, startSelectedCampaignWorld, replacementPending || initial.status === 'UNAVAILABLE', 'begin-selected-world', true));
   choiceHeading('Select a world');
   const list = document.createElement('div');
   list.className = 'campaign-world-list';
   list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', '12 selectable campaign worlds');
+  list.setAttribute('aria-label', 'Optional scenario regions');
   for (const world of adventureWorlds) {
     const option = button('', () => { campaignWorldSelection = world.id; render(); }, replacementPending, `campaign-world:${world.id}`);
     option.classList.add('campaign-world-option');
@@ -4975,7 +7093,7 @@ function campaignMapSelect() {
   }
   $('choices').append(list);
   $('choices').append(button('Return to campaign gate', () => { view = 'home'; setPanel(false); render(); }, false, 'cancel-world-select'));
-  say('Choose one of the 12 clean continental maps. The selected world stays with this campaign through all eight ages.');
+  say('New campaigns begin in the Sunlit Riverlands. This preview starts an optional scenario in the selected region. Earned travel still continues into the next region.');
 }
 function paintGate() {
   const gate = $('gate');
@@ -5010,7 +7128,8 @@ function paintGate() {
     actions.append(node);
   };
   if (state) add('Continue', 'continue', 'M8 5 L18 12 L8 19 Z', () => { updateSaveFeedback(); setPanel(false); view = resumeDestination(); render(); }, true);
-  add('New campaign', 'new-campaign', navGlyphs.hero, openCampaignWorldSelect, !state);
+  add('New campaign', 'new-campaign', navGlyphs.hero, startNormalNewCampaign, !state);
+  add('World preview', 'open-world-preview', navGlyphs.adventure, openCampaignWorldSelect, false);
   add('Save/Load', 'open-load', headerGlyphs.save, () => { setPanel(true); render(); });
   add('Settings', 'open-settings', 'M12 4 L14 8 L18 9 L15 12 L16 17 L12 15 L8 17 L9 12 L6 9 L10 8 Z', () => openSettings('home'));
 }
@@ -5078,7 +7197,8 @@ function home() {
     link.href = URL.createObjectURL(blob); link.download = 'aod-damaged-save.json'; link.click(); URL.revokeObjectURL(link.href);
   }));
   if (state) $('choices').append(button('Continue', () => { updateSaveFeedback(); setPanel(false); view = resumeDestination(); render(); }, false, 'continue-panel'));
-  $('choices').append(button('New campaign', openCampaignWorldSelect, initial.status === 'UNAVAILABLE', 'new-campaign-panel'));
+  $('choices').append(button('New campaign', startNormalNewCampaign, initial.status === 'UNAVAILABLE', 'new-campaign-panel'));
+  $('choices').append(button('World preview / Scenario select', openCampaignWorldSelect, initial.status === 'UNAVAILABLE', 'campaign-world-select-panel'));
   if (saveFault) say(saveFault);
   else if (!state && initial.status === 'DAMAGED') say(initial.error + ' ' + damagedSaveRecoveryCopy({ hasBackup: Boolean(initial.backup), hasDamagedBytes: damagedRaw != null }));
   else if (!state) say('Ages of Dominion. No campaign is stored on this device. Start a new one and choose a class, or import a local file.');
@@ -5108,19 +7228,23 @@ function setPanel(open) {
   $('context').setAttribute('aria-expanded', String(open));
 }
 function render() {
+  if (view !== 'adventure') $('stage-field').querySelectorAll('.adventure-camera-controls').forEach(node => node.remove());
   const battleLive = ['PENDING', 'ACTIVE'].includes(state?.battle?.status);
   const defenseLive = state?.defense?.status === 'ACTIVE';
   const sessionOverlay = ['home', 'settings', 'help', 'campaignMapSelect'].includes(view);
   if ((battleLive || state?.battle?.pendingSettlement) && !sessionOverlay) view = 'tactical';
   else if ((defenseLive || state?.defense?.pendingSettlement) && !sessionOverlay) view = 'defense';
   if (battleLive) view = viewDuringRetreat(view, { retreatArmed, battleActive: true });
-  if (view !== 'tactical') $('stage-field')?.querySelectorAll('.tactical-hero-plaque, .tactical-round-badge').forEach(node => node.remove());
+  if (view !== 'tactical') {
+    $('stage-field')?.querySelectorAll('.tactical-hero-plaque, .tactical-round-badge').forEach(node => node.remove());
+    closeTacticalGrimoire();
+  }
   if (view && view !== 'home' && view !== 'hero' && view !== 'campaignMapSelect') {
     valleyEntered = true;
   }
   if (state?.story?.flags?.enteredValley === true) valleyEntered = true;
   const panel = $('panel');
-  const crossingFocus = view === 'adventure' && state?.adventure
+  const crossingFocus = view === 'adventure' && !travelMotion && !adventureCameraView.manual && state?.adventure
     ? crossingPresentation(state.adventureWorldId, state.adventure, adventureGeometryForCampaign().bridges, travelPreview)
     : null;
   if (shouldAutoCloseCrossingPanel({
@@ -5130,7 +7254,7 @@ function render() {
     resourceSheet,
     explicitNavigation: adventurePanelRequested,
   })) setPanel(false);
-  $('app').dataset.bridgeFocus = crossingFocus?.bridgeId || '';
+  $('app').dataset.bridgeFocus = frameFit.fit?.crossing ? (crossingFocus?.bridgeId || '') : '';
   $('stage-field')?.classList.toggle('panel-open', panel.classList.contains('open'));
   panel.dataset.sheet = menuSheet ? 'menu' : resourceSheet ? 'resources' : siteChoices ? 'sites' : kingdomActionSheet ? 'kingdom-actions' : kingdomBuildSite ? 'kingdom-build' : view === 'market' ? 'market-inspector' : view === 'kingdom' && state?.plots.some(plot => plot.id === selected) ? 'kingdom-building' : view === 'defense' ? (state?.defense ? 'defense-session' : 'defense-preparation') : 'content';
   if (view !== 'market') marketEditing = false;
@@ -5167,39 +7291,49 @@ function render() {
   }
   navNodes.forEach((node, index) => {
     const name = primaryNav[index];
-    if (name === 'hero' && state?.hero?.class) {
-      const card = portraitCard(state.hero.class, state.age ?? 0) || heroBody(state.hero.class, state.age ?? 0) || pendingPortrait(state.hero.class, state.age ?? 0);
-      if (card?.file && node.querySelector('img')?.getAttribute('src') !== card.file) {
-        const img = document.createElement('img');
-        img.src = resolveAssetUrl(card.file);
-        img.alt = '';
-        node.replaceChildren(img);
-      } else if (!card?.file && !node.querySelector('svg')) node.replaceChildren(glyph(navGlyphs.hero));
-    } else if (!node.querySelector('svg')) node.replaceChildren(glyph(navGlyphs[name]));
+    if (!node.querySelector('svg')) node.replaceChildren(glyph(navGlyphs[name]));
     if (name === view) node.setAttribute('aria-current', 'true');
     else node.removeAttribute('aria-current');
   });
   if (!state && view !== 'home' && view !== 'settings' && view !== 'help' && view !== 'campaignMapSelect') view = 'home';
   $('app').dataset.view = view;
+  $('app').dataset.reducedMotion = isAdventureReducedMotion() ? 'on' : 'off';
   $('app').dataset.combat = state?.battle || state?.defense ? '1' : '0';
   if (view !== 'home') $('gate').hidden = true;
   if (state && isResumableView(view)) lastSavedView = view;
   if (view === 'forge' && (forgePreview || viewChanged)) setPanel(true);
   measureFrame();
-  if (view !== 'adventure' || !state?.adventure) $('stage-field')?.querySelectorAll('.adventure-hero-panel').forEach(node => node.remove());
+  if (view !== 'adventure' || !state?.adventure || state.adventure.atTown) {
+    $('stage-field')?.querySelectorAll('.adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls').forEach(node => node.remove());
+    adventureCampOpen = false;
+    adventurePlacesOpen = false;
+  }
+  if (view !== 'adventure') {
+    $('stage-field')?.querySelectorAll('.adventure-edge-card, .adventure-route-pill, .adventure-edge-pill').forEach(node => node.remove());
+  }
   $('adventure-minimap')?.remove();
   $('status').textContent = saveFault && saveFault !== 'saving' ? 'Save failed' : state ? `${data.AGES[state.age].n} · day ${state.day} · ${state.weather}` : initial.status === 'DAMAGED' ? 'Damaged save' : initial.status === 'EMPTY' ? 'No campaign stored' : 'No campaign';
   draw[view]();
   const detailActions = {
-    kingdom: ['Manage Kingdom', 'M4 20 V10 L12 4 L20 10 V20 H14 V14 H10 V20 Z', () => { kingdomActionSheet = true; setPanel(true); render(); }],
+    kingdom: ['Manage Kingdom', navGlyphs.kingdom, () => { kingdomActionSheet = true; setPanel(true); render(); }],
     tactical: ['More battle actions and targets', navGlyphs.war],
-    defense: [state?.defense ? 'Defense actions' : 'Defense preparation', 'M12 4 C6.5 4 2.5 8.2 1 12 C2.5 15.8 6.5 20 12 20 C17.5 20 21.5 15.8 23 12 C21.5 8.2 17.5 4 12 4 Z M12 8 A4 4 0 1 0 12.01 8 Z M12 10 A2 2 0 1 1 11.99 10 Z'],
-    adventure: ['Travel and sites', navGlyphs.adventure, () => { adventurePanelRequested = true; setPanel(true); render(); }],
+    defense: [state?.defense ? 'Defense actions' : 'Defense preparation', uiGlyphs.defense],
+    adventure: ['Places', uiGlyphs.places, () => {
+      if (!state?.adventure || state.adventure.atTown) {
+        adventurePanelRequested = true;
+        setPanel(true);
+        render();
+        return;
+      }
+      adventurePlacesOpen = !adventurePlacesOpen;
+      adventureCampOpen = false;
+      render();
+    }],
     hero: ['Skills and spellbook', 'M2 5 Q7 3 11.5 6.5 V20 Q7 16.5 2 19 Z M12.5 6.5 Q17 3 22 5 V19 Q17 16.5 12.5 20 Z M11.5 7 H12.5 V19 H11.5 Z M4 8 H9 V9 H4 Z M4 11 H9 V12 H4 Z M15 8 H20 V9 H15 Z M15 11 H20 V12 H15 Z'],
-    forge: ['Craft and inventory', 'M5 16 H19 V20 H5 Z M8 16 L12 5 L16 16 Z'],
+    forge: ['Craft and inventory', uiGlyphs.forge],
     army: ['Recruit and inspect army', navGlyphs.army],
-    market: ['Trade resources', 'M5 6 H19 L16 19 H8 Z'],
-    settings: ['Adjust settings', 'M12 3 L15 8 L21 10 L17 14 L18 21 L12 18 L6 21 L7 14 L3 10 L9 8 Z'],
+    market: ['Trade resources', uiGlyphs.market],
+    settings: ['Adjust settings', uiGlyphs.settings],
   };
   if (detailActions[view] && !(view === 'hero' && classChoiceOpen()) && !menuSheet && !resourceSheet && !panel.classList.contains('open')) {
     const [label, mark, customAction] = detailActions[view];
@@ -5209,19 +7343,19 @@ function render() {
     dockIcon('Resume session', '', navGlyphs.war, () => { view = state.defense ? 'defense' : 'tactical'; setPanel(false); render(); }, false, 'resume-session');
   }
   const forgeActionOnly = view === 'forge'
-    && $('dock').children.length === 1
-    && $('dock').firstElementChild.classList.contains('icon-medallion');
+    && $('dock').children.length > 0
+    && [...$('dock').children].every(child => child.classList.contains('icon-medallion'));
   $('app').dataset.forgeActionOnly = String(forgeActionOnly);
   if (saveFault && saveFault !== 'saving' && view !== 'home') say(saveFault);
   if (menuSheet && view !== 'home') {
     $('selected').textContent = 'Menu';
     $('choices').replaceChildren();
     const menuMarks = {
-      forge: 'M5 16 H19 V19 H5 Z M8 16 L12 6 L16 16 Z',
-      market: 'M6 7 H18 L16 18 H8 Z',
-      story: 'M6 4 H15 V20 H6 Z',
-      settings: 'M12 4 L14 8 L18 9 L15 12 L16 17 L12 15 L8 17 L9 12 L6 9 L10 8 Z',
-      help: 'M12 17 A1.6 1.6 0 1 0 11.9 17 Z M9 8 A3 3 0 1 1 13 11 V14 H11 V10 A1.2 1.2 0 1 0 9 8',
+      forge: uiGlyphs.forge,
+      market: uiGlyphs.market,
+      story: uiGlyphs.story,
+      settings: uiGlyphs.settings,
+      help: uiGlyphs.help,
       home: headerGlyphs.save,
     };
     for (const [name, label] of menuDestinations) {
@@ -5339,10 +7473,199 @@ function render() {
   window.rebornNativeBridge?.setBackActive(canBack);
 }
 
+function adventureMotionPaused() {
+  return suspended
+    || document.hidden
+    || menuSheet
+    || Boolean(state?.settings?.reducedMotion)
+    || prefersReducedMotion()
+    || view !== 'adventure'
+    || (view === 'defense' && Boolean(state?.defense?.paused));
+}
+function adventureStaticDirty() {
+  const adv = state?.adventure;
+  if (!adv) return false;
+  const preview = travelPreview;
+  const n = preview && preview.cells ? preview.cells.length : 0;
+  const last = n ? preview.cells[n - 1] : null;
+  return !staticStampReady
+    || staticId !== state.id
+    || staticWorld !== state.adventureWorldId
+    || staticX !== adv.x
+    || staticY !== adv.y
+    || staticMoves !== adv.moves
+    || staticTown !== adv.atTown
+    || staticVisited !== (adv.visited ? adv.visited.length : 0)
+    || staticGuards !== (adv.resolvedGuards ? adv.resolvedGuards.length : 0)
+    || staticClaims !== (adv.claimedSites ? adv.claimedSites.length : 0)
+    || staticPreviewN !== n
+    || staticPreviewCost !== (preview ? preview.cost : 0)
+    || staticPreviewX !== (last ? last[0] : 0)
+    || staticPreviewY !== (last ? last[1] : 0);
+}
+function rememberAdventureStatic() {
+  const adv = state?.adventure;
+  if (!adv) {
+    staticStampReady = false;
+    return;
+  }
+  const preview = travelPreview;
+  const n = preview && preview.cells ? preview.cells.length : 0;
+  const last = n ? preview.cells[n - 1] : null;
+  staticStampReady = true;
+  staticId = state.id;
+  staticWorld = state.adventureWorldId;
+  staticX = adv.x;
+  staticY = adv.y;
+  staticMoves = adv.moves;
+  staticTown = adv.atTown;
+  staticVisited = adv.visited ? adv.visited.length : 0;
+  staticGuards = adv.resolvedGuards ? adv.resolvedGuards.length : 0;
+  staticClaims = adv.claimedSites ? adv.claimedSites.length : 0;
+  staticPreviewN = n;
+  staticPreviewCost = preview ? preview.cost : 0;
+  staticPreviewX = last ? last[0] : 0;
+  staticPreviewY = last ? last[1] : 0;
+}
+function bindLiveHero(node, x, y, matrix) {
+  liveHeroX = x;
+  liveHeroY = y;
+  liveHeroMatrix = matrix;
+  liveHeroTranslate = null;
+  liveHoofRot0 = null;
+  liveHoofRot1 = null;
+  liveHoofRot2 = null;
+  liveHoofRot3 = null;
+  liveMountBounce = null;
+  const svg = node.ownerSVGElement;
+  if (!svg) return;
+  const list = node.transform.baseVal;
+  if (list.numberOfItems === 0) {
+    const t = svg.createSVGTransform();
+    t.setTranslate(0, 0);
+    list.appendItem(t);
+  }
+  liveHeroTranslate = list.getItem(0);
+  liveHeroTranslate.setTranslate(0, 0);
+  const h0 = node.querySelector('[data-joint="hoof-0"]');
+  const h1 = node.querySelector('[data-joint="hoof-1"]');
+  const h2 = node.querySelector('[data-joint="hoof-2"]');
+  const h3 = node.querySelector('[data-joint="hoof-3"]');
+  if (h0?.transform?.baseVal?.numberOfItems >= 2) liveHoofRot0 = h0.transform.baseVal.getItem(1);
+  if (h1?.transform?.baseVal?.numberOfItems >= 2) liveHoofRot1 = h1.transform.baseVal.getItem(1);
+  if (h2?.transform?.baseVal?.numberOfItems >= 2) liveHoofRot2 = h2.transform.baseVal.getItem(1);
+  if (h3?.transform?.baseVal?.numberOfItems >= 2) liveHoofRot3 = h3.transform.baseVal.getItem(1);
+  const mb = node.querySelector('[data-mount-bounce="1"]');
+  if (mb?.transform?.baseVal?.numberOfItems >= 1) liveMountBounce = mb.transform.baseVal.getItem(0);
+}
+function paintAdventureAfterTravel() {
+  if (view === 'adventure') render();
+}
+function stepAdventureMotion() {
+  if (!travelMotion || !liveHeroTranslate || !liveHeroMatrix) return;
+  const duration = travelMotion.duration;
+  const linear = !(duration > 0) ? 1 : Math.max(0, Math.min(1, (motionTime - travelMotion.started) / duration));
+  if (linear >= 1) {
+    const points = travelMotion.points;
+    const count = points.length;
+    if (count > 0) {
+      const end = points[count - 1];
+      liveHeroWorldX = end[0] + 0.5;
+      liveHeroWorldY = end[1] + 0.5;
+      adventureFollowArrival = 1;
+    }
+    travelMotion = null;
+    liveHeroTranslate.setTranslate(0, 0);
+    if (typeof setTravelTrail === 'function') setTravelTrail(0, 0, false);
+    queueMicrotask(paintAdventureAfterTravel);
+    return;
+  }
+  const points = travelMotion.points;
+  const start = points[0];
+  let x = start[0] + 0.5;
+  let y = start[1] + 0.5;
+  if (points.length > 1 && linear > 0) {
+    const bend = linear * (linear - 0.25) * (linear - 0.5) * (linear - 0.75) * (linear - 1);
+    const eased = linear - (32 / 3) * bend;
+    const clamped = eased > 0.999999 ? 0.999999 : eased;
+    const span = points.length - 1;
+    const scaled = clamped * span;
+    const index = Math.min(span - 1, Math.floor(scaled));
+    let px = start[0];
+    let py = start[1];
+    let cut = false;
+    if (span > 1) {
+      const blend = 0.35;
+      for (let joint = 1; joint < span; joint += 1) {
+        const delta = scaled - joint;
+        const gap = delta < 0 ? -delta : delta;
+        if (gap > blend) continue;
+        const prevX = points[joint - 1][0];
+        const prevY = points[joint - 1][1];
+        const cx = points[joint][0];
+        const cy = points[joint][1];
+        const nx = points[joint + 1][0];
+        const ny = points[joint + 1][1];
+        const inX = cx - prevX;
+        const inY = cy - prevY;
+        const outX = nx - cx;
+        const outY = ny - cy;
+        const cross = inX * outY - inY * outX;
+        const dot = inX * outX + inY * outY;
+        const straight = cross <= 1e-9 && cross >= -1e-9 && dot > 0;
+        if ((inX === 0 && inY === 0) || (outX === 0 && outY === 0) || straight) continue;
+        const t = (scaled - (joint - blend)) / (blend * 2);
+        const omt = 1 - t;
+        const q0x = cx + (prevX - cx) * blend;
+        const q0y = cy + (prevY - cy) * blend;
+        const q1x = cx + (nx - cx) * blend;
+        const q1y = cy + (ny - cy) * blend;
+        px = omt * omt * q0x + 2 * omt * t * cx + t * t * q1x;
+        py = omt * omt * q0y + 2 * omt * t * cy + t * t * q1y;
+        cut = true;
+        break;
+      }
+    }
+    if (!cut) {
+      const f = scaled - index;
+      const a = points[index];
+      const b = points[index + 1];
+      px = a[0] + (b[0] - a[0]) * f;
+      py = a[1] + (b[1] - a[1]) * f;
+    }
+    x = px + 0.5;
+    y = py + 0.5;
+  }
+  liveHeroWorldX = x;
+  liveHeroWorldY = y;
+  const m = liveHeroMatrix;
+  const tx = m[0] * x + m[2] * y + m[4];
+  const ty = m[1] * x + m[3] * y + m[5];
+  liveHeroTranslate.setTranslate(tx - liveHeroX, ty - liveHeroY);
+  if (typeof liveHoofRot0 !== 'undefined' && liveHoofRot0) {
+    const u = ((motionTime % 1) + 1) % 1;
+    const tau = 6.283185307179586;
+    liveHoofRot0.setRotate(6 + Math.sin(u * tau) * 22, 0, 0);
+    if (liveHoofRot1) liveHoofRot1.setRotate(6 + Math.sin((u - 0.5) * tau) * 22, 0, 0);
+    if (liveHoofRot2) liveHoofRot2.setRotate(6 + Math.sin((u - 0.25) * tau) * 22, 0, 0);
+    if (liveHoofRot3) liveHoofRot3.setRotate(6 + Math.sin((u - 0.75) * tau) * 22, 0, 0);
+    if (typeof liveMountBounce !== 'undefined' && liveMountBounce) {
+      liveMountBounce.setTranslate(0, -Math.abs(Math.sin(u * tau)) * 16);
+    }
+  }
+  if (typeof setTravelTrail === 'function') setTravelTrail(tx, ty, true);
+}
 function paintLiveWorld() {
   if (!state || armed || mapArm || worldOnly || retreatArmed) return;
   if (view === 'hero' || view === 'army') return; // Static room/roster: redraw on state or layout changes.
-  if (view === 'adventure' && !travelMotion) return;
+  if (view === 'adventure') {
+    if (!adventureMotionPaused()) {
+      if (adventureStaticDirty()) render();
+      stepAdventureMotion();
+      if (typeof syncAdventureTravelCamera === 'function') syncAdventureTravelCamera();
+    }
+    return;
+  }
   if ($('world').contains(document.activeElement)) return;
   if (!['hero', 'army', 'adventure', 'tactical', 'defense', 'kingdom'].includes(view)) return;
   if (view === 'kingdom' && state.buildJobs.length === 0) return;
@@ -5360,9 +7683,12 @@ function paintLiveWorld() {
 function installLifecycle() {
   if (!frameClock) {
     frameClock = createFrameClock({
-      paused: () => suspended || document.hidden || menuSheet || Boolean(state?.settings?.reducedMotion) || (view === 'defense' && Boolean(state?.defense?.paused)),
+      paused: () => suspended || document.hidden || menuSheet || Boolean(state?.settings?.reducedMotion) || prefersReducedMotion() || (view === 'defense' && Boolean(state?.defense?.paused)),
       onFrame: sample => {
         motionTime = sample.render;
+        if (!adventureMotionPaused()) {
+          renderAdventureFx(sample.dt);
+        }
         if (!sample.paused) paintLiveWorld();
       },
     });
@@ -5392,7 +7718,10 @@ function installLifecycle() {
     const editingText = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     if (!armed && !editingText && now - uiAt >= 1000) {
       uiAt = now;
-      render();
+      // Home, tactical, and defense keep their buttons. Adventure still rebuilds only when the map changed.
+      if (view === 'home' || view === 'tactical' || view === 'defense') resources();
+      else if (view !== 'adventure' || adventureStaticDirty()) render();
+      else resources();
     }
   }, 250);
 }
@@ -5475,9 +7804,16 @@ function mapHit(node) {
   const target = node.closest('[data-target]');
   if (target?.dataset.target && target.dataset.kind) return { key: `${target.dataset.kind}:${target.dataset.target}`, kind: target.dataset.kind, id: target.dataset.target };
   const cell = node.closest('[data-cell]');
-  if (!cell || cell.dataset.open !== '1') return null;
+  if (!cell) return null;
   const [x, y] = cell.dataset.cell.split(',').map(Number);
   if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+  if (view === 'tactical' && tacticalIntent === 'spell' && selectedSpellId === 'fireball' && state?.battle?.status === 'ACTIVE') {
+    const enemies = (state.battle.stacks || []).filter(s => s.side === 'e' && !s.dead && s.count > 0 && s.x != null);
+    const exact = enemies.find(s => s.x === x && s.y === y);
+    const splash = exact || enemies.find(s => Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) <= 1);
+    if (splash) return { key: `spell:${splash.id}`, kind: 'spell', id: splash.id };
+  }
+  if (cell.dataset.open !== '1') return null;
   if (cell.dataset.kind === 'deployment') return { key: `deployment:${cell.dataset.cell}`, kind: 'deployment', cell: [x, y] };
   if (cell.dataset.kind === 'blast') return { key: `blast:${cell.dataset.cell}`, kind: 'blast', cell: [x, y] };
   return { key: `move:${cell.dataset.cell}`, kind: 'move', cell: [x, y] };
@@ -5506,6 +7842,16 @@ function releaseMap(clientX, clientY) {
   const active = activeStackId(state.battle);
   const actor = state.battle.stacks.find(item => item.id === active);
   if (!actor || actor.side !== 'p') return;
+  if (tacticalIntent === 'spell' && selectedSpellId && released?.kind === 'spell' && armed?.key === released.key) {
+    const castSpellId = selectedSpellId;
+    selectedSpellId = null;
+    hoveredSpellCell = null;
+    tacticalIntent = null;
+    closeTacticalGrimoire();
+    swallowMapClick = true;
+    act('BATTLE', { action: 'spell', spell: castSpellId, targetId: released.id });
+    return;
+  }
   const order = acceptMapActivation({ armed, released, intent: tacticalIntent, legal: legalTargets(state.battle, active) });
   if (!order) return;
   swallowMapClick = true;
@@ -5513,6 +7859,98 @@ function releaseMap(clientX, clientY) {
   else if (order.action === 'melee') act('BATTLE', meleeCommand(state.battle, active, order.targetId));
   else act('BATTLE', { action: 'strike', stackId: active, targetId: order.targetId });
 }
+$('world').addEventListener('pointerdown', event => {
+  if (view !== 'adventure' || event.button > 0) return;
+  adventurePointers.set(event.pointerId, [event.clientX, event.clientY]);
+  if (!adventureGesture) adventureGesture = { x: event.clientX, y: event.clientY, moved: false };
+  if (adventurePointers.size > 1) adventureGesture.moved = true;
+}, true);
+$('world').addEventListener('pointermove', event => {
+  if (view !== 'adventure' || !adventurePointers.has(event.pointerId) || !adventureGesture) return;
+  const before = adventurePointers.get(event.pointerId);
+  const prior = [...adventurePointers.values()];
+  adventurePointers.set(event.pointerId, [event.clientX, event.clientY]);
+  const next = [...adventurePointers.values()];
+  if (adventurePointers.size > 1) {
+    const distance = points => Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]);
+    if (distance(prior) > 0) adventureCameraView.zoom = Math.max(1, Math.min(3, adventureCameraView.zoom * distance(next) / distance(prior)));
+    adventureGesture.moved = true;
+  } else {
+    if (Math.hypot(event.clientX - adventureGesture.x, event.clientY - adventureGesture.y) <= 8 && !adventureGesture.moved) return;
+    adventureGesture.moved = true;
+    const fit = frameFit.fit;
+    const [x, y, w, h] = fit.window;
+    const rawCenter = [x + w / 2 - (event.clientX - before[0]) / fit.scale, y + h / 2 - (event.clientY - before[1]) / fit.scale];
+    const clampedFit = adventureCamera(
+      frameFit.sourceSize ?? [1376, 768],
+      Math.max(1, frameFit.rect?.width || frameFit.width),
+      Math.max(1, frameFit.height),
+      rawCenter,
+      adventureCameraView.zoom,
+    );
+    adventureCameraView.center = [
+      clampedFit.window[0] + clampedFit.window[2] / 2,
+      clampedFit.window[1] + clampedFit.window[3] / 2,
+    ];
+  }
+  adventureCameraView.targetCenter = null;
+  adventureCameraView.manual = true;
+  adventureCameraView.followTravel = false;
+  try {
+    if (!$('world').hasPointerCapture?.(event.pointerId)) $('world').setPointerCapture?.(event.pointerId);
+  } catch { /* Synthetic pointer events without active hardware pointer stay safe. */ }
+  event.preventDefault();
+  scheduleAdventureCameraFlush();
+}, true);
+const finishAdventureGesture = event => {
+  if (!adventurePointers.has(event.pointerId)) return;
+  const wasMoved = Boolean(adventureGesture?.moved);
+  adventurePointers.delete(event.pointerId);
+  if (wasMoved || event.type === 'pointercancel') suppressClick = true;
+  if (!adventurePointers.size) {
+    adventureGesture = null;
+    if (wasMoved) {
+      if (adventureCameraRaf) {
+        cancelAnimationFrame(adventureCameraRaf);
+        adventureCameraRaf = 0;
+      }
+      flushAdventureCameraTransform();
+    }
+  }
+};
+$('world').addEventListener('pointerup', finishAdventureGesture, true);
+$('world').addEventListener('pointercancel', finishAdventureGesture, true);
+$('world').addEventListener('lostpointercapture', finishAdventureGesture, true);
+document.addEventListener('pointerup', finishAdventureGesture, true);
+document.addEventListener('pointercancel', finishAdventureGesture, true);
+$('stage-field').addEventListener('wheel', event => {
+  if (view !== 'adventure' || !state?.adventure || state.adventure.atTown || retreatArmed || pendingBuild) return;
+  if (event.target?.closest?.('#panel, .adventure-edge-card, .adventure-route-pill, .adventure-edge-pill, .adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls, #dock')) return;
+  event.preventDefault();
+  measureFrame();
+  const rect = frameFit.rect;
+  const sourceSize = frameFit.sourceSize ?? [1376, 768];
+  const currentCenter = [
+    frameFit.fit.window[0] + frameFit.fit.window[2] / 2,
+    frameFit.fit.window[1] + frameFit.fit.window[3] / 2,
+  ];
+  const deltaY = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * 120 : event.deltaY;
+  const next = wheelZoomAdventureCamera(
+    sourceSize,
+    Math.max(1, rect.width),
+    Math.max(1, frameFit.height),
+    currentCenter,
+    adventureCameraView.zoom,
+    [event.clientX - rect.left, event.clientY - rect.top],
+    deltaY,
+  );
+  adventureCameraView.zoom = next.zoom;
+  adventureCameraView.center = next.center;
+  adventureCameraView.targetCenter = null;
+  adventureCameraView.manual = true;
+  scheduleAdventureCameraFlush();
+}, { passive: false });
+
 $('world').addEventListener('pointerdown', event => {
   if (retreatArmed) { mapArm = null; return; }
   if (view === 'defense') {
@@ -5529,6 +7967,27 @@ $('world').addEventListener('pointerup', event => {
   if (!mapArm || event.pointerId !== mapArm.pointerId) return;
   releaseMap(event.clientX, event.clientY);
 });
+$('world').addEventListener('pointermove', event => {
+  if (view !== 'tactical' || tacticalIntent !== 'spell' || selectedSpellId !== 'fireball' || !state?.battle || state.battle.status !== 'ACTIVE') return;
+  const hitTarget = event.target?.closest?.('[data-target]');
+  let nextCell = null;
+  if (hitTarget?.dataset?.target) {
+    const st = state.battle.stacks?.find(s => s.id === hitTarget.dataset.target);
+    if (st && st.x != null) nextCell = [st.x, st.y];
+  }
+  if (!nextCell) {
+    const hitCell = event.target?.closest?.('[data-cell]');
+    if (hitCell?.dataset?.cell) {
+      const [cx, cy] = hitCell.dataset.cell.split(',').map(Number);
+      if (Number.isInteger(cx) && Number.isInteger(cy)) nextCell = [cx, cy];
+    }
+  }
+  if (!nextCell) return;
+  if (hoveredSpellCell && hoveredSpellCell[0] === nextCell[0] && hoveredSpellCell[1] === nextCell[1]) return;
+  hoveredSpellCell = nextCell;
+  const layer = $('tactical-fireball-aoe');
+  if (layer) renderFireballAoEInto(layer, tacticalBoardGeometry(state.battle, contract.geometry.tactical).worldToSource, hoveredSpellCell, state.battle);
+});
 $('world').addEventListener('pointercancel', () => { mapArm = null; });
 $('world').addEventListener('click', event => {
   if (!swallowMapClick) return;
@@ -5539,6 +7998,14 @@ $('world').addEventListener('click', event => {
 $('retreat-cancel').addEventListener('click', () => { retreatArmed = false; retreatRestorePending = true; render(); });
 $('retreat-confirm').addEventListener('click', () => confirmRetreat());
 window.rebornHandleBack = () => {
+  if ($('tactical-grimoire')?.open) { closeTacticalGrimoire(); return true; }
+  if (view === 'tactical' && tacticalIntent === 'spell' && selectedSpellId) {
+    selectedSpellId = null;
+    hoveredSpellCell = null;
+    tacticalIntent = null;
+    render();
+    return true;
+  }
   if (pendingBuild) { closeBuild(); return true; }
   if (retreatArmed) {
     retreatArmed = false;
@@ -5637,6 +8104,7 @@ if (state) {
 }
 if ($('gate-report-dismiss')) $('gate-report-dismiss').addEventListener('click', () => { resumeNote = ''; render(); });
 if (initial.status === 'DAMAGED') view = 'home';
+bindTacticalGrimoire();
 render();
 $('challenge-file').addEventListener('change', event => {
   const file = event.target.files?.[0];

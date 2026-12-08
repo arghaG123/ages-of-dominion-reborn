@@ -1,5 +1,6 @@
 // Independently authored mechanics from the source-equation addendum.
 // Numeric behavior is transcribed. Old modules are not imported.
+import naturalEnemies from '../data/natural-enemies.json' with { type: 'json' };
 import { draw, drawInt } from './rng.js';
 import { GEAR_SLOTS, SKILL_IDS, manaMax } from './rules.js';
 
@@ -46,7 +47,7 @@ export function unitStats(stack, data) {
       fly: 0,
     };
   } else if (stack.kind === 'creature') {
-    const creature = data.CREATURES[stack.type];
+    const creature = data.CREATURES?.[stack.type] ?? data.NATURAL_ENEMIES?.[stack.type] ?? naturalEnemies[stack.type];
     if (!creature) throw new Error('Invalid creature');
     const scale = 1 + 0.3 * stack.age;
     derived = {
@@ -110,8 +111,8 @@ export function calcDamage(attacker, defender, options = {}) {
   const ranged = Boolean(options.ranged);
   const boss = Boolean(options.boss);
   const playerAttacker = attacker.side === 'p';
-  const attack = attacker.atk + (playerAttacker ? (hero?.atk || 0) : (boss || attacker.boss ? 2 : 0));
-  const defense = defender.def + (defender.side === 'p' ? (hero?.def || 0) : 0) + (defender.defending ? 3 : 0);
+  const attack = attacker.atk + (playerAttacker ? (hero?.atk || 0) : (boss || attacker.boss ? 2 : 0)) + (mods.atkBon || 0);
+  const defense = defender.def + (defender.side === 'p' ? (hero?.def || 0) : 0) + (defender.defending ? 3 : 0) + (mods.defBon || 0);
   let base = 0;
   const rolled = Math.min(attacker.count, 60);
   for (let i = 0; i < rolled; i++) {
@@ -127,7 +128,14 @@ export function calcDamage(attacker, defender, options = {}) {
   if (defender.side === 'p') multiplier *= 1 - [0, 0.05, 0.1, 0.15][skill(hero, 'armorer')];
   if (ranged) {
     if (options.adjacentEnemy || attacker.adjacentEnemy) multiplier *= 0.5;
-    multiplier *= 1 - (mods.shootPen || 0) + (mods.shootBon || 0);
+    if (options.losBlocked) multiplier *= 0.75;
+    const rawPen = mods.shootPen || 0;
+    const rawBon = mods.shootBon || 0;
+    const penFrac = rawPen < 0
+      ? Math.min(0.6, Math.abs(rawPen) * 0.12)
+      : (rawPen > 0 && rawPen < 1 ? rawPen : Math.min(0.6, rawPen * 0.12));
+    const bonFrac = rawBon > 0 && rawBon < 1 ? rawBon : rawBon * 0.10;
+    multiplier *= Math.max(0.25, 1 - penFrac + bonFrac);
   }
   if (defender.defending) multiplier *= 0.85;
   let lucky = false;

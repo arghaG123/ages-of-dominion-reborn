@@ -2,7 +2,8 @@ import { defenseWaveLabel } from './defense-wave-presentation.js';
 
 export const SITE_TITLES = {
   town: 'Town', ruin: 'Ancient ruins', mill: 'Water mill',
-  mine: 'Mine', dwelling: 'Creature dwelling', shrine: 'Shrine',
+  'outpost-fort': 'Watchtower outpost', dwelling: 'Creature dwelling', shrine: 'Shrine',
+  exit: 'Realm Gate',
 };
 
 const TUTORIAL_CUES = [
@@ -46,15 +47,29 @@ export function availableDwellingTypes(pool, history = []) {
   return (Array.isArray(pool) ? pool : []).filter(type => typeof type === 'string' && !offered.has(type));
 }
 
+export function adventureCellSeen(visited, x, y, radius = 2) {
+  const cells = visited instanceof Set ? visited : new Set(Array.isArray(visited) ? visited : []);
+  const column = Math.floor(Number(x));
+  const row = Math.floor(Number(y));
+  if (!Number.isInteger(column) || !Number.isInteger(row)) return false;
+  for (const value of cells) {
+    if (typeof value !== 'string') continue;
+    const [sx, sy] = value.split(',').map(Number);
+    if (!Number.isInteger(sx) || !Number.isInteger(sy)) continue;
+    if (Math.max(Math.abs(sx - column), Math.abs(sy - row)) <= radius) return true;
+  }
+  return false;
+}
+
 export function discoveredSite(site, adventure) {
   if (site.id === 'town') return true;
   if (!adventure || adventure.atTown) return false;
-  const visited = new Set(adventure.visited);
-  if (site.approach && visited.has(site.approach.join(','))) return true;
-  const [left, top, width, height] = site.rect;
+  if (site.approach && adventureCellSeen(adventure.visited, site.approach[0], site.approach[1])) return true;
+  const [left, top, width, height] = site.rect ?? [];
+  if (![left, top, width, height].every(Number.isFinite)) return false;
   for (let column = Math.floor(left); column < Math.ceil(left + width); column++) {
     for (let row = Math.floor(top); row < Math.ceil(top + height); row++) {
-      if (visited.has(`${column},${row}`)) return true;
+      if (adventureCellSeen(adventure.visited, column, row)) return true;
     }
   }
   return false;
@@ -70,7 +85,7 @@ export function visibleAdventureAnchors(geometry, adventure) {
       // The live traveler and minimap player marker replace this fixed spawn point after entry.
       if (id === 'hero') return false;
       const key = `${Math.floor(cell[0])},${Math.floor(cell[1])}`;
-      if (!visited.has(key)) return false;
+      if (!adventureCellSeen(visited, cell[0], cell[1])) return false;
       if (id.startsWith('guard-')) return !resolvedGuards.has(key);
       return !collectedCaches.has(id);
     })

@@ -1,0 +1,85 @@
+{
+  "label": "ISOLATED_IN_MEMORY_PROBES_NOT_NATURAL_PLAY",
+  "probes": [
+    {
+      "name": "remote_unregistered_defense_start",
+      "status": "CONFIRMED_FAIL",
+      "accepted": {
+        "worldId": "grasslands",
+        "cell": [
+          6,
+          5
+        ],
+        "siteId": "does-not-exist"
+      },
+      "expected": "Reject unknown site and enforce real site approach/encounter preconditions"
+    },
+    {
+      "name": "repeated_captured_site_defense_start",
+      "status": "CONFIRMED_FAIL",
+      "accepted": true,
+      "expected": "Reject completed captured objective or explicitly identify separate rewardless replay"
+    },
+    {
+      "name": "wrong_type_shrine_reward",
+      "status": "CONFIRMED_FAIL",
+      "regionType": "skill",
+      "before": 0,
+      "after": 1,
+      "expected": "Reject Knowledge reward at a skill shrine"
+    },
+    {
+      "name": "unknown_objective_fails_closed",
+      "status": "CONFIRMED_FAIL",
+      "missingGuardUnlocks": true,
+      "unknownTypeUnlocks": true,
+      "expected": "Invalid references/types reject or remain locked"
+    },
+    {
+      "name": "malformed_archived_region",
+      "status": "CONFIRMED_FAIL",
+      "validateAccepted": true,
+      "decodeAccepted": true,
+      "decodeError": null,
+      "expected": "Reject malformed archived region before promotion/import"
+    },
+    {
+      "name": "unearned_knowledge_bonus_accepted",
+      "status": "CONFIRMED_FAIL",
+      "accepted": 999,
+      "expected": "Validate finite shrine grants against typed completed shrine sources/caps"
+    },
+    {
+      "name": "captured_stronghold_repeated_victory_rewards",
+      "status": "CONFIRMED_FAIL",
+      "world": "underworld",
+      "grants": [
+        {
+          "gold": 180,
+          "food": 120
+        },
+        {
+          "gold": 180,
+          "food": 120
+        }
+      ],
+      "expected": "Captured objective must not pay a second campaign conquest reward; these victory states are injected fixtures, not earned wins"
+    },
+    {
+      "name": "retreat_recovery_route_blocked",
+      "status": "CONFIRMED_FAIL",
+      "pending": "UNRESOLVED",
+      "moveError": "Unresolved encounter",
+      "expected": "Re-engagement exists, but a legal recovery route without defeating the same guard must also be available after losses; currently all MOVE is blocked while pending"
+    }
+  ],
+  "navigation": {
+    "combinations": 240,
+    "failures": []
+  },
+  "summary": {
+    "confirmedFailures": 8,
+    "probeErrors": 0,
+    "navigationFailures": 0
+  }
+}
