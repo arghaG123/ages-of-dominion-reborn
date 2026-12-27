@@ -71,7 +71,19 @@ export function resumeAudio() {
   const pending = ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function' ? Promise.resolve(ctx.resume()) : Promise.resolve();
   return pending.then(() => { if (!appSuspended && music && music.gain.value > 0) startMusic(); });
 }
+export function resetAudioForTest() {
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  ctx = undefined;
+  music = undefined;
+  sfx = undefined;
+  appSuspended = false;
+  musicStarts = 0;
+  sfxStarts = 0;
+  soundMuted = true;
+  soundVolume = 0;
+}
 export function blip() {
+  if (soundMuted || !(soundVolume > 0)) return;
   if (!ctx || ctx.state !== 'running' || appSuspended || !sfx || sfx.gain.value <= 0) return;
   sfxStarts += 1;
   const tone = ctx.createOscillator();

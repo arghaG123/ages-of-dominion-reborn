@@ -2,26 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import data from '../src/data/reference-data.json' with { type: 'json' };
 import contract from '../src/data/implementation-contract.json' with { type: 'json' };
+import worlds from '../src/data/adventure-worlds.json' with { type: 'json' };
+import { adventureGeometryForWorld } from '../src/core/navigation.js';
 import { command, newCampaign } from '../src/core/campaign.js';
-import { advanceDefense, createDefense, deployArmy, deployHero, defenseMarkers, defensePreparationMarkers, validateDefense } from '../src/core/defense.js';
+import { advanceDefense, beginDefenseWave, createDefense, deployArmy, deployHero, defenseMarkers, defensePreparationMarkers, validateDefense } from '../src/core/defense.js';
 import { activeStackId, createDuelBattle, playOut } from '../src/core/battle.js';
 import { completeSkirmishDeployment } from './battle-deployment-helpers-20261022.mjs';
 
 const fresh = () => newCampaign(contract, data, 1000);
 const act = (state, id, type, payload, now = 1000) => command(state, { id, type, payload }, now, data);
 
+// F04/R05 update: START_DUEL enters PENDING deployment with seeded previewDuelPack and passEnemyTurns runs upon START_DEPLOYED_BATTLE.
 test('battle startup passes an opening enemy turn before returning player controls', () => {
-  const host = newCampaign(contract, data, 1000, 1);
-  const raw = createDuelBattle(host, data);
+  const host = newCampaign(contract, data, 1000, 2);
+  const previewed = act(host, 'duel-preview', 'PREVIEW_DUEL');
+  const raw = createDuelBattle(previewed, data, { pack: previewed.war.duelOffer });
   const rawActiveId = activeStackId(raw);
-  assert.equal(raw.stacks.find(stack => stack.id === rawActiveId)?.side, 'e', 'seed 1 reproduces enemy initiative');
+  assert.equal(raw.stacks.find(stack => stack.id === rawActiveId)?.side, 'e', 'seed 2 reproduces enemy initiative');
 
-  const started = act(host, 'duel-start-enemy-first', 'START_DUEL');
+  let started = act(previewed, 'duel-start-enemy-first', 'START_DUEL');
+  assert.equal(started.battle.status, 'PENDING');
+  started = act(started, 'duel-auto-deploy', 'AUTO_DEPLOY_BATTLE');
+  started = act(started, 'duel-begin', 'START_DEPLOYED_BATTLE');
   const activeId = activeStackId(started.battle);
   assert.equal(started.battle.stacks.find(stack => stack.id === activeId)?.side, 'p', 'the opening enemy action resolves before the player receives control');
   assert.ok(started.battle.log.length > 0, 'the opening enemy action is recorded in the battle log');
 });
 
+// F04/R03/R05 update: START_DUEL uses PENDING deployment, seeded previewDuelPack, and power-scaled gold+food payout; START_SIEGE/START_ENDLESS start in PREP placement.
 test('the five war options start, and skirmish and challenge leave campaign gold alone', () => {
   const host = fresh();
   const snapshot = structuredClone(host);
@@ -51,17 +59,28 @@ test('the five war options start, and skirmish and challenge leave campaign gold
 
   let duel = act(fresh(), 'duel', 'START_DUEL');
   assert.equal(duel.battle.practice, 'campaign');
+  assert.equal(duel.battle.status, 'PENDING');
+  const expectedReward = structuredClone(duel.war.duelOffer.reward);
+  duel = act(duel, 'duel-deploy', 'AUTO_DEPLOY_BATTLE');
+  duel = act(duel, 'duel-begin', 'START_DEPLOYED_BATTLE');
   duel = act(duel, 'duel-auto', 'BATTLE', { action: 'auto' });
   const winner = duel.battle.outcome.winner;
   duel = act(duel, 'duel-settle', 'SETTLE_BATTLE');
   assert.equal(duel.battle, null);
-  if (winner === 'p') assert.equal(duel.resources.gold, 300);
+  assert.equal(duel.war.duelOffer, null, 'duel offer clears on completion');
+  if (winner === 'p') {
+    assert.equal(duel.resources.gold, 150 + expectedReward.gold);
+    assert.equal(duel.resources.food, 250 + expectedReward.food);
+  }
   assert.throws(() => act(duel, 'duel-again', 'SETTLE_BATTLE'), /No pending battle result/);
 
   const siege = act(fresh(), 'siege', 'START_SIEGE');
   assert.equal(siege.defense.practice, 'siege');
+  assert.equal(siege.defense.status, 'PREP');
+  assert.equal(siege.defense.phase, 'place');
   const endless = act(fresh(), 'endless', 'START_ENDLESS');
   assert.equal(endless.defense.practice, 'endless');
+  assert.equal(endless.defense.status, 'PREP');
   assert.equal(endless.defense.waves, 3);
 });
 
@@ -75,8 +94,12 @@ test('defense preparation previews owned towers on the same pads used at session
   assert.equal(prepared.army, null);
 });
 
+// R03 update: Siege and Endless start in PREP (phase: 'place'); BEGIN_DEFENSE_WAVE starts the wave before ticking DEFENSE.
 test('defense pause stores no attack, 2x takes twice the steps, and hero deployment is free', () => {
   let state = act(fresh(), 'siege', 'START_SIEGE');
+  assert.equal(state.defense.status, 'PREP');
+  state = act(state, 'begin-wave', 'BEGIN_DEFENSE_WAVE');
+  assert.equal(state.defense.status, 'ACTIVE');
   const paused = act(state, 'pause', 'DEFENSE', { dt: 1, paused: true });
   assert.equal(paused.defense.time, 0);
   assert.equal(paused.defense.core, state.defense.core);
@@ -93,6 +116,7 @@ test('defense pause stores no attack, 2x takes twice the steps, and hero deploym
 
 test('changing Endless speed while paused preserves the pause until Resume is chosen', () => {
   let state = act(fresh(), 'endless', 'START_ENDLESS');
+  state = act(state, 'begin-wave', 'BEGIN_DEFENSE_WAVE');
   state = act(state, 'pause', 'DEFENSE', { dt: 0, paused: true });
   state = act(state, 'speed', 'DEFENSE', { dt: 0, paused: state.defense.paused, speed: 2 });
   assert.equal(state.defense.paused, true, 'speed selection does not silently resume the wave');
@@ -116,6 +140,9 @@ test('a leaked attacker damages the core once and a cleared siege wave pays one 
   assert.equal(again.core, leaked.core);
 
   let state = act(fresh(), 'siege', 'START_SIEGE');
+  state = act(state, 'place-t1', 'DEPLOY_DEFENSE_TOWER', { towerId: state.towers[0].id, siteId: 'D1' });
+  state = act(state, 'place-t2', 'DEPLOY_DEFENSE_TOWER', { towerId: state.towers[1].id, siteId: 'D2' });
+  state = act(state, 'begin-wave', 'BEGIN_DEFENSE_WAVE');
   state.defense.towers.forEach(tower => { tower.dmg = 500; tower.rate = 10; tower.rng = 30; });
   state.defense.queue.forEach(enemy => { if (enemy.wave === 0) enemy.hp = 1; });
   for (let n = 0; n < 40 && state.defense.clearedWaves < 1; n++) state = act(state, `step-${n}`, 'DEFENSE', { dt: 0.25, speed: 2 });
@@ -178,6 +205,7 @@ test('defense saves reject corruption and endless keeps extending without a vict
   assert.equal(extended.heroDeployed, true);
 
   let campaign = act(fresh(), 'endless-loss', 'START_ENDLESS');
+  campaign = act(campaign, 'endless-begin', 'BEGIN_DEFENSE_WAVE');
   const gold = campaign.resources.gold;
   campaign.defense.towers.forEach(tower => { tower.rate = 0; });
   campaign.defense.core = 1;
@@ -240,6 +268,71 @@ test('final-wave boss, army deploy, entry targeting and role shots are distinct'
   preEntry.towers.forEach(tower => { tower.dmg = 500; tower.rate = 20; tower.rng = 30; tower.cooldown = 0; });
   const held = advanceDefense(preEntry, 1 / 60);
   assert.equal(held.queue.find(enemy => enemy.id === runner.id).hp, 1000);
+});
+
+test('retreat from Siege, Adventure Siege, and Endless exits cleanly without leaking rewards', () => {
+  // 1. War Siege retreat: requires confirm, pays no victory gold/food/loot/XP, clears defense.
+  let siege = act(fresh(), 'siege-start', 'START_SIEGE');
+  siege = act(siege, 'siege-begin', 'BEGIN_DEFENSE_WAVE');
+  siege = act(siege, 'siege-pause', 'DEFENSE', { dt: 0, paused: true });
+  const beforeGold = siege.resources.gold;
+  const beforeFood = siege.resources.food;
+  const beforeXp = siege.hero.xp;
+  const beforeInv = siege.inventory.length;
+  assert.throws(() => act(siege, 'siege-retreat-unconfirmed', 'RETREAT_DEFENSE', {}), /confirmed/);
+  siege = act(siege, 'siege-retreat', 'RETREAT_DEFENSE', { confirm: true });
+  assert.equal(siege.defense.status, 'RESOLVED');
+  assert.equal(siege.defense.winner, 'retreat');
+  assert.equal(siege.defense.pendingSettlement, true);
+  validateDefense(siege.defense);
+  siege = act(siege, 'siege-settle', 'SETTLE_DEFENSE');
+  assert.equal(siege.defense, null);
+  assert.equal(siege.resources.gold, beforeGold);
+  assert.equal(siege.resources.food, beforeFood);
+  assert.equal(siege.hero.xp, beforeXp);
+  assert.equal(siege.inventory.length, beforeInv);
+  assert.throws(() => act(siege, 'siege-double-settle', 'SETTLE_DEFENSE'), /No pending defense result/);
+
+  // 2. Endless retreat: records clearedWaves, exits cleanly, leaves gold unchanged.
+  let endless = act(fresh(), 'endless-start', 'START_ENDLESS');
+  const endlessGold = endless.resources.gold;
+  endless = act(endless, 'endless-retreat', 'RETREAT_DEFENSE', { confirm: true });
+  assert.equal(endless.defense.winner, 'retreat');
+  const endlessId = endless.defense.id;
+  endless = act(endless, 'endless-settle', 'SETTLE_DEFENSE');
+  assert.equal(endless.defense, null);
+  assert.equal(endless.resources.gold, endlessGold);
+  assert.equal(endless.story.flags[`endless:${endlessId}`], 0);
+
+  // 3. Adventure Siege retreat: returns to Adventure without capturing hostile settlement or paying loot.
+  let adv = newCampaign(contract, data, 1000, 4202, 'underworld');
+  adv = act(adv, 'adv-enter', 'ENTER_ADVENTURE');
+  const geom = adventureGeometryForWorld(contract.geometry.adventure, worlds.find(w => w.id === adv.adventureWorldId), adv.seed);
+  [adv.adventure.x, adv.adventure.y] = geom.sites.find(site => site.id === 'town').approach;
+  const beforeCaptured = [...(adv.adventure.capturedSettlements || [])];
+  adv = act(adv, 'adv-siege', 'START_ADVENTURE_DEFENSE', { siteId: 'town' });
+  assert.ok(adv.defense?.adventureOrigin);
+  adv = act(adv, 'adv-retreat', 'RETREAT_DEFENSE', { confirm: true });
+  adv = act(adv, 'adv-settle', 'SETTLE_DEFENSE');
+  assert.equal(adv.defense, null);
+  assert.deepEqual(adv.adventure.capturedSettlements, beforeCaptured);
+  assert.equal(adv.resources.gold, 150);
+});
+
+test('defenseMarkers exposes enemy maxHp and visible tower projectile trajectories/impacts', () => {
+  const session = createDefense(fresh(), data, { practice: 'siege', waves: 1 });
+  const target = session.queue[0];
+  target.spawned = true;
+  target.progress = 2.0;
+  target.spawnAt = 0;
+  session.enemies = [target];
+  session.towers[0].cooldown = 0;
+  session.towers[0].rng = 20;
+  const stepped = advanceDefense(session, 0.25);
+  const markers = defenseMarkers(stepped);
+  assert.ok(markers.enemies.every(enemy => Number.isFinite(enemy.maxHp) && enemy.maxHp >= enemy.hp));
+  assert.ok(markers.projectiles.length > 0, 'fired tower projectile remains visible across a 0.25s step');
+  assert.ok(markers.projectiles.every(shot => Array.isArray(shot.from) && Array.isArray(shot.to) && Number.isFinite(shot.progress)));
 });
 
 

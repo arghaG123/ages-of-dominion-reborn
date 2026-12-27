@@ -24,11 +24,36 @@ export function scaledCost(base, age) {
   return Object.fromEntries(Object.entries(base).map(([k, n]) => [k, Math.round(n * (1 + 0.75 * age))]));
 }
 
+export const AGE_MILESTONES = {
+  0: { gold: 100 },
+  1: { gold: 250, stone: 150 },
+  2: { gold: 500, stone: 300 },
+  3: { gold: 1000, food: 600 },
+  4: { gold: 2000, wood: 1000 },
+  5: { gold: 4000, stone: 2000 },
+  6: { gold: 10000, stone: 5000 },
+  7: { gold: 20000, stone: 10000 },
+};
+
 export function recruitCost(data, role, age) {
   const base = data.ROLES[role]?.cost;
   if (!base) throw new Error('Invalid role');
-  const per = scaledCost(base, age);
-  return Object.fromEntries(Object.entries(per).map(([k, n]) => [k, n * 5]));
+  return scaledCost(base, age);
+}
+
+export function stackReinforceCost(data, stack) {
+  if (!stack || typeof stack !== 'object') throw new Error('Invalid stack');
+  if (stack.kind === 'role') {
+    const base = data.ROLES?.[stack.type]?.cost;
+    if (!base) throw new Error('Invalid role');
+    return scaledCost(base, stack.age);
+  }
+  if (stack.kind === 'creature') {
+    const base = data.CREATURES?.[stack.type]?.cost;
+    if (!base) throw new Error('Invalid creature');
+    return scaledCost(base, 0);
+  }
+  throw new Error('Invalid stack kind');
 }
 
 export function towerPurchaseCost(data, family, age) {
@@ -57,7 +82,7 @@ export function gearBonus(item) {
 export function heroStats(state, data) {
   const hero = state.hero;
   const start = data.CLASSES[hero.class].start;
-  const stats = { atk: start.atk, def: start.def, pow: start.pow, kno: start.kno, move: 0, morale: 0, luck: 0 };
+  const stats = { atk: start.atk, def: start.def, pow: start.pow, kno: start.kno, move: 0, morale: 0, luck: 0, shootBon: 0, spdBon: 0, hpBon: 0 };
   for (const key of ['atk', 'def', 'pow', 'kno']) {
     stats[key] += hero.growth?.[key] || 0;
     stats[key] += hero.bonus?.[key] || 0;
@@ -94,7 +119,7 @@ export function manaMax(state, data) {
 }
 
 export function dailyMoves(state, data) {
-  return 5 + (state.hero.skills.logistics || 0) + heroStats(state, data).move;
+  return 8 + (state.hero.skills.logistics || 0) + heroStats(state, data).move;
 }
 
 export function gateHp(state) {

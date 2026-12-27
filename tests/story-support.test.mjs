@@ -5,7 +5,7 @@ import contract from '../src/data/implementation-contract.json' with { type: 'js
 import { command, futureConclusion, newCampaign, questReady, stackTitle, validate } from '../src/core/campaign.js';
 import { decode, encode, load, save, storeSlot, loadSlot } from '../src/core/save.js';
 import { GEAR_SLOTS } from '../src/core/rules.js';
-import { storyHeaderTitle } from '../src/client/story-view.js';
+import { storyHeaderTitle, storyScreen } from '../src/client/story-view.js';
 
 const fresh = () => newCampaign(contract, data, 1000);
 const act = (state, id, type, payload, now = 1000) => command(state, { id, type, payload }, now, data);
@@ -35,6 +35,34 @@ test('Story chapter plaque reflects saved progress without changing the campaign
   state.age = 7;
   state.story.chapter = data.STORY.length;
   assert.equal(storyHeaderTitle(state, data), 'The Valley We Keep (8/8)');
+});
+
+test('Chapter IV speaker and addressee follow the saved rival and commander identity', () => {
+  const state = fresh();
+  state.age = 3;
+  state.story.chapter = 3;
+  state.story.choices = ['generous', 'indebted', 'defender'];
+
+  // Without a rival chosen yet, do not attribute the line to Varek Iron-Eye or unexplained Arn.
+  const noRival = storyScreen(state, data);
+  assert.doesNotMatch(noRival.text, /Varek Iron-Eye/);
+  assert.doesNotMatch(noRival.text, /\bArn\b/);
+  assert.match(noRival.text, /High Council Envoy: “You arrive late, Commander\./);
+
+  // With Malakor the Flayed selected and custom commanderName passed, speaker and addressee match.
+  const malakorState = act(structuredClone(state), 'rival-malakor', 'CHOOSE_RIVAL', { name: 'Malakor the Flayed' });
+  const malakorScreen = storyScreen(malakorState, data, { commanderName: 'Lyra' });
+  assert.equal(malakorScreen.speaker, 'Malakor the Flayed');
+  assert.equal(malakorScreen.commanderName, 'Lyra');
+  assert.doesNotMatch(malakorScreen.text, /Varek Iron-Eye/);
+  assert.doesNotMatch(malakorScreen.text, /\bArn\b/);
+  assert.match(malakorScreen.text, /Malakor the Flayed: “You arrive late, Lyra\./);
+
+  // With Varek Iron-Eye selected and state.hero.name set, uses both accurately.
+  const varekState = act(structuredClone(state), 'rival-varek', 'CHOOSE_RIVAL', { name: 'Varek Iron-Eye' });
+  varekState.hero.name = 'Arn';
+  const varekScreen = storyScreen(varekState, data);
+  assert.match(varekScreen.text, /Varek Iron-Eye: “You arrive late, Arn\./);
 });
 
 test('seven chapters, future conclusion and rival survive reload without a second grant', () => {
@@ -130,6 +158,7 @@ test('creature and role stacks resolve without using the other table', () => {
   assert.throws(() => stackTitle({ kind: 'creature', type: 'melee', count: 1, rank: 0, age: 0 }, data), /Invalid creature/);
 });
 
+// F09/R03 update: START_SIEGE enters PREP placement without advancing tutorial step 7; step 7 advances on meaningful defense wave action (BEGIN_DEFENSE_WAVE / DEFENSE_CAST / SETTLE_DEFENSE after wave action).
 test('tutorial review returns the cues and battle steps advance in order', () => {
   let state = act(fresh(), 'skip', 'TUTORIAL_SKIP', {});
   assert.equal(state.tutorial.skipped, true);
@@ -142,8 +171,24 @@ test('tutorial review returns the cues and battle steps advance in order', () =>
   assert.equal(state.clock, clock);
   state.tutorial.step = 6;
   state = act(state, 'skirmish', 'START_SKIRMISH', {}, state.clock);
-  assert.equal(state.tutorial.step, 7);
-  state.battle = null;
+  assert.equal(state.tutorial.step, 6, 'opening skirmish setup does not advance tutorial step 6');
+  state = act(state, 'skirmish-cancel', 'CANCEL_BATTLE_SETUP', {}, state.clock);
+  assert.equal(state.tutorial.step, 6);
+  state = act(state, 'skirmish-2', 'START_SKIRMISH', {}, state.clock);
+  state = act(state, 'skirmish-deploy', 'AUTO_DEPLOY_BATTLE', {}, state.clock);
+  assert.equal(state.tutorial.step, 6, 'auto-deploying before Begin does not advance step 6');
+  state = act(state, 'skirmish-begin', 'START_DEPLOYED_BATTLE', {}, state.clock);
+  assert.equal(state.tutorial.step, 7, 'Begin advances tutorial step 6 -> 7');
+  state = act(state, 'skirmish-auto', 'BATTLE', { action: 'auto' }, state.clock);
+  state = act(state, 'skirmish-settle', 'SETTLE_BATTLE', {}, state.clock);
+  state.tutorial.step = 7;
   state = act(state, 'siege', 'START_SIEGE', {}, state.clock);
+  assert.equal(state.tutorial.step, 7, 'opening defense placement does not skip step 7');
+  state = act(state, 'siege-retreat-prep', 'RETREAT_DEFENSE', { confirm: true }, state.clock);
+  state = act(state, 'siege-settle-prep', 'SETTLE_DEFENSE', {}, state.clock);
+  assert.equal(state.tutorial.step, 7, 'canceling defense setup before any wave does not advance step 7');
+  state = act(state, 'siege-2', 'START_SIEGE', {}, state.clock);
+  state = act(state, 'siege-place', 'AUTO_PLACE_DEFENSE', {}, state.clock);
+  state = act(state, 'siege-wave', 'BEGIN_DEFENSE_WAVE', {}, state.clock);
   assert.equal(state.tutorial.step, 8);
 });

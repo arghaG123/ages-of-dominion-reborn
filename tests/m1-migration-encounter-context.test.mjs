@@ -93,8 +93,14 @@ test('M1-04: Deterministic encounter packs generate graduated natural enemies fr
   assert.equal(packLvl1.boss, false);
   assert.ok(packLvl1.stacks.every(s => s.kind === 'creature'));
 
-  // Test Level 2 Cache guard
-  const packLvl2 = deterministicGuardPack(state, data, 'grasslands', '10,5', 'guard-cache');
+  // Test Level 1 Cache warm-up guard in grasslands
+  const packCacheLvl1 = deterministicGuardPack(state, data, 'grasslands', '9,5', 'guard-cache');
+  assert.equal(packCacheLvl1.tier, 1);
+  assert.equal(packCacheLvl1.difficulty, 0.8);
+  assert.ok(packCacheLvl1.stacks.length >= 2 && packCacheLvl1.stacks.every(s => s.kind === 'creature'));
+
+  // Test Level 2 Ruin guard in grasslands
+  const packLvl2 = deterministicGuardPack(state, data, 'grasslands', '10,5', 'guard-ruin');
   assert.equal(packLvl2.tier, 2);
   assert.equal(packLvl2.difficulty, 1.0);
 

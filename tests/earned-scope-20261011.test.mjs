@@ -10,7 +10,7 @@ import adventureWorlds from '../src/data/adventure-worlds.json' with { type: 'js
 import { command, cost, futureConclusion, newCampaign, questReady, stackTitle } from '../src/core/campaign.js';
 import { activeStackId } from '../src/core/battle.js';
 import { adventureGeometryForWorld, adventureMap, isOpen, routeCost } from '../src/core/navigation.js';
-import { QUALITY, RIVALS, agePrice, forgeOffer, gearBonus, marketQuote, recruitCost } from '../src/core/rules.js';
+import { QUALITY, RIVALS, agePrice, forgeOffer, gearBonus, marketQuote, recruitCost, stackReinforceCost } from '../src/core/rules.js';
 import { dwellingCost } from '../src/core/mechanics.js';
 import { completeSkirmishDeployment } from './battle-deployment-helpers-20261022.mjs';
 import { SAVE_KEY, decode, encode, load, restoreBackup, save, storeSlot, loadSlot } from '../src/core/save.js';
@@ -97,15 +97,27 @@ test('earned scope reaches the legal campaign gates', () => {
     }
     throw new Error(`${building} stopped below ${target}`);
   };
+  // F04/R03 update: battles use PENDING deployment and defense modes use PREP/between-wave placement.
   const playDefense = (limitSteps, speed = 2) => {
     let steps = 0;
-    while (state.defense?.status === 'ACTIVE' && steps < limitSteps) {
+    while ((state.defense?.status === 'PREP' || state.defense?.status === 'ACTIVE') && steps < limitSteps) {
+      if (state.defense.status === 'PREP' || state.defense.phase === 'place') {
+        go('BEGIN_DEFENSE_WAVE', {});
+        continue;
+      }
       go('DEFENSE', { dt: 0.25, speed });
       steps += 1;
     }
     return steps;
   };
+  const deployPendingBattle = () => {
+    if (state.battle?.status === 'PENDING') {
+      go('AUTO_DEPLOY_BATTLE', {});
+      go('START_DEPLOYED_BATTLE', {});
+    }
+  };
   const settleBattle = () => {
+    deployPendingBattle();
     if (state.battle?.status === 'ACTIVE') go('BATTLE', { action: 'auto' });
     assert.equal(state.battle.status, 'RESOLVED');
     const winner = state.battle.outcome?.winner;
@@ -181,8 +193,10 @@ test('earned scope reaches the legal campaign gates', () => {
   assert.equal(state.defense.waves, 5);
   const roles = new Set(state.defense.queue.map(enemy => enemy.role));
   for (const role of ['brute', 'runner', 'archer', 'sapper', 'shaman']) assert.ok(roles.has(role), role);
+  state.towers.forEach((tower, idx) => go('DEPLOY_DEFENSE_TOWER', { towerId: tower.id, siteId: `D${idx + 1}` }));
   go('DEPLOY_DEFENSE', {});
   go('DEPLOY_ARMY', { stackId: 'army-1' });
+  go('BEGIN_DEFENSE_WAVE', {});
   playDefense(4000);
   assert.equal(state.defense.status, 'RESOLVED');
   assert.equal(state.defense.winner, 'p');
@@ -208,6 +222,12 @@ test('earned scope reaches the legal campaign gates', () => {
   evidence.siege = { winner: 'p', clearedWaves: 5, waves: 5, coreSurvived: true, goldPaidOnce: paid };
 
   for (let warm = 0; warm < 60; warm++) {
+    const frontline = state.army.find(stack => stack.id === 'army-1');
+    if (frontline && frontline.count < 40 && afford(stackReinforceCost(data, frontline))) {
+      go('REINFORCE_STACK', { stackId: frontline.id });
+    } else if (!frontline && state.army.length < 3 && afford(recruitCost(data, 'melee', state.age))) {
+      go('RECRUIT', { role: 'melee' });
+    }
     go('START_DUEL', {});
     settleBattle();
     const offer = state.hero.offers.find(item => !item.chosen && !item.declined);
@@ -218,14 +238,20 @@ test('earned scope reaches the legal campaign gates', () => {
   go('START_ENDLESS', {});
   const endlessStart = state.defense.waves;
   assert.equal(endlessStart, 3);
+  state.towers.forEach((tower, idx) => go('DEPLOY_DEFENSE_TOWER', { towerId: tower.id, siteId: `D${idx + 1}` }));
   go('DEPLOY_DEFENSE', {});
   const army = state.army.find(stack => stack.count > 0);
   go('DEPLOY_ARMY', { stackId: army.id });
+  go('BEGIN_DEFENSE_WAVE', {});
   let endlessSteps = 0;
-  while (state.defense?.status === 'ACTIVE' && endlessSteps < 20000 && !(state.defense.clearedWaves >= 10 && state.defense.extensions >= 1 && state.defense.core <= 0)) {
+  while ((state.defense?.status === 'PREP' || state.defense?.status === 'ACTIVE') && endlessSteps < 20000 && !(state.defense.clearedWaves >= 10 && state.defense.extensions >= 1 && state.defense.core <= 0)) {
+    if (state.defense.status === 'PREP' || state.defense.phase === 'place') {
+      go('BEGIN_DEFENSE_WAVE', {});
+      continue;
+    }
     go('DEFENSE', { dt: 0.25, speed: 2 });
     endlessSteps += 1;
-    if (state.defense.clearedWaves >= 10 && state.defense.extensions >= 1 && state.defense.status === 'ACTIVE' && endlessSteps > 16000) break;
+    if (state.defense.clearedWaves >= 10 && state.defense.extensions >= 1 && state.defense.status === 'ACTIVE' && endlessSteps > 4000) break;
   }
   evidence.endless = {
     steps: endlessSteps,
@@ -239,18 +265,19 @@ test('earned scope reaches the legal campaign gates', () => {
   assert.ok(state.defense.extensions >= 1);
   assert.ok(state.defense.waves > endlessStart);
   assert.ok(state.defense.clearedWaves >= endlessStart);
-  if (state.defense.status === 'RESOLVED') {
-    const cleared = state.defense.clearedWaves;
-    const extended = state.defense.waves;
-    go('SETTLE_DEFENSE', {});
-    state = decode(encode(state, data), data);
-    now = state.clock;
-    if (questReady(state, data, 'q6')) {
-      go('CLAIM_QUEST', { id: 'q6' });
-      assert.equal(state.quests.q6.claimed, true);
-      assert.throws(() => go('CLAIM_QUEST', { id: 'q6' }), /already claimed/);
-    } else evidence.stops.push(`Endless extended from 3 to ${extended} waves and cleared ${cleared} before the core fell. Quest q6 needs 10 cleared waves. Tower rank has no command, and this seed did not clear the tenth wave.`);
-  } else evidence.stops.push(`Endless still ${state.defense.status} after ${endlessSteps} steps at cleared ${state.defense.clearedWaves} / waves ${state.defense.waves}. Quest q6 stays unclaimed because an endless session records its best only when the core falls.`);
+  if (state.defense.status !== 'RESOLVED') {
+    go('RETREAT_DEFENSE', { confirm: true });
+  }
+  const cleared = state.defense.clearedWaves;
+  const extended = state.defense.waves;
+  go('SETTLE_DEFENSE', {});
+  state = decode(encode(state, data), data);
+  now = state.clock;
+  if (questReady(state, data, 'q6')) {
+    go('CLAIM_QUEST', { id: 'q6' });
+    assert.equal(state.quests.q6.claimed, true);
+    assert.throws(() => go('CLAIM_QUEST', { id: 'q6' }), /already claimed/);
+  } else evidence.stops.push(`Endless extended from 3 to ${extended} waves and cleared ${cleared}. Quest q6 needs 10 cleared waves.`);
 
   const sites = {
     farm: state.plots.filter(plot => plot.type === 'farm').map(plot => plot.id),
@@ -443,9 +470,17 @@ test('earned scope reaches the legal campaign gates', () => {
   const cast = [];
   const spellbook = Object.entries(data.SPELLS).map(([id, spell]) => ({ ...spell, id }));
   const spellOrder = ['bless', 'haste', 'cure', 'slow', 'arrow', 'bolt', 'fireball', 'resurrect'];
-  for (let attempt = 0; attempt < 12 && cast.length < spellbook.length; attempt++) {
+  for (let attempt = 0; attempt < 20 && cast.length < spellbook.length; attempt++) {
     for (let refill = 0; refill < 3; refill++) go('END_DAY', {});
     go('START_DUEL', {});
+    if (state.battle?.status === 'PENDING' && !cast.includes('resurrect') && cast.length === spellOrder.length - 1) {
+      const fragileReserve = state.battle.reserves?.find(r => r.kind === 'creature' && r.count >= 3);
+      const fieldedId = state.battle.deployment?.movableIds?.[0];
+      if (fragileReserve && fieldedId) {
+        go('SWAP_BATTLE_RESERVE', { reserveId: fragileReserve.id, fieldedId });
+      }
+    }
+    deployPendingBattle();
     let spellGuard = 0;
     while (state.battle?.status === 'ACTIVE' && spellGuard < 80) {
       spellGuard += 1;
@@ -456,13 +491,15 @@ test('earned scope reaches the legal campaign gates', () => {
       if (!spell) break;
       const allies = state.battle.stacks.filter(stack => stack.side === 'p' && !stack.dead);
       const enemies = state.battle.stacks.filter(stack => stack.side === 'e' && !stack.dead);
-      const wounded = allies.find(stack => stack.count < stack.maxCount || stack.top < stack.uhp);
-      if (spell.id === 'resurrect' && !wounded) {
+      const bodyLostLiving = allies.find(stack => stack.count < stack.maxCount && stack.count > 0);
+      if (spell.id === 'resurrect' && !bodyLostLiving) {
         go('BATTLE', { action: 'defend', stackId: actor.id });
         continue;
       }
-      const target = spell.id === 'resurrect' ? wounded : ['bless', 'haste', 'cure'].includes(spell.id) ? allies[0] : enemies[0];
+      const target = spell.id === 'resurrect' ? bodyLostLiving : ['bless', 'haste', 'cure'].includes(spell.id) ? allies[0] : enemies[0];
       if (!target) break;
+      const beforeCount = target.count;
+      const beforeTop = target.top;
       const beforePool = (target.count - 1) * target.uhp + target.top;
       const manaBefore = state.battle.mana;
       try {
@@ -471,14 +508,44 @@ test('earned scope reaches the legal campaign gates', () => {
         if (spell.id === 'resurrect') {
           const after = state.battle.stacks.find(stack => stack.id === target.id);
           const afterPool = (after.count - 1) * after.uhp + after.top;
+          const capPool = target.maxCount * target.uhp;
+          const midBattleReload = decode(encode(state, data), data);
+          const midBattleStack = midBattleReload.battle.stacks.find(stack => stack.id === target.id);
+          assert.ok(beforeCount < target.maxCount, 'Resurrection target must have lost at least one body');
+          assert.equal(manaBefore - state.battle.mana, 20, 'Resurrection must charge 20 mana');
+          assert.ok(after.count > beforeCount, `Resurrection must recover lost bodies (${beforeCount} -> ${after.count})`);
+          assert.ok(afterPool <= capPool, 'Resurrection HP must stay capped at initial stack capacity');
+          assert.equal(midBattleStack.count, after.count, 'Resurrected bodies must survive save/reload');
+          // Finish battle by defending/fighting cleanly so resurrected survivors settle into state.army
+          while (state.battle?.status === 'ACTIVE') {
+            const curId = activeStackId(state.battle);
+            const cur = state.battle.stacks.find(stack => stack.id === curId);
+            if (!cur) break;
+            if (cur.side !== 'p') { go('BATTLE', { action: 'opponent' }); continue; }
+            const foe = state.battle.stacks.find(stack => stack.side === 'e' && !stack.dead);
+            if (!foe) break;
+            go('BATTLE', { action: 'auto' });
+            break;
+          }
+          if (state.battle?.pendingSettlement) go('SETTLE_BATTLE', {});
+          const postSettleReload = decode(encode(state, data), data);
+          const settledStack = postSettleReload.army.find(stack => stack.id === target.id);
           evidence.resurrect = {
-            before: { count: target.count, top: target.top, pool: beforePool, maxCount: target.maxCount, unitHp: target.uhp },
+            stackId: target.id,
+            stackType: target.type,
+            wisdomRank: state.hero.skills.wisdom,
+            before: { count: beforeCount, top: beforeTop, pool: beforePool, maxCount: target.maxCount, unitHp: target.uhp },
             after: { count: after.count, top: after.top, pool: afterPool },
+            bodiesRecovered: after.count - beforeCount,
             recovered: afterPool - beforePool,
             manaBefore,
-            manaAfter: state.battle.mana,
+            manaAfter: manaBefore - 20,
+            midBattleReloadCount: midBattleStack.count,
+            settledAfterReloadCount: settledStack?.count ?? 0,
           };
-          assert.ok(afterPool > beforePool, 'Resurrection must recover HP on a wounded living stack');
+          state = postSettleReload;
+          now = state.clock;
+          break;
         }
         if (state.battle?.status === 'ACTIVE') {
           const follow = activeStackId(state.battle);
@@ -528,10 +595,9 @@ test('earned scope reaches the legal campaign gates', () => {
   evidence.equipped = Object.fromEntries(Object.entries(state.hero.equip).map(([slot, item]) => [slot, item ? { age: item.age, quality: item.quality, kind: item.kind } : null]));
   evidence.quests = Object.fromEntries(Object.entries(state.quests).map(([id, quest]) => [id, quest.claimed]));
   evidence.day = state.day;
-  fs.mkdirSync('qa/code-image-repair-20261011', { recursive: true });
   const earnedScopeOut = process.env.EARNED_SCOPE_OUT || 'qa/remaining-repair-20261011/earned-scope.json';
   const earnedDir = earnedScopeOut.slice(0, Math.max(earnedScopeOut.lastIndexOf('/'), earnedScopeOut.lastIndexOf('\\')));
-  fs.mkdirSync(earnedDir, { recursive: true });
+  if (earnedDir) fs.mkdirSync(earnedDir, { recursive: true });
   fs.writeFileSync(earnedScopeOut, JSON.stringify(evidence, null, 2));
   assert.equal(state.age, 7);
   assert.equal(state.story.futureSeen, true);

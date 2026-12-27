@@ -35,22 +35,40 @@ export function createFrameClock({ paused, onFrame, requestFrame = globalThis.re
 
 const CORNER_BLEND = 0.35;
 
+// Overhead map facing. +x is east, +y is south. Pure south/north use the east pair
+// when dx is 0; pure east/west use the south (front) pair when dy is 0.
+export function travelCompass(dx, dy) {
+  const east = !(dx < 0);
+  const south = !(dy < 0);
+  if (east && south) return 'se';
+  if (!east && south) return 'sw';
+  if (east) return 'ne';
+  return 'nw';
+}
+
 function travelFacing(points, index) {
   const last = points.length - 2;
+  if (last < 0) return 'se';
   let cursor = index;
   if (cursor < 0) cursor = 0;
   if (cursor > last) cursor = last;
-  for (let i = cursor; i >= 0; i -= 1) {
+  const compassAt = (i) => {
     const dx = points[i + 1][0] - points[i][0];
-    if (dx < 0) return -1;
-    if (dx > 0) return 1;
+    const dy = points[i + 1][1] - points[i][1];
+    if (dx === 0 && dy === 0) return null;
+    return travelCompass(dx, dy);
+  };
+  const here = compassAt(cursor);
+  if (here) return here;
+  for (let i = cursor - 1; i >= 0; i -= 1) {
+    const facing = compassAt(i);
+    if (facing) return facing;
   }
   for (let i = cursor + 1; i <= last; i += 1) {
-    const dx = points[i + 1][0] - points[i][0];
-    if (dx < 0) return -1;
-    if (dx > 0) return 1;
+    const facing = compassAt(i);
+    if (facing) return facing;
   }
-  return 1;
+  return 'se';
 }
 
 function cornerCuts(prev, corner, next) {
@@ -72,7 +90,7 @@ export function travelSample(points, u) {
     return {
       x: start[0] + 0.5,
       y: start[1] + 0.5,
-      facing: span > 0 ? travelFacing(points, 0) : 1,
+      facing: span > 0 ? travelFacing(points, 0) : 'se',
       moving: false,
       index: 0,
     };

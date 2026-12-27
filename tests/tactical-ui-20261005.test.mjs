@@ -55,6 +55,19 @@ test('map activation accepts one still-legal release and drops a stale or illega
     intent: 'shoot',
     legal: { moves: [], melee: [], ranged: ['e1'] },
   }), { action: 'strike', targetId: 'e1' });
+  // Direct click-to-attack while in default move mode
+  assert.deepEqual(acceptMapActivation({
+    armed: { key: 'melee:e1', kind: 'melee', id: 'e1' },
+    released: { key: 'melee:e1', kind: 'melee', id: 'e1' },
+    intent: 'move',
+    legal,
+  }), { action: 'melee', targetId: 'e1' });
+  assert.deepEqual(acceptMapActivation({
+    armed: { key: 'shoot:e1', kind: 'shoot', id: 'e1' },
+    released: { key: 'shoot:e1', kind: 'shoot', id: 'e1' },
+    intent: 'move',
+    legal: { moves: [[2, 9]], melee: [], ranged: ['e1'] },
+  }), { action: 'strike', targetId: 'e1' });
 });
 
 test('an open Retreat blocks background navigation and keeps the battle on Tactical', () => {

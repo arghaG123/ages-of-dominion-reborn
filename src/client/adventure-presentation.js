@@ -2,40 +2,46 @@
 // The painter in main.js consumes these results. Node tests call the same functions.
 
 import atlas from '../data/actor-atlas.json' with { type: 'json' };
+import { travelSample } from './motion.js';
+import { SITE_TITLES } from './screen-presentation.js';
 
 export const ADVENTURE_SOURCE = [1672, 940];
 export const ADVENTURE_REFERENCE_VIEW = [1280, 720];
-export const HERO_DISPLAY_HEIGHT = 66;
+export const HERO_ONFOOT_DISPLAY_HEIGHT = 40;
+export const HERO_DISPLAY_HEIGHT = 46;
 export const MOUNT_BODY_HEIGHT = 887;
 
 export const SIZE_LADDER = {
-  hero: [60, 72],
-  enemy: [48, 60],
-  wyvern: [60, 70],
-  resource: [34, 44],
-  pickup: [28, 34],
-  shrine: [56, 76],
-  site: [70, 100],
-  exit: [72, 92],
-  settlement: [100, 140],
-  town: [130, 170],
-  state: [28, 44],
+  hero: [42, 50],
+  enemy: [34, 42],
+  largeBeast: [42, 50],
+  wyvern: [54, 62],
+  dragon: [62, 72],
+  resource: [24, 32],
+  pickup: [24, 32],
+  shrine: [48, 58],
+  site: [64, 78],
+  exit: [64, 76],
+  settlement: [90, 114],
+  town: [114, 140],
+  state: [24, 32],
 };
 
 export const DISPLAY_HEIGHT = {
   hero: HERO_DISPLAY_HEIGHT,
-  resource: 40,
-  pickup: 32,
-  enemy: 54,
-  wyvern: 66,
-  shrine: 66,
-  site: 86,
-  exit: 82,
-  settlement: 120,
-  town: 150,
-  bridge: 86,
-  dragon: 86,
-  state: 32,
+  resource: 28,
+  pickup: 28,
+  enemy: 38,
+  largeBeast: 46,
+  wyvern: 58,
+  dragon: 66,
+  shrine: 52,
+  site: 70,
+  exit: 64,
+  settlement: 100,
+  town: 126,
+  bridge: 70,
+  state: 28,
 };
 
 export const CREATURE_ASSET = {
@@ -137,6 +143,24 @@ export function bindAdventureManifest(rows) {
   manifestRows = Array.isArray(rows) ? rows : [];
 }
 
+export function dioramaEnemyOverride(id) {
+  if (id === 'E02-bandit' || id === 'bandit') {
+    return {
+      id: 'E02-bandit',
+      file: 'assets/derivatives/adventure-diorama-20261208/E02-bandit.webp',
+      status: 'READY',
+      matteCheck: 'PASS',
+      width: 194,
+      height: 168,
+      anchor: [97, 158],
+      displayHeightAt1280: 38,
+      category: 'enemy',
+      creature: 'bandit',
+    };
+  }
+  return null;
+}
+
 export function readyAdventureAsset(id) {
   return manifestRows.find(row => row && row.id === id && row.status === 'READY' && row.matteCheck === 'PASS' && row.file) || null;
 }
@@ -155,7 +179,8 @@ export function spriteWorldHeight(displayHeightAt1280, source = ADVENTURE_SOURCE
 }
 
 export function spriteWorldSize(row, source = ADVENTURE_SOURCE) {
-  const height = spriteWorldHeight(row?.displayHeightAt1280 || DISPLAY_HEIGHT.resource, source);
+  const calibrated = displayHeightFor(row?.category, row?.creature || row?.id);
+  const height = spriteWorldHeight(calibrated, source);
   const aspect = row?.width > 0 && row?.height > 0 ? row.width / row.height : 0.85;
   return { width: height * aspect, height };
 }
@@ -319,7 +344,15 @@ export function heroCssHeight(viewportWidth, viewportHeight, source = ADVENTURE_
 }
 
 export function categoryBand(category, creature = null) {
-  if (category === 'enemy' && creature === 'wyvern') return SIZE_LADDER.wyvern;
+  const largeBeasts = [
+    'bear', 'golem', 'minotaur', 'yeti', 'griffin', 'treant',
+    'pegasus-knight', 'unicorn', 'wild-boar', 'sea-giant',
+    'frost-giant', 'fire-behemoth', 'naga',
+  ];
+  if (creature && largeBeasts.includes(creature)) return SIZE_LADDER.largeBeast;
+  if (creature === 'wyvern' || creature === 'hydra' || creature === 'basilisk') return SIZE_LADDER.wyvern;
+  if (creature?.startsWith('dragon-') || creature === 'dragon') return SIZE_LADDER.dragon;
+  if (category === 'enemy') return SIZE_LADDER.enemy;
   return SIZE_LADDER[category] || SIZE_LADDER.site;
 }
 
@@ -460,6 +493,81 @@ export function biomeForAdventureWorld(worldOrId) {
   if (/snow|tundra|frost|ice|alpine|astral/.test(raw)) return 'snow';
   if (/forest|fey|karst|wood|grove/.test(raw)) return 'forest';
   return 'plains';
+}
+
+const ADVENTURE_DIORAMA = 'assets/derivatives/adventure-diorama-20261208/';
+
+const TRAVELER_ASPECT = {
+  'H-mount-warhorse': 225 / 340,
+  'H-mount-stag': 269 / 340,
+  'H-mount-camel': 235 / 340,
+  'H-mount-swamp-strider': 311 / 340,
+  'H-mount-sea-steed': 224 / 340,
+  'H-hero-onfoot': 185 / 340,
+};
+
+const WORLD_MOUNT = {
+  grasslands: 'mount-warhorse',
+  'mesa-savanna': 'mount-warhorse',
+  'jade-karst': 'mount-warhorse',
+  underworld: 'mount-warhorse',
+  'blood-moon': 'mount-warhorse',
+  tundra: 'mount-stag',
+  'astral-peaks': 'mount-stag',
+  feywild: 'mount-stag',
+  'desert-volcano': 'mount-camel',
+  'haunted-marsh': 'mount-swamp-beast',
+  'sunken-jungle': 'mount-swamp-beast',
+  archipelago: 'mount-sea-steed',
+};
+
+export function mountForAdventureWorld(worldOrId) {
+  const id = typeof worldOrId === 'string' ? worldOrId : worldOrId?.id;
+  if (id && WORLD_MOUNT[id]) return WORLD_MOUNT[id];
+  return mountForBiome(biomeForAdventureWorld(worldOrId));
+}
+
+export function adventureTravelerFile(mountId, onFoot = false) {
+  const stem = onFoot ? 'H-hero-onfoot' : ({
+    'mount-warhorse': 'H-mount-warhorse',
+    'mount-stag': 'H-mount-stag',
+    'mount-camel': 'H-mount-camel',
+    'mount-swamp-beast': 'H-mount-swamp-strider',
+    'mount-sea-steed': 'H-mount-sea-steed',
+  }[mountId] || 'H-mount-warhorse');
+  return {
+    front: `${ADVENTURE_DIORAMA}${stem}-se.webp`,
+    back: `${ADVENTURE_DIORAMA}${stem}-ne.webp`,
+    aspect: TRAVELER_ASPECT[stem] || 0.84,
+  };
+}
+
+export function dioramaShrineOverride(assetId) {
+  if (assetId === 'H03-haunted-marsh-kno') {
+    return { file: `${ADVENTURE_DIORAMA}H03-haunted-marsh-kno.webp`, width: 301, height: 340, displayHeightAt1280: 66 };
+  }
+  if (assetId === 'H10-blood-moon-kno') {
+    return { file: `${ADVENTURE_DIORAMA}H10-blood-moon-kno.webp`, width: 301, height: 340, displayHeightAt1280: 66 };
+  }
+  if (assetId === 'H12-sunken-jungle-spell') {
+    return { file: `${ADVENTURE_DIORAMA}H12-sunken-jungle-spell.webp`, width: 340, height: 296, displayHeightAt1280: 66 };
+  }
+  return null;
+}
+
+export const GRASSLANDS_SHRINE_COVER = `${ADVENTURE_DIORAMA}grasslands-shrine-ground-v2.webp`;
+
+export function travelSurfaceFor(worldId, geometry, x, y) {
+  const cx = Math.floor(Number(x) || 0);
+  const cy = Math.floor(Number(y) || 0);
+  const listed = kind => (geometry?.terrainMasks?.[kind] || []).some(cell => cell[0] === cx && cell[1] === cy);
+  if (listed('lava')) return 'embers';
+  if (listed('water') || listed('bog')) return 'water';
+  const id = String(worldId || '');
+  if (/tundra|astral/.test(id)) return 'snow';
+  if (/desert|underworld|blood-moon/.test(id)) return 'embers';
+  if (/archipelago|marsh|jungle|sunken/.test(id)) return 'water';
+  return 'dust';
 }
 
 export function mountForBiome(biome) {
@@ -633,10 +741,12 @@ export function adventureSceneryProps(geo, worldId = '') {
   return props;
 }
 
-export function adventureAmbientEffects(geo, worldId = '', reducedMotion = false) {
+export function adventureAmbientEffects(geo, worldId = '', reducedMotion = false, regionDef = null) {
   if (!geo || reducedMotion) return [];
   const effects = [];
-  const isVolcanic = /volcanic|underworld|blood/i.test(String(worldId));
+  const id = String(worldId || '');
+  const isVolcanic = /volcanic|underworld|blood/i.test(id);
+  const shrineType = regionDef?.shrine?.type || 'skill';
   for (const site of geo.sites || []) {
     const [left, top, width, height] = site.rect || [0, 0, 1, 1];
     if (site.id === 'town' || site.id === 'mill') {
@@ -647,33 +757,149 @@ export function adventureAmbientEffects(geo, worldId = '', reducedMotion = false
         y: top + height * 0.18,
       });
     }
+    if (site.id === 'town' || site.id === 'outpost-fort' || site.id === 'hostile-fort') {
+      effects.push({
+        id: `ambient-torch-${site.id}`,
+        kind: 'torch-glow',
+        x: left + width * (site.id === 'town' ? 0.34 : 0.48),
+        y: top + height * 0.66,
+      });
+    }
     if (site.id === 'shrine') {
       effects.push({
         id: `ambient-sparkle-${site.id}`,
         kind: 'crystal-sparkle',
+        shrineType,
         x: left + width * 0.5,
-        y: top + height * 0.45,
+        y: top + height * 0.42,
       });
     }
   }
-  const blocked = geo.blocked || [];
-  for (let i = 0; i < blocked.length; i += 3) {
-    const [bx, by] = blocked[i];
-    effects.push({
-      id: `ambient-surface-${i}`,
-      kind: isVolcanic ? 'lava-glow' : 'water-shimmer',
-      x: bx + 0.5,
-      y: by + 0.5,
-    });
-    if (effects.length >= 8) break;
+  const waterCells = geo.terrainMasks?.water || [];
+  if (waterCells.length > 0) {
+    const step = Math.max(1, Math.floor(waterCells.length / 6));
+    for (let i = 0; i < waterCells.length && effects.length < 18; i += step) {
+      const [wx, wy] = waterCells[i];
+      effects.push({
+        id: `ambient-water-${i}`,
+        kind: isVolcanic ? 'lava-glow' : 'water-shimmer',
+        x: wx + 0.5,
+        y: wy + 0.5,
+      });
+    }
+    if (!isVolcanic && /grasslands|archipelago|jade-karst|sunken-jungle|feywild/i.test(id)) {
+      const midWater = waterCells[Math.floor(waterCells.length / 2)];
+      if (midWater) {
+        effects.push({
+          id: 'ambient-waterfall-0',
+          kind: 'waterfall-mist',
+          x: midWater[0] + 0.5,
+          y: midWater[1] + 0.4,
+        });
+      }
+    }
+  } else if (isVolcanic) {
+    const blocked = geo.blocked || [];
+    for (let i = 0; i < blocked.length && effects.length < 16; i += 4) {
+      const [bx, by] = blocked[i];
+      effects.push({
+        id: `ambient-lava-${i}`,
+        kind: 'lava-glow',
+        x: bx + 0.5,
+        y: by + 0.5,
+      });
+    }
   }
-  effects.push({
-    id: 'ambient-bird-0',
-    kind: 'bird',
-    x: Math.min((geo.cols || 16) - 2, 10.5),
-    y: 2.1,
-  });
+  if (!isVolcanic && id !== 'underworld') {
+    effects.push({
+      id: 'ambient-bird-0',
+      kind: 'bird',
+      x: Math.min((geo.cols || 16) - 2, 10.5),
+      y: 2.1,
+    });
+  }
   return effects;
+}
+
+export function stackCombatPower(stack, data = null) {
+  if (!stack || !(stack.count > 0)) return 0;
+  let hp = 14;
+  let dmin = 2;
+  let dmax = 4;
+  let atk = 4;
+  let def = 4;
+  if (data) {
+    const age = Number.isInteger(stack.age) ? stack.age : 0;
+    const rank = Number.isInteger(stack.rank) ? stack.rank : 0;
+    if (stack.kind === 'role' && data.ROLES?.[stack.type]) {
+      const role = data.ROLES[stack.type];
+      const scale = 1 + 0.55 * age;
+      hp = Math.round(role.hp * scale * (1 + 0.08 * rank));
+      dmin = Math.round(role.dmin * scale * (1 + 0.08 * rank));
+      dmax = Math.round(role.dmax * scale * (1 + 0.08 * rank));
+      atk = role.atk + 2 * age + rank;
+      def = role.def + 2 * age + rank;
+    } else {
+      const creature = data.CREATURES?.[stack.type] ?? data.NATURAL_ENEMIES?.[stack.type];
+      if (creature) {
+        const scale = 1 + 0.3 * age;
+        hp = Math.round(creature.hp * scale * (1 + 0.08 * rank));
+        dmin = Math.round(creature.dmin * scale * (1 + 0.08 * rank));
+        dmax = Math.round(creature.dmax * scale * (1 + 0.08 * rank));
+        atk = creature.atk + age + rank;
+        def = creature.def + age + rank;
+      }
+    }
+  }
+  return stack.count * ((dmin + dmax) * 0.5 + hp * 0.25) * (1 + 0.04 * (atk + def));
+}
+
+export function guardDangerAssessment(army = [], guardPack = null, data = null, threatLevel = 1) {
+  const playerPower = (Array.isArray(army) ? army : []).reduce((sum, s) => sum + stackCombatPower(s, data), 0);
+  const enemyStacks = Array.isArray(guardPack?.stacks) ? guardPack.stacks : [];
+  const enemyPower = enemyStacks.length
+    ? enemyStacks.reduce((sum, s) => sum + stackCombatPower(s, data), 0)
+    : Math.max(1, Number(threatLevel) || 1) * 65;
+  const ratio = playerPower > 0 ? enemyPower / playerPower : 99;
+  if (ratio < 0.65) return { label: 'Low', tone: '#4ade80', ratio };
+  if (ratio < 1.15) return { label: 'Moderate', tone: '#fbbf24', ratio };
+  if (ratio < 1.75) return { label: 'High', tone: '#fb923c', ratio };
+  return { label: 'Deadly', tone: '#f87171', ratio };
+}
+
+export function sampleRouteChevrons(points, projectFn, spacingPx = 22, marginStartPx = 16, marginEndPx = 22) {
+  if (!Array.isArray(points) || points.length < 2 || typeof projectFn !== 'function') return [];
+  const substeps = Math.max(24, (points.length - 1) * 14);
+  const dense = [];
+  let totalLen = 0;
+  for (let i = 0; i <= substeps; i += 1) {
+    const sample = travelSample(points, i / substeps);
+    const pt = projectFn([sample.x, sample.y]);
+    if (i > 0) {
+      const prev = dense[dense.length - 1];
+      totalLen += Math.hypot(pt[0] - prev.x, pt[1] - prev.y);
+    }
+    dense.push({ x: pt[0], y: pt[1], dist: totalLen });
+  }
+  if (totalLen <= marginStartPx + marginEndPx * 0.5) return [];
+  const out = [];
+  const step = Math.max(10, Number(spacingPx) || 22);
+  let cursor = marginStartPx;
+  const endLimit = totalLen - marginEndPx;
+  let segIdx = 0;
+  while (cursor <= endLimit) {
+    while (segIdx < dense.length - 2 && dense[segIdx + 1].dist < cursor) segIdx += 1;
+    const a = dense[segIdx];
+    const b = dense[segIdx + 1];
+    const segLen = b.dist - a.dist;
+    const t = segLen > 1e-6 ? (cursor - a.dist) / segLen : 0;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    const angleDeg = Math.atan2(b.y - a.y, b.x - a.x) * (180 / Math.PI);
+    out.push({ x, y, angleDeg, dist: cursor });
+    cursor += step;
+  }
+  return out;
 }
 
 export function permanentHeroLabel() {
@@ -712,8 +938,15 @@ export function assetIdForSite(siteId, worldId) {
 }
 
 export function displayHeightFor(category, creature = null) {
-  if (category === 'enemy' && (creature === 'wyvern' || creature?.startsWith('dragon-'))) return DISPLAY_HEIGHT.dragon || 86;
-  if (category === 'enemy' && creature === 'wyvern') return DISPLAY_HEIGHT.wyvern;
+  const largeBeasts = [
+    'bear', 'golem', 'minotaur', 'yeti', 'griffin', 'treant',
+    'pegasus-knight', 'unicorn', 'wild-boar', 'sea-giant',
+    'frost-giant', 'fire-behemoth', 'naga',
+  ];
+  if (creature && largeBeasts.includes(creature)) return DISPLAY_HEIGHT.largeBeast || 46;
+  if (creature === 'wyvern' || creature === 'hydra' || creature === 'basilisk') return DISPLAY_HEIGHT.wyvern || 58;
+  if (creature?.startsWith('dragon-') || creature === 'dragon') return DISPLAY_HEIGHT.dragon || 66;
+  if (category === 'enemy') return DISPLAY_HEIGHT.enemy || 38;
   return DISPLAY_HEIGHT[category] ?? DISPLAY_HEIGHT.resource;
 }
 
@@ -724,4 +957,41 @@ export function usefulMapFraction(source, viewportWidth, viewportHeight, point) 
   const fraction = (viewW * viewH) / (source[0] * source[1]);
   const edges = scale >= viewportWidth / source[0] - 1e-9 && scale >= viewportHeight / source[1] - 1e-9;
   return { fraction, edgesCovered: edges, viewW, viewH, scale, point: point || null };
+}
+
+export function describeBlockedCell(geo, x, y) {
+  if (geo?.terrainMasks) {
+    if (geo.terrainMasks.water?.some(p => p[0] === x && p[1] === y)) return 'Deep water · impassable';
+    if ((geo.terrainMasks.cliffs || geo.terrainMasks.cliff)?.some(p => p[0] === x && p[1] === y)) return 'Sheer cliff · impassable';
+    if (geo.terrainMasks.lava?.some(p => p[0] === x && p[1] === y)) return 'Molten lava · impassable';
+    if (geo.terrainMasks.bog?.some(p => p[0] === x && p[1] === y)) return 'Deep bog · impassable';
+    if ((geo.terrainMasks.obstacles || geo.obstacles)?.some(p => p[0] === x && p[1] === y)) return 'Dense obstacle · impassable';
+  }
+  if (geo?.obstacles?.some(p => p[0] === x && p[1] === y)) return 'Dense obstacle · impassable';
+  const site = geo?.sites?.find(s => {
+    const [sx, sy, sw, sh] = s.rect;
+    return x >= sx && x < sx + sw && y >= sy && y < sy + sh;
+  });
+  if (site) {
+    const title = SITE_TITLES[site.id] || 'Site';
+    return `${title} · impassable structure`;
+  }
+  return 'Blocked terrain';
+}
+
+export function formatEncounterPackSummary(guardPack, data = null, maxItems = 6) {
+  const stacks = Array.isArray(guardPack?.stacks) ? guardPack.stacks.filter(s => s && (s.count ?? 0) > 0) : [];
+  if (!stacks.length) return { text: '', totalUnits: 0, items: [] };
+  const items = stacks.map(stack => {
+    const type = String(stack.type || 'creature');
+    const name = stack.kind === 'role'
+      ? (data?.ROLES?.[type]?.names?.[stack.age ?? 0] || data?.ROLES?.[type]?.n || type)
+      : (data?.CREATURES?.[type]?.n || data?.NATURAL_ENEMIES?.[type]?.n || type.replace(/-/g, ' '));
+    const count = Number(stack.count) || 0;
+    return { type, name, count, rank: stack.rank ?? 0 };
+  });
+  const totalUnits = items.reduce((sum, item) => sum + item.count, 0);
+  const shown = items.slice(0, maxItems).map(item => `${item.count} ${item.name}`);
+  const extra = items.length > maxItems ? `, +${items.length - maxItems} more` : '';
+  return { text: `${shown.join(', ')}${extra}`, totalUnits, items };
 }

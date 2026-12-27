@@ -27,7 +27,7 @@ export function spellAvailability({ spells = 0, castThisRound = false, mana = nu
     return {
       enabled: true,
       reason: 'available',
-      detail: `${spells} ${spells === 1 ? 'cast' : 'casts'} · 1/round`,
+      detail: `${spells} ${spells === 1 ? 'spell' : 'spells'} ready · 1/round`,
     };
   }
   if (castThisRound) {
@@ -90,8 +90,9 @@ export function battleSpellAvailability(battle, spellsDict = {}) {
       }
     }
   }
+  const readySpells = new Set(offers.map(item => item.spellId)).size;
   const state = spellAvailability({
-    spells: offers.length,
+    spells: readySpells,
     castThisRound,
     mana,
     minSpellMana,
@@ -100,11 +101,25 @@ export function battleSpellAvailability(battle, spellsDict = {}) {
   return {
     ...state,
     offers,
+    readySpells,
     knownSpells,
     minSpellMana,
     mana,
     castThisRound,
   };
+}
+
+export function spellEffectSummary(spellId, power = 0) {
+  const pow = Number.isFinite(power) ? power : 0;
+  if (spellId === 'arrow') return `Deals ${Math.round(10 + 10 * pow)} dmg`;
+  if (spellId === 'bolt') return `Deals ${Math.round(10 + 25 * pow)} dmg`;
+  if (spellId === 'fireball') return `Deals ${Math.round(10 + 20 * pow)} AoE dmg`;
+  if (spellId === 'cure') return `Heals ${Math.round(10 + 10 * pow)} HP`;
+  if (spellId === 'resurrect') return `Restores ${Math.round(50 * pow)} HP`;
+  if (spellId === 'bless') return `Max dmg (${Math.floor(pow) + 1} turns)`;
+  if (spellId === 'haste') return '+3 Speed (3 rounds)';
+  if (spellId === 'slow') return '-3 Speed (3 rounds)';
+  return '';
 }
 
 export function tacticalHeroPlaqueCopy({ className = 'Hero', classTitle = null, level = 1, xp = 0, stats = { atk: 0, def: 0, pow: 0, kno: 0 }, mana = null, morale = 0 } = {}) {
@@ -237,8 +252,8 @@ export function acceptMapActivation({ armed, released, intent, legal }) {
     const ok = legal.moves.some(cell => cell[0] === armed.cell[0] && cell[1] === armed.cell[1]);
     return ok ? { action: 'move', to: [armed.cell[0], armed.cell[1]] } : null;
   }
-  if (armed.kind === 'melee' && intent === 'melee' && legal.melee.includes(armed.id)) return { action: 'melee', targetId: armed.id };
-  if (armed.kind === 'shoot' && intent === 'shoot' && legal.ranged.includes(armed.id)) return { action: 'strike', targetId: armed.id };
+  if (armed.kind === 'melee' && (intent === 'melee' || intent === 'move') && legal.melee.includes(armed.id)) return { action: 'melee', targetId: armed.id };
+  if (armed.kind === 'shoot' && (intent === 'shoot' || intent === 'move') && legal.ranged.includes(armed.id)) return { action: 'strike', targetId: armed.id };
   return null;
 }
 
@@ -252,7 +267,7 @@ export const VAST_TACTICAL_GEOMETRY = Object.freeze({
   cols: 18,
   rows: 12,
   sourceSize: [1376, 768],
-  worldToSource: [58, -3, 10, 39, 106, 172],
+  worldToSource: [68, 0, 0, 44, 76, 120],
 });
 
 const ARENA_BACKDROPS = Object.freeze({
@@ -375,4 +390,60 @@ export function flyerArcPath(fromPt, toPt) {
   const c2x = x1 + (x2 - x1) * 0.7;
   const c2y = Math.min(y1, y2) - lift * 0.92;
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+
+/**
+ * Partition tactical deployment formations into fielded allies, opponents, and unfielded reserves.
+ */
+export function deploymentRosterState(battle, campaignArmy = []) {
+  const deployment = battle?.deployment || null;
+  const placedIds = new Set(deployment?.placedIds || []);
+  const movableIds = new Set(deployment?.movableIds || []);
+  const living = (battle?.stacks || []).filter(item => item && !item.dead && item.count > 0);
+  const fieldedAllies = living.filter(item => item.side === 'p');
+  const opponents = living.filter(item => item.side === 'e');
+  const fieldedKeys = new Set();
+  for (const stack of fieldedAllies) {
+    if (stack.campaignId) fieldedKeys.add(stack.campaignId);
+    if (stack.sourceId) fieldedKeys.add(stack.sourceId);
+    if (typeof stack.id === 'string') {
+      fieldedKeys.add(stack.id);
+      if (stack.id.startsWith('sk-p-')) fieldedKeys.add(stack.id.slice(5));
+    }
+  }
+  const armyList = Array.isArray(campaignArmy) ? campaignArmy.filter(item => item && item.count > 0) : [];
+  const armyById = new Map(armyList.map(item => [item.id, item]));
+  const reserves = [];
+  const seenReserveKeys = new Set();
+  const addReserve = item => {
+    if (!item || item.dead || (item.count != null && item.count <= 0)) return;
+    const key = item.sourceId || item.campaignId || item.id;
+    if (!key || fieldedKeys.has(key) || fieldedKeys.has(item.id) || seenReserveKeys.has(key) || seenReserveKeys.has(item.id)) return;
+    seenReserveKeys.add(key);
+    if (item.id) seenReserveKeys.add(item.id);
+    reserves.push(item);
+  };
+  if (Array.isArray(battle?.reserves) && battle.reserves.length) {
+    for (const reserve of battle.reserves) addReserve(reserve);
+  }
+  for (const id of battle?.unfielded || []) {
+    if (!id || seenReserveKeys.has(id) || fieldedKeys.has(id)) continue;
+    const match = armyById.get(id);
+    if (match) addReserve(match);
+  }
+  if (battle?.practice !== 'challenge' && !Array.isArray(battle?.reserves)) {
+    for (const stack of armyList) addReserve(stack);
+  }
+  const totalMovable = movableIds.size;
+  const placedCount = [...movableIds].filter(id => placedIds.has(id)).length;
+  return {
+    placedIds,
+    movableIds,
+    fieldedAllies,
+    opponents,
+    reserves,
+    placedCount,
+    totalMovable,
+    allPlaced: totalMovable > 0 && placedCount === totalMovable,
+  };
 }

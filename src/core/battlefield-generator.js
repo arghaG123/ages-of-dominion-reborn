@@ -8,8 +8,8 @@ export const VALID_WEATHERS = ['clear', 'rain', 'fog', 'storm', 'blizz', 'sand',
 export const VALID_ARENA_TYPES = ['open-field', 'river-crossing', 'citadel-siege', 'mountain-pass'];
 
 export const DEFAULT_ALLIED_8_ANCHORS = [
-  [1, 2], [1, 4], [1, 6], [1, 8],
-  [2, 3], [2, 5], [2, 7], [2, 9],
+  [0, 1], [0, 2], [0, 4], [0, 5],
+  [0, 6], [0, 7], [0, 9], [0, 10],
 ];
 
 export const DEFAULT_ENEMY_8_ANCHORS = [
@@ -419,6 +419,14 @@ export function generateBattlefieldArena(context) {
         if (tryPlaceObstacle(cx, cy)) break;
       }
     }
+  }
+
+  let col0Clear = 0;
+  for (let y = 0; y < rows; y += 1) {
+    if (!impassable.has(cellKey(0, y))) col0Clear += 1;
+  }
+  if (col0Clear < 8) {
+    throw new Error(`Arena column 0 clear capacity (${col0Clear}) is below 8`);
   }
 
   const arena = {

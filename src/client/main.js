@@ -1,4 +1,5 @@
 import { resolveAssetUrl } from './asset-url.js';
+import { GAME_UI_ICON_FILES, gameIcon, gameIconElement } from './game-icons.js';
 import data from '../data/reference-data.json' with { type: 'json' };
 import contract from '../data/implementation-contract.json' with { type: 'json' };
 import selection from '../data/reviewed-source-selection.json' with { type: 'json' };
@@ -10,39 +11,39 @@ import gearIcons from '../data/gear-icons-20261007.json' with { type: 'json' };
 import consumerCatalog from '../data/consumer-catalog-20261007.json' with { type: 'json' };
 import { SITE_TITLES, discoveredSite, adventureCellSeen, adventureMinimap, visibleAdventureAnchors, adventureTravelerMode, adventureAnchorLabelOverlapsTraveler, availableDwellingTypes, rosterSelection, canConfirmRoute, settlementStarted, shouldShowResumeNote, tutorialCueText, tutorialAnchorChoice, labelPositions, heroSkillStateCopy, defenseSummary, damagedSaveRecoveryCopy } from './screen-presentation.js';
 import { kingdomPainting, plotPresentation, tutorialBuildSiteId, wallHostAttrs } from './kingdom-view.js';
-import { plotProduction, constructionDurationMs, formatConstructionDuration } from './kingdom-production.js';
+import { plotProduction, constructionDurationMs, formatConstructionDuration, kingdomSiteLabel, buildingBenefitSummary, affordabilityDetail } from './kingdom-production.js';
 import { resourceChipLabel } from './resource-bar.js';
 import { campaignMapImage, isIntegratedAdventureMap } from './adventure-map-source.js';
 import { dwellingRecruitLabel, travelCommitAction } from './adventure-travel-presentation.js';
 import { crossingPresentation, routeWithCurrentCell, shouldAutoCloseCrossingPanel } from './adventure-crossing-presentation.js';
-import { defenseWaveLabel } from './defense-wave-presentation.js';
+import { defenseBlastStatus, defenseWaveLabel, defenseWaveProgress, shouldAutoPauseDefense } from './defense-wave-presentation.js';
 
-import { newCampaign, command, advanceReported, advanceActiveDefense, formatResume, cost, rates, heroStats, manaMax, dailyMoves, gateHp, questReady, stackTitle, getRegionDefinition, regionExitUnlocked, adventureJourneyComplete, adventureLeadCreature, DEFAULT_ADVENTURE_WORLD_ID } from '../core/campaign.js';
-import { activeStackId, calculateFirstAidRecovery, hasLineOfSight, legalDeploymentCells, legalTargets, meleeCommand } from '../core/battle.js';
+import { HERO_BANNERS, newCampaign, command, advanceReported, advanceActiveDefense, effectiveClockNow, formatResume, cost, rates, heroStats, manaMax, dailyMoves, gateHp, questReady, stackTitle, getRegionDefinition, regionExitUnlocked, adventureJourneyComplete, adventureLeadCreature, DEFAULT_ADVENTURE_WORLD_ID } from '../core/campaign.js';
+import { activeStackId, calculateFirstAidRecovery, chebyshev, hasLineOfSight, isLongRangeShot, legalDeploymentCells, legalTargets, meleeApproaches, meleeCommand, shootRange } from '../core/battle.js';
 import { SAVE_KEY, encode, decode, IndexedDBStorageAdapter } from '../core/save.js';
 import { SaveQueue } from '../core/save-queue.js';
 import { saveButtonFeedback } from './save-feedback.js';
 import { camera, coverCamera, adventureCamera, wheelZoomAdventureCamera, lerpAdventureCameraCenter, minimapViewportFrustum, inverse, project, kingdomFocusBounds, targetSourceSize, wideBoardCamera, worldViewportWidth } from './projection.js';
-import { defenseMarkers, defensePreparationMarkers } from '../core/defense.js';
-import { attackerPlate, beginActorFrame, creaturePlate, drawActor, drawMount, drawPlate, plateForStack, projectilePlate, setWorldCssScale, towerPlate, troopPlate } from './actor.js';
+import { defenseMarkers, defensePreparationMarkers, settleDefenseParticipants } from '../core/defense.js';
+import { attackerPlate, beginActorFrame, clipAngles, creaturePlate, drawActor, drawAdventureTraveler, drawMount, drawPlate, paintWornSlots, plateForStack, plateOffset, projectilePlate, setWorldCssScale, towerPlate, troopPlate } from './actor.js';
 import { drawBoundActor } from './anatomy.js';
 import { pendingPortrait, portraitCard } from './portraits.js';
 import { armyRankStars, armyRosterCapacity, heroFocus, heroStage, KINGDOM_PAD_PRESENTATION } from './presentation.js';
-import { drawHeroRoom, heroBody, kitEra, selectGearIcon, wornWeaponArt, forgeWeaponPreviewArt, forgeWeaponPreviewPose } from './hero-room.js';
+import { bodyJoints, drawHeroRoom, heroBody, kitEra, selectGearIcon, wornPayload, wornWeaponArt, forgeWeaponPreviewArt, forgeWeaponPreviewPose } from './hero-room.js';
 import { storyHeaderTitle, storyScreen, storyChamberLine } from './story-view.js';
 import { armedChoice, parseChallenge } from './choices.js';
-import { VAST_TACTICAL_GEOMETRY, acceptMapActivation, battalionFormationOffsets, battleSpellAvailability, defaultIntent, fireballAoECells, flyerArcPath, intentSentence, keepIntent, modeRows, moveLabel, primaryModeRows, rangedTrajectoryArc, retreatBlocksBackground, retreatFocusTarget, retreatNotice, secondaryModeRows, spellLabel, stackCaption, strikeLabel, tacticalArenaBackdrop, tacticalBoardGeometry, tacticalHeroPlaqueCopy, viewDuringRetreat } from './tactical-ui.js';
-import { footAwareVisibleBox, visibleBox } from './visible-size.js';
+import { VAST_TACTICAL_GEOMETRY, acceptMapActivation, battalionFormationOffsets, battleSpellAvailability, defaultIntent, deploymentRosterState, fireballAoECells, flyerArcPath, intentSentence, keepIntent, modeRows, moveLabel, primaryModeRows, rangedTrajectoryArc, retreatBlocksBackground, retreatFocusTarget, retreatNotice, secondaryModeRows, spellEffectSummary, spellLabel, stackCaption, strikeLabel, tacticalArenaBackdrop, tacticalBoardGeometry, tacticalHeroPlaqueCopy, viewDuringRetreat } from './tactical-ui.js';
+import { footAwareVisibleBox, showcaseSpriteMetrics, visibleBox } from './visible-size.js';
 import adventureObjectManifest from '../../assets/derivatives/adventure-map-objects-20261025/manifest.json' with { type: 'json' };
-import { adventureAmbientEffects, adventureAnchorLabel, adventureGroundDetails, adventureTravelMotion, paintAdventureSites, appendFeatheredContactShadow, assetIdForCreature, assetIdForSite, bindAdventureManifest, biomeForAdventureWorld, contactShadowAttrs, depthComesAfter, displayHeightFor, exitPassageState, heroFigureScale, heroLocalHeight, hitRectangle, mountForBiome, permanentHeroLabel, readyAdventureAsset, resolveGuardThreatLevel, rowDepthScale, segmentAdventureRoute, spriteWorldSize } from './adventure-presentation.js';
+import { adventureAmbientEffects, adventureAnchorLabel, adventureGroundDetails, adventureTravelMotion, paintAdventureSites, appendFeatheredContactShadow, assetIdForCreature, assetIdForSite, bindAdventureManifest, biomeForAdventureWorld, contactShadowAttrs, depthComesAfter, describeBlockedCell, displayHeightFor, dioramaEnemyOverride, dioramaShrineOverride, exitPassageState, formatEncounterPackSummary, GRASSLANDS_SHRINE_COVER, guardDangerAssessment, HERO_DISPLAY_HEIGHT, HERO_ONFOOT_DISPLAY_HEIGHT, heroFigureScale, heroLocalHeight, hitRectangle, mountForAdventureWorld, permanentHeroLabel, readyAdventureAsset, resolveGuardThreatLevel, rowDepthScale, sampleRouteChevrons, segmentAdventureRoute, spriteWorldSize, travelSurfaceFor } from './adventure-presentation.js';
 bindAdventureManifest(adventureObjectManifest);
 import { createFrameClock, heroTravelEase, travelProgress, travelSample } from './motion.js';
 import { render as renderAdventureFx } from './adventure-fx.js';
-import { rewardForAction, setTravelTrail, shroudCovers, syncAmbientEffects, syncCanvasSize, syncRewardSpark, syncVisitedShroud } from './adventure-fx.js';
+import { clearAdventureFx, hideAdventureFx, rewardForAction, setTravelSurface, setTravelTrail, shroudCovers, syncAmbientEffects, syncCanvasSize, syncRewardSpark, syncVisitedShroud } from './adventure-fx.js';
 import { activeCommittedFeedback, committedBattleEvents, motionFor } from './committed-motion.js';
 import { applySettings, arm, blip, guardWarning, hoofTick, nextSuspended, pickupSound, resumeAudio, shrineSound, suspendAudio } from './audio.js';
-import { SKILL_IDS, GEAR_SLOTS, RIVALS, agePrice, forgeOffer, gearBonus, marketQuote, recruitCost, spellEffect, towerPurchaseCost } from '../core/rules.js';
-import { dwellingCost, dwellingPool, unitStats } from '../core/mechanics.js';
+import { AGE_MILESTONES, SKILL_IDS, GEAR_SLOTS, RIVALS, agePrice, forgeOffer, gearBonus, marketQuote, recruitCost, spellEffect, stackReinforceCost, towerPurchaseCost } from '../core/rules.js';
+import { dwellingCost, dwellingPool, previewStrike, unitStats } from '../core/mechanics.js';
 import { adventureGeometryForWorld, adventureMap, isOpen, routeTo, stepCost } from '../core/navigation.js';
 import { challengeDescriptor, validateDescriptor, encodeChallengeCode, decodeChallengeCode, challengeResult } from '../core/challenge.js';
 
@@ -60,6 +61,7 @@ const blocked = {
   loot: 'Offers stay with this save.'
 };
 const primaryNav = ['kingdom', 'adventure', 'hero', 'army', 'war'];
+const primaryNavIcons = {};
 const menuDestinations = [['forge', 'Forge'], ['market', 'Market'], ['story', 'Story'], ['settings', 'Settings'], ['help', 'Help'], ['home', 'Campaign & saves']];
 const TITLE_BACKDROP = 'assets/production/production-11-20261003/images/30-supporting-title.png';
 const CHAPTER_BACKDROPS = [
@@ -108,6 +110,7 @@ const ADVENTURE_GUARD_ART = {
   'guard-cache': 'assets/derivatives/adventure-world-objects-generated-20261020/enemies/wild-pack-v1.png',
 };
 const ACTION_ART = {
+  attack: 'assets/delivery/stone-starter-20261003/derivatives/v4-ui/skill-offense.png',
   melee: 'assets/delivery/stone-starter-20261003/derivatives/v4-ui/skill-offense.png',
   shoot: 'assets/derivatives/image-residual-executor-20261007/environment/icons/skills/skill-archery.png',
   defend: 'assets/derivatives/image-residual-executor-20261007/environment/icons/skills/skill-armorer.png',
@@ -130,6 +133,14 @@ const RIVAL_PORTRAITS = {
   'Bran the Relentless': 'assets/derivatives/portraits/rival-bran-the-relentless.png',
   'Thalric Ash-Bane': 'assets/derivatives/portraits/rival-thalric-ash-bane.png',
   'Karn Blood-Tide': 'assets/derivatives/portraits/rival-karn-blood-tide.png',
+};
+const RIVAL_TRAITS = {
+  'Varek Iron-Eye': 'Disciplined strategist of the High Council',
+  'Soren the Unforgiving': 'Relentless warden who never yields ground',
+  'Malakor the Flayed': 'Ruin-forged warlord of ash and dread',
+  'Bran the Relentless': 'Siege-breaker of the northern marches',
+  'Thalric Ash-Bane': 'Cinder-born duelist of scorched oath',
+  'Karn Blood-Tide': 'Raider chieftain of the crimson coast',
 };
 const navGlyphs = {
   kingdom: 'M3 21 V9 L6 9 V12 H8 V7 L12 3 L16 7 V12 H18 V9 L21 9 V21 H14.5 V15 H9.5 V21 Z M10.5 9 H13.5 V12 H10.5 Z',
@@ -209,7 +220,7 @@ function freshCampaign(worldId = campaignWorldSelection) {
   next.id = `campaign-${crypto.randomUUID()}`;
   return next;
 }
-let state = initial.state, selected = '', suspended = false, timer, frameClock, resumeNote = '', clip = 'idle', opponentRender = false, saveFault = '';
+let state = initial.state, selected = '', suspended = false, timer, durableAt = 0, uiAt = 0, frameClock, resumeNote = '', clip = 'idle', opponentRender = false, saveFault = '';
 let campaignWorldSelection = state?.adventureWorldId || adventureWorlds[0].id;
 let frameFit = { width: 1, height: 1, fit: { scale: 1, offset: [0, 0] } };
 let armed = null;
@@ -225,14 +236,15 @@ let liveHeroWorldY = 0;
 let adventureFollowArrival = 0;
 let liveHeroMatrix = null;
 let liveHeroTranslate = null;
+let liveHeroNode = null;
 let liveHoofRot0 = null;
 let liveHoofRot1 = null;
 let liveHoofRot2 = null;
 let liveHoofRot3 = null;
 let liveMountBounce = null;
-const fxAmbientXs = new Float64Array(24);
-const fxAmbientYs = new Float64Array(24);
-const fxAmbientKinds = new Uint8Array(24);
+const fxAmbientXs = new Float64Array(36);
+const fxAmbientYs = new Float64Array(36);
+const fxAmbientKinds = new Uint8Array(36);
 let staticStampReady = false;
 let staticId = '';
 let staticWorld = '';
@@ -252,12 +264,15 @@ let adventureCameraRaf = 0;
 const adventurePointers = new Map();
 let adventureGesture = null;
 let travelPreview = null;
+let dismissedHostileKey = null;
+let requestedSiteEventKey = null;
 let worldReward = null;
 const resourcePulseAt = { food: 0, wood: 0, stone: 0, gold: 0 };
 let hoveredAdventureAnchor = null;
 let adventurePanelRequested = false;
 let adventureCampOpen = false;
 let adventurePlacesOpen = false;
+let adventureCompactHudOpen = false;
 let forgeSlot = 'weapon';
 let forgePreview = null;
 let tacticalIntent = null;
@@ -265,6 +280,7 @@ let tacticalBattleId = null;
 let selectedSpellId = null;
 let hoveredSpellCell = null;
 let deploymentSelection = null;
+let deploymentReserveSelection = null;
 let attackModeMenuOpen = false;
 let retreatArmed = false;
 let retreatRestorePending = false;
@@ -296,14 +312,18 @@ let battleEvents = [];
 let pendingBuild = null;
 let buildInvoker = '';
 const auditMode = new URLSearchParams(location.search).has('audit');
-let challengeDraft = { seed: '123456789', code: 'valley-1', error: '', copy: '' };
+let challengeDraft = { seed: '123456789', code: 'valley-1', importCode: '', error: '', copy: '', copyStatus: '' };
+let challengeCopyToken = 0;
 let blastAim = false;
 let defensePad = '';
 let defenseTowerId = null;
+let defenseSelectedPiece = null;
 let defensePlan = 'siege';
+let recentDefenseBlast = null;
 let view = initial.status === 'VALID' && screens.includes(initial.view) ? (initial.view === 'home' || isResumableView(initial.view) ? initial.view : 'home') : initial.status === 'VALID' ? 'kingdom' : 'home';
 let lastRenderedView = null;
 let lastPanelContentKey = '';
+const costButtonRegistry = new WeakMap();
 
 const slotName = { helm: 'Helm', weapon: 'Weapon', offhand: 'Offhand', armor: 'Armor', boots: 'Boots', accessory: 'Accessory' };
 const say = text => { $('message').textContent = text; };
@@ -356,10 +376,15 @@ async function replaceLive(next, nextView, success) {
     await work;
     state = decode(raw, data);
     battleEvents = [];
+    valleyEntered = Boolean(state?.story?.flags?.enteredValley);
+    selectedHeroSlot = null;
+    heroDetailTab = 'skills';
     initial = { ...initial, status: 'VALID', head: saveQueue.head, state, error: undefined, raw: undefined };
     resumeNote = '';
     view = nextView;
     lastSavedView = nextView;
+    durableAt = 0;
+    uiAt = 0;
     replacementPending = false;
     updateSaveFeedback();
     installLifecycle();
@@ -377,7 +402,8 @@ async function replaceLive(next, nextView, success) {
 }
 function catchUp(now, announce) {
   if (!state) return;
-  const step = advanceReported(state, now, data);
+  const effNow = effectiveClockNow(now, state);
+  const step = advanceReported(state, effNow, data);
   state = step.state;
   if (announce) {
     const text = formatResume(step.report);
@@ -409,13 +435,17 @@ function act(type, payload) {
   try {
     const before = state;
     const actionId = crypto.randomUUID();
-    state = command(state, { id: actionId, type, payload }, Date.now(), data);
+    state = command(state, { id: actionId, type, payload }, effectiveClockNow(Date.now(), state), data);
     $('notification').hidden = true;
     if (settlementStarted(before, state)) setPanel(false);
     if (type === 'SETTLE_BATTLE') { view = (before.adventure?.pendingEncounter?.id === before.battle?.encounterId || before.battle?.adventureCell) ? 'adventure' : 'war'; setPanel(false); }
     if (type === 'CANCEL_BATTLE_SETUP') { view = before.battle?.adventureCell ? 'adventure' : 'war'; setPanel(false); }
-    if (type === 'SETTLE_DEFENSE') { view = before.defense?.adventureOrigin ? 'adventure' : before.defense?.practice === 'endless' ? 'war' : 'kingdom'; setPanel(false); }
-    if (type === 'START_ADVENTURE_DEFENSE') { view = 'defense'; setPanel(false); }
+    if (type === 'SETTLE_DEFENSE') { view = before.defense?.adventureOrigin ? 'adventure' : before.defense?.practice === 'endless' ? 'war' : 'kingdom'; setPanel(false); recentDefenseBlast = null; }
+    if (type === 'START_ADVENTURE_DEFENSE') { view = 'defense'; setPanel(false); recentDefenseBlast = null; }
+    if (['MOVE', 'TRAVEL_REGION', 'ENTER_ADVENTURE', 'RETURN_TOWN', 'END_DAY', 'START_ADVENTURE_DEFENSE'].includes(type)) dismissedHostileKey = null;
+    if (type === 'DEFENSE_CAST' && Number.isFinite(payload?.x) && Number.isFinite(payload?.y)) {
+      recentDefenseBlast = { x: payload.x, y: payload.y, at: animTime() };
+    }
     const events = committedBattleEvents(before?.battle, state?.battle, actionId, motionTime);
     if (!state?.battle || before?.battle?.id !== state?.battle?.id) {
       battleEvents = [];
@@ -445,9 +475,9 @@ function act(type, payload) {
     $('notification').hidden = false;
   }
 }
-function startAdventureDefense(siteId = 'town') {
-  if (!act('START_ADVENTURE_DEFENSE', { siteId })) return;
-  act('DEFENSE', { paused: true, dt: 0 });
+function startAdventureDefense(siteId = 'town', mode = null) {
+  if (!act('START_ADVENTURE_DEFENSE', mode ? { siteId, mode } : { siteId })) return;
+  if (state?.defense?.status === 'ACTIVE') act('DEFENSE', { paused: true, dt: 0 });
   view = 'defense';
   render();
 }
@@ -469,8 +499,18 @@ function flushLabels() {
   const labelBounds = host.getBoundingClientRect();
   const avoidRects = [];
   if (view === 'adventure') {
-    for (const selector of ['#nav', '#scene-ui', '.adventure-hero-panel', '.adventure-camera-controls', '.adventure-quick-access', '#adventure-minimap']) {
+    for (const selector of ['.adventure-radial-hud', '#nav', '#scene-ui', '.adventure-hero-panel', '.adventure-camera-controls', '.adventure-quick-access', '#adventure-minimap', 'header', '#dock', 'button.adventure-edge-pill', 'button.adventure-route-pill', '.adventure-edge-card']) {
       const bounds = document.querySelector(selector)?.getBoundingClientRect();
+      if (!bounds || bounds.width <= 0 || bounds.height <= 0) continue;
+      avoidRects.push({
+        left: bounds.left - labelBounds.left, top: bounds.top - labelBounds.top,
+        right: bounds.right - labelBounds.left, bottom: bounds.bottom - labelBounds.top,
+      });
+    }
+  } else if (view === 'tactical') {
+    const tacticalAvoid = ['.tactical-hero-plaque', '.tactical-round-badge', '.tactical-spell-cancel-pill', '#scene-ui', '#dock', '#panel.open', 'header'];
+    for (const sel of tacticalAvoid) {
+      const bounds = document.querySelector(sel)?.getBoundingClientRect();
       if (!bounds || bounds.width <= 0 || bounds.height <= 0) continue;
       avoidRects.push({
         left: bounds.left - labelBounds.left, top: bounds.top - labelBounds.top,
@@ -479,12 +519,18 @@ function flushLabels() {
     }
   }
   const rows = labelQueue.map((row, index) => {
-    const safeBottom = row.safeBottom ?? (view === 'adventure' && frameFit.height > 100 ? frameFit.height - 125 : undefined);
+    const safeBottom = row.safeBottom ?? (view === 'adventure' && frameFit.height > 100
+      ? frameFit.height - 125
+      : view === 'tactical' && frameFit.height > 120
+        ? frameFit.height - 86
+        : undefined);
+    const safeTop = row.safeTop ?? (view === 'tactical' ? 56 : undefined);
     return {
       ...row,
       key: index,
       x: fit.offset[0] + row.x * fit.scale,
       y: fit.offset[1] + row.y * fit.scale,
+      ...(safeTop == null ? {} : { safeTop }),
       ...(safeBottom == null ? {} : { safeBottom }),
       ...(avoidRects.length ? { avoidRects } : {}),
     };
@@ -492,8 +538,19 @@ function flushLabels() {
   const nodes = new Map();
   for (const row of rows) {
     const span = document.createElement('span');
-    span.textContent = row.text;
+    if (row.kind === 'tactical-unit' && row.count != null) {
+      span.classList.add('tactical-unit-pill');
+      const countPill = document.createElement('b');
+      countPill.className = 'unit-count-pill';
+      countPill.textContent = String(row.count);
+      span.append(countPill);
+    } else {
+      span.textContent = row.text;
+    }
     if (row.side) span.dataset.side = row.side;
+    if (row.kind) span.dataset.labelKind = row.kind;
+    if (row.topHp != null) span.dataset.topHp = String(row.topHp);
+    if (row.uhp != null) span.dataset.uhp = String(row.uhp);
     if (row.fullText) span.title = row.fullText;
     if (row.health != null) {
       span.classList.add('unit-label');
@@ -553,14 +610,17 @@ function paintRetreat() {
   }
 }
 function previewBuild(plotId, building, invoker) {
-  pendingBuild = { plotId, building };
+  const plot = plotId === 'walls' ? state.walls : state.plots.find(p => p.id === plotId);
+  const quotedPayment = plot ? cost(data, building, plot.level) : {};
+  pendingBuild = { plotId, building, quotedPayment, notice: '' };
   buildInvoker = invoker || '';
   armed = null;
   render();
   $('build-cancel').focus();
 }
 function previewAction(command, payload, title, payment, detail, invoker) {
-  pendingBuild = { command, payload, title, payment, detail };
+  const quotedPayment = payment ? { ...payment } : {};
+  pendingBuild = { command, payload, title, payment: quotedPayment, quotedPayment, detail, notice: '' };
   buildInvoker = invoker;
   armed = null;
   render();
@@ -577,13 +637,16 @@ function paintBuildPreview() {
   $('build-confirm').inert = !open;
   if (!open) return;
   const plot = pendingBuild.command ? null : pendingBuild.plotId === 'walls' ? state.walls : state.plots.find(p => p.id === pendingBuild.plotId);
-  const payment = pendingBuild.payment || cost(data, pendingBuild.building, plot.level);
+  const payment = pendingBuild.payment || (plot ? cost(data, pendingBuild.building, plot.level) : {});
   $('build-title').textContent = pendingBuild.title || `${plot.level ? 'Upgrade' : 'Build'} ${kingdomBuildingName(pendingBuild.building)}`;
   $('build-price').textContent = Object.entries(payment).map(([key, amount]) => `${amount} ${key}`).join(' · ');
-  const buildDetail = pendingBuild.detail || (pendingBuild.plotId === 'walls' ? 'Kingdom boundary' : pendingBuild.plotId) + '. Level ' + plot.level + ' → ' + (plot.level + 1) + '. Resources are spent only when you confirm.';
+  const benefit = pendingBuild.command ? '' : buildingBenefitSummary(pendingBuild.building, plot.level, state.age, data);
+  const siteLabel = pendingBuild.plotId === 'walls' ? 'Kingdom boundary' : kingdomSiteLabel(pendingBuild.plotId);
+  const buildDetail = pendingBuild.detail || `${siteLabel}. Level ${plot.level} → ${plot.level + 1}${benefit ? ` · ${benefit}` : ''}. Resources are spent only when you confirm.`;
   const buildTime = pendingBuild.command ? '' : ' Construction time: ' + formatConstructionDuration(constructionDurationMs(pendingBuild.building, plot.level, payment)) + '.';
-  $('build-detail').textContent = buildDetail + buildTime;
-  $('build-commit').textContent = ({ FORGE: 'Confirm craft', AGE_UP: 'Confirm age advance', MARKET: 'Confirm trade', CHOOSE_SKILL: 'Choose skill' })[pendingBuild.command] || 'Confirm construction';
+  const noticeLine = pendingBuild.notice ? ` ${pendingBuild.notice}` : '';
+  $('build-detail').textContent = buildDetail + buildTime + noticeLine;
+  $('build-commit').textContent = ({ FORGE: 'Confirm craft', AGE_UP: 'Confirm age advance', MARKET: 'Confirm trade', CHOOSE_SKILL: 'Choose skill', BUY_TOWER: 'Confirm tower', RETROFIT: 'Confirm retrofit' })[pendingBuild.command] || 'Confirm construction';
   $('stage-field').inert = true;
   document.querySelector('header').inert = true;
   document.querySelector('footer').inert = true;
@@ -630,6 +693,14 @@ function dockCaptionForChoice(choiceId, label = '') {
     'start-defense': 'Defend',
     'start-endless': 'Endless',
     'start-challenge': 'Trial',
+    'deploy-hero': 'Deploy Hero',
+    'defense-cast-hero': 'Hero Blast',
+    'defense-retreat': 'Retreat Siege',
+    'early-call': 'Early Call',
+    'begin-defense-wave': 'Begin Wave',
+    'auto-place-defense': 'Auto-place',
+    'auto-deploy-battle': 'Place all',
+    'start-deployed-battle': 'Begin',
     craft: 'Craft',
     trade: 'Trade',
   };
@@ -637,10 +708,67 @@ function dockCaptionForChoice(choiceId, label = '') {
   if (choiceId.startsWith('step-')) return clean.replace(/^Step\s+/i, '');
   if (choiceId.startsWith('equip:')) return 'Equip';
   if (choiceId.startsWith('unequip:')) return 'Unequip';
-  if (choiceId.startsWith('deploy:')) return 'Deploy';
+  if (choiceId.startsWith('deploy-army:')) {
+    const stackId = choiceId.slice('deploy-army:'.length);
+    const stack = state?.army?.find(item => item.id === stackId);
+    if (stack) {
+      const unitName = stack.kind === 'role'
+        ? (data.ROLES?.[stack.type]?.names?.[stack.age] || data.ROLES?.[stack.type]?.n || stack.type)
+        : (data.CREATURES?.[stack.type]?.n || stack.type);
+      return `${unitName} ×${stack.count}`.slice(0, 18);
+    }
+    return clean.replace(/^Deploy(?:\s+on\s+D\d+)?\s+/i, '').slice(0, 18) || 'Deploy Army';
+  }
+  if (choiceId.startsWith('deploy:')) return 'Deploy Army';
   if (choiceId.startsWith('recruit:')) return 'Recruit';
   if (choiceId.startsWith('build:') || choiceId.startsWith('upgrade')) return 'Build';
-  return clean.split(/\s+/).slice(0, 2).join(' ').slice(0, 10) || 'Action';
+  return clean.split(/\s+/).slice(0, 2).join(' ').slice(0, 14) || 'Action';
+}
+function gameIconForChoice(choiceId, label = '') {
+  if (!choiceId && !label) return null;
+  if (choiceId.startsWith('adventure-quick:quests')) return gameIconElement('ui-quests');
+  if (choiceId.startsWith('adventure-quick:bag')) return gameIconElement('ui-bag');
+  if (choiceId.startsWith('adventure-quick:camp')) return gameIconElement('ui-camp');
+  if (choiceId.startsWith('adventure-quick:diplomacy')) return gameIconElement('ui-diplomacy');
+  if (choiceId.startsWith('adventure-quick:end-day') || choiceId === 'adventure-end-day') return gameIconElement('ui-end-day');
+  if (choiceId === 'inspect:adventure') return gameIconElement('ui-places');
+  if (choiceId === 'camera-in') return gameIconElement('ui-zoom-in');
+  if (choiceId === 'camera-out') return gameIconElement('ui-zoom-out');
+  if (choiceId === 'camera-hero') return gameIconElement('ui-center-hero');
+  if (choiceId === 'kingdom-actions-open' || choiceId === 'inspect:kingdom' || choiceId.startsWith('build:') || choiceId.startsWith('upgrade') || choiceId.startsWith('build-picker:')) return gameIconElement('ui-build');
+  if (choiceId === 'inspect:hero') return gameIconElement('ui-story');
+  if (choiceId === 'deploy-hero') return gameIconElement('nav-hero');
+  if (choiceId === 'inspect:army') return gameIconElement('nav-army');
+  if (choiceId === 'inspect:war') return gameIconElement('nav-war');
+  if (choiceId === 'inspect:market') return gameIconElement('ui-market');
+  if (choiceId === 'cancel-route' || choiceId === 'retreat' || choiceId === 'defense-retreat' || choiceId === 'defense-retreat-menu' || choiceId === 'clear-preview') return gameIconElement('ui-back');
+  if (choiceId.startsWith('equip:')) return gameIconElement('ui-equip');
+  if (choiceId.startsWith('unequip:')) return gameIconElement('ui-unequip');
+  if (choiceId.startsWith('forge:')) return gameIconElement('ui-forge');
+  if (choiceId === 'settings' || choiceId === 'open-settings') return gameIconElement('ui-settings');
+  if (choiceId === 'story') return gameIconElement('ui-story');
+  if (choiceId === 'help') return gameIconElement('ui-help');
+  if (choiceId === 'auto') return gameIconElement('ui-auto');
+  if (choiceId === 'step' || choiceId.startsWith('step-') || choiceId === 'early-call') return gameIconElement('ui-step');
+  if (choiceId === 'defense' || choiceId === 'inspect:defense' || choiceId === 'start-defense' || choiceId === 'assault-stronghold') return gameIconElement('ui-defense');
+  if (choiceId === 'blast' || choiceId === 'defense-cast' || choiceId === 'defense-cast-hero') return gameIconElement('ui-blast');
+  if (choiceId === 'defense-pause') return gameIconElement(label === 'Resume' ? 'ui-play' : 'ui-pause');
+  if (choiceId === 'pause' || choiceId === 'wait') return gameIconElement('ui-pause');
+  if (choiceId === 'play' || choiceId === 'continue') return gameIconElement('ui-play');
+  if (choiceId === 'speed' || choiceId === 'defense-speed') return gameIconElement('ui-speed');
+  if (choiceId === 'resume-session') return gameIconElement('nav-war');
+  if (choiceId === 'return-town') return gameIconElement('nav-kingdom');
+  if (choiceId === 'confirm-route' || choiceId === 'claim-cache' || choiceId === 'visit-shrine' || choiceId === 'visit-tower' || choiceId === 'visit-dwelling') return gameIconElement('ui-check');
+  if (choiceId === 'start-duel' || choiceId === 'start-siege' || choiceId === 'begin-encounter' || choiceId === 'start-endless' || choiceId === 'start-challenge') return gameIconElement('nav-war');
+  if (choiceId === 'buy-dwelling' || choiceId.startsWith('recruit:') || choiceId.startsWith('deploy:') || choiceId.startsWith('deploy-army:')) return gameIconElement('nav-army');
+  if (choiceId === 'trade') return gameIconElement('ui-market');
+  if (choiceId === 'craft') return gameIconElement('ui-forge');
+  if (choiceId === 'advance-age') return gameIconElement('nav-kingdom');
+  if (choiceId.startsWith('travel-site:')) return gameIconElement('ui-places');
+  if (choiceId === 'rest' || choiceId === 'settlement-rest') return gameIconElement('ui-camp');
+  if (/fight|battle|siege|duel|attack/i.test(label)) return gameIconElement('nav-war');
+  if (/leave|road|move|step/i.test(label)) return gameIconElement('ui-step');
+  return null;
 }
 function decorateDockControl(node, label, choiceId = '', costsNode = null) {
   node.classList.add('icon-medallion', 'dock-compact-action');
@@ -648,7 +776,7 @@ function decorateDockControl(node, label, choiceId = '', costsNode = null) {
   if (existingLabel) node.setAttribute('aria-label', existingLabel);
   if (!node.title && existingLabel) node.title = existingLabel;
   const art = node.querySelector('.cost-art');
-  const visual = art ? art.cloneNode(true) : glyph(dockMarkForChoice(choiceId, label));
+  const visual = art ? art.cloneNode(true) : (gameIconForChoice(choiceId, label) || glyph(dockMarkForChoice(choiceId, label)));
   if (art) visual.className = 'action-art';
   const caption = document.createElement('span');
   caption.className = 'dock-action-caption';
@@ -702,18 +830,122 @@ function resourceIcon(key) {
   icon.alt = '';
   return icon;
 }
-function costButton(title, payment, onClick, disabled, choiceId = '', dock = false, detail = '', artFile = '') {
-  const price = Object.entries(payment).map(([key, amount]) => `${amount} ${key}`).join(', ');
-  const accessible = detail ? `${title}. ${price}. ${detail}` : `${title}. ${price}`;
-  const make = () => {
+function computeLiveCostStatus(title, payment, staticBlockReason = '', baseDetail = '') {
+  const payMap = payment || {};
+  const resourcesNow = state?.resources || {};
+  const short = Object.entries(payMap)
+    .filter(([key, amount]) => (resourcesNow[key] ?? 0) < amount)
+    .map(([key, amount]) => `${Math.ceil(amount - (resourcesNow[key] ?? 0))} ${key}`);
+  const avail = state ? affordabilityDetail(state, payMap, rates) : { affordable: false, seconds: Infinity, summary: '', missingProducers: [] };
+  const resourceBlocked = short.length > 0 || !avail.affordable;
+  const shortfallDetail = short.length
+    ? `Need ${short.join(', ')}.${avail.summary && !avail.affordable ? ` ${avail.summary}.` : ''}`
+    : (avail.summary && !avail.affordable ? `${avail.summary}.` : '');
+  const reason = staticBlockReason || shortfallDetail;
+  const isDisabled = Boolean(staticBlockReason) || resourceBlocked;
+  const resolvedDetail = reason || baseDetail || (avail.affordable ? 'Affordable now' : '');
+  const price = Object.entries(payMap).map(([key, amount]) => `${amount} ${key}`).join(', ');
+  const accessible = resolvedDetail ? `${title}. ${price}. ${resolvedDetail}` : `${title}. ${price}`;
+  return {
+    payment: payMap,
+    isDisabled,
+    reason,
+    resolvedDetail,
+    accessible,
+    avail,
+    waitText: !staticBlockReason && !avail.affordable ? avail.summary : (staticBlockReason || ''),
+  };
+}
+function syncCostButtonNode(node) {
+  const meta = costButtonRegistry.get(node);
+  if (!meta || !state) return null;
+  const livePayment = typeof meta.getPayment === 'function' ? meta.getPayment() : meta.payment;
+  const liveStatic = typeof meta.getStaticBlock === 'function' ? meta.getStaticBlock() : meta.staticBlock;
+  const status = computeLiveCostStatus(meta.title, livePayment, liveStatic, meta.baseDetail);
+  meta.liveDisabled = status.isDisabled;
+  meta.liveDetail = status.resolvedDetail;
+  meta.livePayment = livePayment;
+  if (status.isDisabled) {
+    node.setAttribute('aria-disabled', 'true');
+    node.setAttribute('aria-describedby', 'message');
+  } else {
+    node.removeAttribute('aria-disabled');
+    if (node.getAttribute('aria-describedby') === 'message') node.removeAttribute('aria-describedby');
+  }
+  node.setAttribute('aria-label', status.accessible);
+  if (status.resolvedDetail) node.title = status.resolvedDetail;
+  else node.removeAttribute('title');
+  node.dataset.affordabilityState = status.isDisabled ? 'blocked' : 'affordable';
+  node.dataset.affordabilityDetail = status.avail.summary || '';
+  if (Number.isFinite(status.avail.seconds) && status.avail.seconds > 0) {
+    node.dataset.secondsUntilAffordable = String(status.avail.seconds);
+  } else {
+    delete node.dataset.secondsUntilAffordable;
+  }
+  const amountEls = node.querySelectorAll('.cost-icons .cost-amount');
+  const entries = Object.entries(livePayment || {});
+  if (amountEls.length === entries.length) {
+    entries.forEach(([, amount], idx) => {
+      const nextText = String(amount);
+      if (amountEls[idx].textContent !== nextText) amountEls[idx].textContent = nextText;
+    });
+  }
+  const waitEl = node.querySelector('.cost-wait');
+  if (waitEl) {
+    const nextWait = status.waitText || '';
+    if (waitEl.textContent !== nextWait) waitEl.textContent = nextWait;
+    waitEl.hidden = !nextWait;
+  }
+  return status;
+}
+function refreshLiveAffordabilityInPlace() {
+  if (!state || typeof document === 'undefined') return;
+  for (const node of document.querySelectorAll('button[data-live-cost="1"]')) {
+    syncCostButtonNode(node);
+  }
+}
+function costButton(title, payment, onClick, disabled, choiceId = '', dock = false, detail = '', artFile = '', liveConfig = null) {
+  const staticBlock = liveConfig?.staticBlock != null
+    ? liveConfig.staticBlock
+    : (disabled && !Object.entries(payment || {}).some(([key, amount]) => (state?.resources?.[key] ?? 0) < amount) ? (detail || 'Unavailable.') : '');
+  const baseDetail = liveConfig?.baseDetail ?? (!disabled ? detail : '');
+  const getStaticBlock = typeof liveConfig?.getStaticBlock === 'function' ? liveConfig.getStaticBlock : () => staticBlock;
+  const getPayment = typeof liveConfig?.getPayment === 'function' ? liveConfig.getPayment : null;
+  const make = (registerLive) => {
+    const meta = {
+      title,
+      payment: payment || {},
+      staticBlock,
+      baseDetail,
+      getStaticBlock,
+      getPayment,
+      liveDisabled: Boolean(disabled),
+      liveDetail: detail,
+      livePayment: payment || {},
+    };
     const node = button(title, () => {
-      if (disabled) { say(detail || 'This action is unavailable.'); return; }
+      const liveStatus = syncCostButtonNode(node);
+      if (liveStatus ? liveStatus.isDisabled : meta.liveDisabled) {
+        say((liveStatus ? liveStatus.resolvedDetail : meta.liveDetail) || 'This action is unavailable.');
+        return;
+      }
       onClick();
     }, false, choiceId, false);
-    if (disabled) { node.setAttribute('aria-disabled', 'true'); node.setAttribute('aria-describedby', 'message'); }
     node.classList.add('cost-action');
-    node.setAttribute('aria-label', accessible);
-    if (detail) node.title = detail;
+    const nameWrap = document.createElement('span');
+    nameWrap.className = 'cost-name';
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = title;
+    const waitEl = document.createElement('small');
+    waitEl.className = 'cost-wait';
+    waitEl.setAttribute('data-affordability-detail', '1');
+    waitEl.style.display = 'block';
+    waitEl.style.fontSize = '12px';
+    waitEl.style.fontWeight = '500';
+    waitEl.style.color = '#e8c47a';
+    waitEl.style.lineHeight = '1.15';
+    waitEl.hidden = true;
+    nameWrap.append(titleSpan, waitEl);
     let label = null;
     if (artFile) {
       label = document.createElement('span');
@@ -722,15 +954,11 @@ function costButton(title, payment, onClick, disabled, choiceId = '', dock = fal
       art.className = 'cost-art';
       art.src = resolveAssetUrl(artFile);
       art.alt = '';
-      label.append(art);
-      const name = document.createElement('span');
-      name.className = 'cost-name';
-      name.textContent = title;
-      label.append(name);
+      label.append(art, nameWrap);
     }
     const costs = document.createElement('span');
     costs.className = 'cost-icons';
-    for (const [key, amount] of Object.entries(payment)) {
+    for (const [key, amount] of Object.entries(payment || {})) {
       const icon = resourceIcon(key);
       if (icon) costs.append(icon);
       const figure = document.createElement('span');
@@ -739,12 +967,15 @@ function costButton(title, payment, onClick, disabled, choiceId = '', dock = fal
       costs.append(figure);
     }
     if (label) node.replaceChildren(label, costs);
-    else node.append(costs);
+    else node.replaceChildren(nameWrap, costs);
+    if (registerLive) node.dataset.liveCost = '1';
+    costButtonRegistry.set(node, meta);
+    syncCostButtonNode(node);
     return node;
   };
-  const node = make();
+  const node = make(true);
   if (dock && !$('panel').classList.contains('open')) {
-    const dockNode = make();
+    const dockNode = make(true);
     $('dock').append(decorateDockControl(dockNode, title, choiceId, dockNode.querySelector('.cost-icons')));
   }
   return node;
@@ -754,7 +985,15 @@ function dockIcon(label, detail, mark, onClick, disabled, choiceId) {
     node.classList.add('icon-medallion');
     node.setAttribute('aria-label', detail ? `${label}. ${detail}` : label);
     node.title = detail || label;
-    node.append(glyph(mark));
+    const painted = gameIconForChoice(choiceId, label);
+    node.append(painted || glyph(mark));
+    if (choiceId === 'inspect:hero') {
+      node.classList.add('dock-compact-action', 'dock-skills-action');
+      const caption = document.createElement('span');
+      caption.className = 'dock-action-caption';
+      caption.textContent = 'Skills';
+      node.append(caption);
+    }
     return node;
   };
   const panelNode = decorate(button('', onClick, disabled, choiceId));
@@ -783,7 +1022,7 @@ function glyph(d) {
   return svg;
 }
 function resources() {
-  const show = Boolean(state) && view !== 'home' && view !== 'campaignMapSelect' && view !== 'tactical' && (view !== 'defense' || !state.defense);
+  const show = Boolean(state) && view !== 'home' && view !== 'campaignMapSelect' && view !== 'tactical';
   $('resources').hidden = !show;
   if (!show || !state) return;
   for (const k of ['food', 'wood', 'stone', 'gold']) {
@@ -831,13 +1070,10 @@ function clearSceneUi() {
 function clearWorld() {
   const world = $('world');
   world.replaceChildren();
-  delete world.dataset.board;
-  delete world.dataset.registration;
-  delete world.dataset.chamber;
-  delete world.dataset.screen;
-  delete world.dataset.heroContext;
-  delete world.dataset.supportLayout;
-  delete world.dataset.campaignWorldPreviewSource;
+  for (const attr of [...world.attributes]) {
+    if (attr.name.startsWith('data-')) world.removeAttribute(attr.name);
+  }
+  world.setAttribute('aria-label', 'Campaign scene');
   world.removeAttribute('pointer-events');
   const stageField = $('stage-field');
   stageField.classList.remove('hero-spellbook-context');
@@ -854,6 +1090,7 @@ function choiceHeading(text) {
 function showTerrain(file, alt, status) {
   const terrain = $('terrain');
   terrain.hidden = false;
+  terrain.decoding = 'sync';
   if (file && terrain.getAttribute('src') !== resolveAssetUrl(file)) terrain.src = resolveAssetUrl(file);
   terrain.alt = alt;
   terrain.dataset.terrainStatus = status;
@@ -978,9 +1215,14 @@ function equipmentGoalPanel(s) {
       image.dataset.gearIcon = icon.id;
       tile.append(image);
     } else {
-      const image = element('svg', { viewBox: '-24 -24 48 48', 'aria-hidden': 'true', focusable: 'false' });
-      image.append(slotGlyph(slot, 0, 0));
-      tile.append(image);
+      const slotIcon = gameIconElement(`slot-${slot}`, 'slot-placeholder-icon');
+      if (slotIcon) {
+        tile.append(slotIcon);
+      } else {
+        const image = element('svg', { viewBox: '-24 -24 48 48', 'aria-hidden': 'true', focusable: 'false' });
+        image.append(slotGlyph(slot, 0, 0));
+        tile.append(image);
+      }
     }
     const ratio = document.createElement('span');
     ratio.textContent = item ? '1 / 1' : '0 / 1';
@@ -1033,7 +1275,13 @@ function mountSupportChrome(kind, title, subtitle) {
           const quote = marketQuote(side, key);
           const locked = state.age < 1;
           const short = Object.entries(quote.spend).some(([resource, price]) => state.resources[resource] < price);
-          card.append(costButton(side === 'buy' ? 'Buy 100' : 'Sell 100', quote.spend, () => previewAction('MARKET', { side, resource: key }, `${side === 'buy' ? 'Buy' : 'Sell'} 100 ${key}`, quote.spend, `Receive ${side === 'buy' ? `100 ${key}` : `${quote.gain.gold} gold`}.`, `exchange:${side}:${key}`), locked || short, `exchange:${side}:${key}`, false, locked ? 'Opens in the Bronze Age.' : short ? 'Not enough resources.' : ''));
+          const actionText = side === 'buy'
+            ? `Buy 100 ${key} for ${quote.spend.gold} gold`
+            : `Sell 100 ${key} for ${quote.gain.gold} gold`;
+          card.append(costButton(actionText, quote.spend, () => previewAction('MARKET', { side, resource: key }, `${side === 'buy' ? 'Buy' : 'Sell'} 100 ${key}`, quote.spend, `Receive ${side === 'buy' ? `100 ${key}` : `${quote.gain.gold} gold`}.`, `exchange:${side}:${key}`), locked || short, `exchange:${side}:${key}`, false, locked ? 'Opens in the Bronze Age.' : short ? 'Not enough resources.' : actionText, '', {
+            getStaticBlock: () => state.age < 1 ? 'Opens in the Bronze Age.' : '',
+            baseDetail: actionText,
+          }));
         }
       }
       grid.append(card);
@@ -1066,7 +1314,27 @@ function mountSupportChrome(kind, title, subtitle) {
       label.textContent = 'Choose a rival';
       const choices = document.createElement('div');
       choices.className = 'journal-rival-choices';
-      for (const name of RIVALS) choices.append(button(name, () => act('CHOOSE_RIVAL', { name }), false, `journal-rival:${name}`));
+      for (const name of RIVALS) {
+        const card = button('', () => act('CHOOSE_RIVAL', { name }), false, `journal-rival:${name}`);
+        card.classList.add('journal-rival-card');
+        const portraitFile = RIVAL_PORTRAITS[name];
+        if (portraitFile) {
+          const portrait = document.createElement('img');
+          portrait.className = 'rival-choice-portrait';
+          portrait.src = resolveAssetUrl(portraitFile);
+          portrait.alt = '';
+          card.append(portrait);
+        }
+        const copy = document.createElement('span');
+        copy.className = 'rival-choice-copy';
+        const title = document.createElement('strong');
+        title.textContent = name;
+        const trait = document.createElement('small');
+        trait.textContent = RIVAL_TRAITS[name] || 'Sworn rival of the valley';
+        copy.append(title, trait);
+        card.append(copy);
+        choices.append(card);
+      }
       rivalChooser.append(label, choices);
     }
     if (journalTab === 'quests') {
@@ -1149,12 +1417,37 @@ function mountSupportChrome(kind, title, subtitle) {
       const ageGrid = document.createElement('div');
       ageGrid.className = 'journal-milestone-grid';
       for (let age = 0; age < data.AGES.length; age += 1) {
-        const recorded = Boolean(state.story.milestones[age]);
+        const milestonePaidMap = state.story.milestonePaid;
+        const claimed = Boolean(milestonePaidMap && typeof milestonePaidMap === 'object' ? milestonePaidMap[age] : state.story.milestones?.[age]);
         const available = state.age >= age;
-        const label = recorded ? `Recorded · ${data.AGES[age].n}` : available ? `Record · ${data.AGES[age].n}` : `Locked · ${data.AGES[age].n}`;
-        const milestone = button(label, () => act('CLAIM_MILESTONE', { age }), recorded || !available, `journal-milestone:${age}`);
+        const reward = AGE_MILESTONES[age] || {};
+        const rewardText = Object.entries(reward).map(([key, amount]) => `${amount} ${key}`).join(', ');
+        const statusLabel = claimed ? 'Claimed' : available ? 'Ready' : 'Locked';
+        const label = claimed
+          ? `Claimed · ${data.AGES[age].n}`
+          : available
+            ? `Claim · ${data.AGES[age].n}`
+            : `Locked · ${data.AGES[age].n}`;
+        const milestone = button(label, () => act('CLAIM_MILESTONE', { age }), claimed || !available, `journal-milestone:${age}`);
         milestone.dataset.ageMilestone = String(age);
-        milestone.dataset.milestoneState = recorded ? 'recorded' : available ? 'available' : 'locked';
+        milestone.dataset.milestoneState = claimed ? 'recorded' : available ? 'available' : 'locked';
+        milestone.classList.add('cost-action');
+        const payout = document.createElement('span');
+        payout.className = 'cost-icons';
+        const statusTag = document.createElement('small');
+        statusTag.className = 'milestone-status-tag';
+        statusTag.textContent = statusLabel;
+        payout.append(statusTag);
+        for (const [key, amount] of Object.entries(reward)) {
+          const icon = resourceIcon(key);
+          if (icon) payout.append(icon);
+          const figure = document.createElement('span');
+          figure.className = 'cost-amount';
+          figure.textContent = String(amount);
+          payout.append(figure);
+        }
+        milestone.append(payout);
+        milestone.setAttribute('aria-label', `${data.AGES[age].n} milestone: ${statusLabel}. Reward ${rewardText || 'none'}.`);
         ageGrid.append(milestone);
       }
       milestonePanel.append(milestoneTitle, currentAge, milestoneMeter, ageGrid);
@@ -1183,7 +1476,7 @@ function mountSupportChrome(kind, title, subtitle) {
     const line = storyChamberLine(state, data);
     const future = document.createElement('p');
     future.dataset.conclusion = line.conclusion;
-    const current = storyScreen(state, data);
+    const current = storyScreen(state, data, { commanderName: state.hero?.name });
     future.textContent = current.text || line.text;
     if (!current.choices.length && !current.keepValley && !current.concluded) {
       const previousIndex = state.story.chapter - 1;
@@ -1205,12 +1498,37 @@ function mountSupportChrome(kind, title, subtitle) {
     host.replaceChildren(head, rivalChooser, future, decisions, archive);
     return;
   } else if (kind === 'war') {
+    const siegeWaves = 5 + Math.min(3, state?.age || 0);
+    const duelOffer = state?.war?.duelOffer || null;
+    const duelPackSummary = duelOffer?.stacks?.length
+      ? duelOffer.stacks.map(s => `${s.count} ${s.kind === 'role' ? (data.ROLES[s.type]?.names?.[s.age ?? 0] || s.type) : (data.CREATURES[s.type]?.n || s.type)}`).join(', ')
+      : '';
+    const duelRewardText = duelOffer?.reward
+      ? (() => {
+          const r = duelOffer.reward;
+          const b = duelOffer.baseReward;
+          const fmt = obj => `+${obj.gold || 0} gold${obj.food ? `, +${obj.food} food` : ''}`;
+          if (b && (b.gold !== r.gold || (b.food || 0) !== (r.food || 0))) {
+            const gBonus = (r.gold || 0) - (b.gold || 0);
+            const fBonus = (r.food || 0) - (b.food || 0);
+            const parts = [];
+            if (gBonus) parts.push(`${b.gold || 0}+${gBonus} bonus gold`);
+            if (fBonus) parts.push(`${b.food || 0}+${fBonus} bonus food`);
+            return `${fmt(r)} (${parts.join(', ')})`;
+          }
+          return fmt(r);
+        })()
+      : '';
+    const duelDetail = duelOffer
+      ? `Opponent: ${duelPackSummary}. Payout: ${duelRewardText}.`
+      : 'Command your army in a campaign battle. Preview reveals opponent pack & true payout.';
     const modes = [
-      ['Skirmish', 'Practice tactics without risking your campaign', 'start-skirmish', () => { act('START_SKIRMISH', {}); if (state.battle) { view = 'tactical'; render(); } }],
-      ['Campaign Siege', 'Prepare your towers before holding the gate', 'start-siege', () => prepareDefense('siege')],
-      ['Tactical Duel', 'Command your army in a campaign battle', 'start-duel', () => { act('START_DUEL', {}); if (state.battle) { view = 'tactical'; render(); } }],
-      ['Endless', 'Prepare, then survive an unending assault', 'start-endless', () => prepareDefense('endless')],
-      ['Challenge', 'Share a battle seed. Campaign unchanged.', 'open-challenge', () => { setPanel(true); const seed = document.querySelector('[data-choice="challenge-seed"]'); if (seed) seed.focus(); }],
+      ['Tactical practice', 'Practice tactics without risking your campaign', 'start-skirmish', () => { act('START_SKIRMISH', {}); if (state.battle) { view = 'tactical'; setPanel(false); render(); } }],
+      ['Defense practice', '4-wave practice defense with isolated mana. Campaign unchanged.', 'start-defense-skirmish', () => { act('START_DEFENSE_SKIRMISH', {}); if (state.defense) { view = 'defense'; setPanel(false); render(); } }],
+      ['Campaign Siege', `${siegeWaves} waves + Siege Boss. Place towers, hero, and stacks before Wave 1.`, 'start-siege', () => prepareDefense('siege')],
+      ['Tactical Duel', duelDetail, 'start-duel', () => { act('START_DUEL', {}); if (state.battle) { view = 'tactical'; setPanel(false); render(); } }],
+      ['Endless', 'Place forces, then survive an unending assault', 'start-endless', () => prepareDefense('endless')],
+      ['Challenge', 'Share a battle seed. Campaign unchanged.', 'open-challenge', () => { setPanel(true); render(); const seed = document.querySelector('[data-choice="challenge-seed"]'); if (seed) seed.focus(); }],
     ];
     for (const [name, detail, choiceId, run] of modes) {
       const card = document.createElement('button');
@@ -1225,6 +1543,11 @@ function mountSupportChrome(kind, title, subtitle) {
       card.append(heading, copy);
       card.addEventListener('click', run);
       grid.append(card);
+    }
+    if (state && !duelOffer) {
+      const previewCard = button('Preview Duel opponent & payout', () => act('PREVIEW_DUEL', {}), false, 'preview-duel');
+      previewCard.classList.add('support-card');
+      grid.append(previewCard);
     }
   } else if (kind === 'settings') {
     const music = state?.settings?.music ?? 0;
@@ -1293,6 +1616,35 @@ function mountSupportChrome(kind, title, subtitle) {
     localSave.className = 'settings-row settings-save-row';
     localSave.dataset.saveState = saveKind;
     localSave.append(button('Open saves', () => { view = 'home'; menuSheet = false; setPanel(false); render(); }, false, 'settings-open-saves'));
+    const tutorialCard = supportCard('Tutorial', state?.tutorial?.skipped ? 'Hidden' : 'Active');
+    tutorialCard.className = 'settings-row settings-save-row settings-tutorial-row';
+    const tutorialBtn = button(state?.tutorial?.skipped ? 'Review tutorial' : 'Skip tutorial', () => act(state?.tutorial?.skipped ? 'TUTORIAL_REVIEW' : 'TUTORIAL_SKIP', {}), !state, 'tutorial-toggle');
+    tutorialCard.append(tutorialBtn);
+    const identityCard = supportCard('Commander identity', state ? `${state.hero?.name || 'Commander'} · ${(state.hero?.banner || 'crest-sun').replace(/^crest-/, '')}` : 'No active campaign');
+    identityCard.className = 'settings-row settings-identity-row';
+    if (state) {
+      const nameRow = document.createElement('div');
+      nameRow.className = 'commander-name-row';
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 32;
+      nameInput.value = state.hero?.name || 'Commander';
+      nameInput.setAttribute('aria-label', 'Commander name');
+      nameInput.dataset.choice = 'settings-hero-name-input';
+      const saveNameBtn = button('Save name', () => act('SET_HERO_NAME', { name: nameInput.value }), false, 'settings-hero-name-save');
+      nameRow.append(nameInput, saveNameBtn);
+      const bannerRow = document.createElement('div');
+      bannerRow.className = 'commander-banner-row';
+      bannerRow.setAttribute('role', 'group');
+      bannerRow.setAttribute('aria-label', 'Commander banner');
+      for (const banner of HERO_BANNERS) {
+        const label = banner.replace(/^crest-/, '');
+        const bBtn = button(label[0].toUpperCase() + label.slice(1), () => act('SET_HERO_BANNER', { banner }), false, `settings-hero-banner:${banner}`);
+        bBtn.setAttribute('aria-pressed', String((state.hero?.banner || 'crest-sun') === banner));
+        bannerRow.append(bBtn);
+      }
+      identityCard.append(nameRow, bannerRow);
+    }
     const local = document.createElement('p');
     local.className = 'settings-note';
     local.textContent = 'Local tones only. No account and no network permission.';
@@ -1301,7 +1653,7 @@ function mountSupportChrome(kind, title, subtitle) {
     const back = button('Back', closeSettings, false, 'settings-back');
     const enable = button('Enable audio', () => { arm(state.settings); blip(); }, !state, 'settings-audio');
     actions.append(back, enable);
-    panel.append(head, grid, options, localSave, local, actions);
+    panel.append(head, grid, options, localSave, tutorialCard, identityCard, local, actions);
     host.replaceChildren(panel);
     return;  } else if (kind === 'help') {
     for (const [name, body] of [
@@ -1333,9 +1685,11 @@ function paintChamber(title, subtitle, kind = '') {
       'data-chamber-backdrop': kind || view,
     }));
   }
-  if (kind !== 'story') {
+  if (kind !== 'story' && kind !== 'war') {
     world.append(element('rect', { x: 48, y: 44, width: 1280, height: 664, rx: 18, fill: 'rgba(14, 18, 22, 0.22)', stroke: '#c9a35b', 'stroke-width': 2.5 }));
     world.append(element('rect', { x: 48, y: 44, width: 12, height: 664, rx: 4, fill: '#9f7f47' }));
+  } else if (kind === 'war') {
+    world.append(element('rect', { x: -260, y: -40, width: 1896, height: 848, fill: 'rgba(10, 14, 18, 0.28)', 'pointer-events': 'none' }));
   }
   if (kind) mountSupportChrome(kind, title, subtitle);
 }
@@ -1404,17 +1758,66 @@ function kingdom() {
   const tone = ['#5d6b52', '#6a6248', '#6a5344', '#534c66', '#6a6248', '#5a4e44', '#445866', '#3e5560'][state.age] || '#5d6b52';
   const scale = frameFit.fit.scale || 1;
   const tutorialSite = tutorialBuildSiteId(state, geo.sites);
+  const lvBadgeRects = geo.sites.map(site => {
+    const plotItem = state.plots.find(p => p.id === site.id);
+    if (!plotItem || plotItem.level < 1 || state.buildJobs.some(j => j.plotId === site.id)) return null;
+    const [sx, sy, sw, sh] = site.rect;
+    const front = project(matrix, [sx + sw / 2, sy + sh]);
+    const bx = front[0];
+    const by = site.id === 'townhall' ? Math.max(24, front[1] - 4) : front[1] + 2;
+    // Rendered badge is 44×18 centered at (bx, by); add 6px visual clearance.
+    return { left: bx - 28, top: by - 15, right: bx + 28, bottom: by + 15 };
+  }).filter(Boolean);
+  const placedFloatRects = [];
+  const overlapsRect = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const overlapArea = (a, b) => {
+    const ox = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const oy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return ox * oy;
+  };
+  const resolveFloatTickPos = (cx, cy, pillW = 108) => {
+    const halfW = pillW / 2 + 5;
+    const topPad = 18;
+    const bottomPad = 10;
+    const candidates = [
+      [0, -30], [0, -52], [-72, -30], [72, -30],
+      [0, -76], [-80, -52], [80, -52], [0, 38],
+      [-92, -10], [92, -10], [-88, -76], [88, -76],
+      [-64, 34], [64, 34], [-116, -34], [116, -34],
+      [0, -100], [0, 58], [-110, 12], [110, 12],
+      [-124, -60], [124, -60], [-100, 44], [100, 44],
+    ];
+    let best = null;
+    for (const [dx, dy] of candidates) {
+      const fx = Math.max(halfW + 12, Math.min(1364 - halfW, cx + dx));
+      const fy = Math.max(36, Math.min(734, cy + dy));
+      const box = { left: fx - halfW, top: fy - topPad, right: fx + halfW, bottom: fy + bottomPad };
+      const allBlockers = [...lvBadgeRects, ...placedFloatRects];
+      if (!allBlockers.some(b => overlapsRect(box, b))) {
+        placedFloatRects.push(box);
+        return [fx, fy];
+      }
+      const area = allBlockers.reduce((sum, b) => sum + overlapArea(box, b), 0);
+      if (!best || area < best.area) best = { fx, fy, box, area };
+    }
+    placedFloatRects.push(best.box);
+    return [best.fx, best.fy];
+  };
+  const plotOverlays = element('g', { id: 'kingdom-plot-overlays', 'pointer-events': 'none' });
+  const plotBadgeLayer = element('g', { id: 'kingdom-level-badges', 'pointer-events': 'none' });
+  const plotTickLayer = element('g', { id: 'kingdom-float-ticks', 'pointer-events': 'none' });
+  plotOverlays.append(plotTickLayer, plotBadgeLayer);
   for (const site of geo.sites) {
     const plot = state.plots.find(p => p.id === site.id), [x, y, w, h] = site.rect, centre = project(matrix, [x + w / 2, y + h / 2]);
     const job = state.buildJobs.find(j => j.plotId === plot.id);
     const padState = job ? 'scaffold' : plot.level ? 'built' : 'empty';
+    const isKingdomView = view === 'kingdom';
     const group = element('g', {
-      class: 'plot' + (plot.id === selected ? ' selected' : ''),
-      tabindex: 0,
-      role: 'button',
+      class: 'plot' + (isKingdomView && plot.id === selected ? ' selected' : ''),
+      ...(isKingdomView ? { tabindex: 0, role: 'button' } : {}),
       'data-plot': plot.id,
       'data-choice': `site:${plot.id}`,
-      'aria-label': `${plot.id}: ${plot.type ?? 'empty plot'} level ${plot.level}`,
+      'aria-label': `${kingdomSiteLabel(plot.id)}: ${plot.type ? kingdomBuildingName(plot.type) : 'empty build site'} level ${plot.level}`,
       'data-pad-state': padState,
       'data-presentation': KINGDOM_PAD_PRESENTATION,
     });
@@ -1494,6 +1897,24 @@ function kingdom() {
         fill: '#8a6b47', stroke: '#3b2814', 'stroke-width': 1,
       }));
       group.append(scaffold);
+      const jobBaseLevel = Math.max(0, (job.targetLevel || 1) - 1);
+      const jobPayment = cost(data, job.type, jobBaseLevel);
+      const jobTotalMs = Math.max(1, constructionDurationMs(job.type, jobBaseLevel, jobPayment));
+      const jobRemainingMs = Math.max(0, (job.completesAt || 0) - effectiveClockNow(Date.now(), state));
+      const jobRatio = Math.min(1, Math.max(0, 1 - jobRemainingMs / jobTotalMs));
+      const jobSecs = jobRemainingMs > 0 ? `${(Math.ceil(jobRemainingMs / 100) / 10).toFixed(1).replace(/\.0$/, '')}s` : 'Done';
+      const mapProgress = element('g', { class: 'kingdom-map-progress', 'data-map-build-timer': plot.id, 'pointer-events': 'none' });
+      const barW = 54;
+      const barX = centre[0] - barW / 2;
+      const barY = centre[1] + 16;
+      mapProgress.append(
+        element('rect', { x: barX - 1, y: barY - 1, width: barW + 2, height: 8, rx: 4, fill: '#0b1216', stroke: '#c9a35b', 'stroke-width': 1 }),
+        element('rect', { x: barX, y: barY, width: (barW * jobRatio).toFixed(1), height: 6, rx: 3, fill: '#ffd875', 'data-map-build-progress': plot.id }),
+      );
+      const mapTimerText = element('text', { x: centre[0], y: barY - 4, class: 'kingdom-build-timer', 'data-map-build-timer-text': plot.id });
+      mapTimerText.textContent = jobSecs;
+      mapProgress.append(mapTimerText);
+      group.append(mapProgress);
       if (plot.id === selected) {
         group.append(element('polygon', {
           class: 'scaffold-selected',
@@ -1518,22 +1939,53 @@ function kingdom() {
       });
       group.append(footprint);
       queueLabel(kingdomBuildingName(plot.type), centre[0], centre[1]);
-    } else if (plot.id === selected && presentation.outline !== 'tutorial') {
-      group.append(element('polygon', {
-        class: 'selected',
-        points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(v => project(matrix, v).join(',')).join(' '),
-        fill: 'none',
-        stroke: '#e6d3a1',
-        'stroke-width': 3,
-        'data-site-outline': 'selected',
-        'pointer-events': 'none',
-      }));
-    } else if (presentation.state === 'empty' && presentation.outline !== 'selected') {
+    } else if (presentation.state === 'empty') {
       if (presentation.clearing) group.setAttribute('data-clearing', presentation.clearing);
+      const lotCorners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(point => project(matrix, point));
+      const stakes = element('g', { class: 'plot-lot-stakes', 'data-lot-stakes': plot.id, 'pointer-events': 'none' });
+      stakes.append(element('polygon', {
+        class: 'lot-outline',
+        points: lotCorners.map(point => point.join(',')).join(' '),
+        fill: 'none',
+        stroke: 'rgba(245, 224, 165, 0.48)',
+        'stroke-width': 1.4,
+        'stroke-dasharray': '4 5',
+      }));
+      for (let i = 0; i < 4; i += 1) {
+        const curr = lotCorners[i];
+        const prev = lotCorners[(i + 3) % 4];
+        const next = lotCorners[(i + 1) % 4];
+        const dp = [prev[0] - curr[0], prev[1] - curr[1]];
+        const dn = [next[0] - curr[0], next[1] - curr[1]];
+        const lp = Math.hypot(dp[0], dp[1]) || 1;
+        const ln = Math.hypot(dn[0], dn[1]) || 1;
+        const tick = 11;
+        const p1 = [curr[0] + (dp[0] / lp) * tick, curr[1] + (dp[1] / lp) * tick];
+        const p2 = [curr[0] + (dn[0] / ln) * tick, curr[1] + (dn[1] / ln) * tick];
+        const pts = `${p1[0].toFixed(1)},${p1[1].toFixed(1)} ${curr[0].toFixed(1)},${curr[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+        stakes.append(element('polyline', {
+          points: pts,
+          fill: 'none',
+          stroke: 'rgba(10, 16, 20, 0.55)',
+          'stroke-width': 3.4,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }));
+        stakes.append(element('polyline', {
+          points: pts,
+          fill: 'none',
+          stroke: '#f5e0a5',
+          'stroke-width': 2,
+          'stroke-opacity': '0.88',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }));
+      }
+      group.append(stakes);
       if (presentation.outline === 'tutorial') {
         group.append(element('polygon', {
           class: 'empty',
-          points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(v => project(matrix, v).join(',')).join(' '),
+          points: lotCorners.map(point => point.join(',')).join(' '),
           fill: 'none',
           stroke: '#70b9c5',
           'stroke-width': 2,
@@ -1541,36 +1993,114 @@ function kingdom() {
           'data-site-outline': 'tutorial',
           'pointer-events': 'none',
         }));
+      } else if (plot.id === selected) {
+        group.append(element('polygon', {
+          class: 'selected',
+          points: lotCorners.map(point => point.join(',')).join(' '),
+          fill: 'none',
+          stroke: '#e6d3a1',
+          'stroke-width': 3,
+          'data-site-outline': 'selected',
+          'pointer-events': 'none',
+        }));
       }
     }
-    group.append(element('polygon', { points: cellPoints(matrix, x, y, w, h), fill: 'transparent', 'pointer-events': 'all' }));
+    const hitCorners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(point => project(matrix, point));
+    group.append(element('polygon', {
+      class: 'plot-hit-target',
+      points: hitCorners.map(point => point.join(',')).join(' '),
+      fill: 'transparent',
+      stroke: 'none',
+      'pointer-events': isKingdomView ? 'all' : 'none',
+    }));
+    if (plot.level >= 1 && !job) {
+      const frontAnchor = project(matrix, [x + w / 2, y + h]);
+      const badgeX = frontAnchor[0];
+      const badgeY = plot.id === 'townhall' ? Math.max(24, frontAnchor[1] - 4) : frontAnchor[1] + 2;
+      const lvBadge = element('g', { class: 'kingdom-level-badge', 'data-plot-level': plot.id, 'pointer-events': 'none' });
+      lvBadge.append(element('rect', {
+        x: (badgeX - 22).toFixed(1),
+        y: (badgeY - 9).toFixed(1),
+        width: 44,
+        height: 18,
+        rx: 9,
+        fill: 'rgba(11, 17, 21, 0.9)',
+        stroke: '#c9a35b',
+        'stroke-width': 1,
+      }));
+      const lvText = element('text', { x: badgeX.toFixed(1), y: (badgeY + 4).toFixed(1), 'text-anchor': 'middle' });
+      lvText.textContent = `Lv ${plot.level}`;
+      lvBadge.append(lvText);
+      plotBadgeLayer.append(lvBadge);
+      const output = plotProduction(state, plot.id, rates);
+      if (output) {
+        const resLabel = output.resource[0].toUpperCase() + output.resource.slice(1);
+        const rateStr = Number(output.rate.toFixed(2)).toString();
+        const textValue = `+${rateStr} ${resLabel}/s`;
+        const pillW = Math.max(82, Math.round(textValue.length * 7.1 + 16));
+        const pillH = 19;
+        const [floatX, floatY] = resolveFloatTickPos(centre[0], centre[1], pillW);
+        const floatGroup = element('g', {
+          class: 'kingdom-float-tick-pill',
+          'data-float-plot': plot.id,
+          'data-float-resource': output.resource,
+          'data-float-base-x': floatX.toFixed(1),
+          'data-float-base-y': floatY.toFixed(1),
+          'pointer-events': 'none',
+        });
+        floatGroup.append(element('rect', {
+          x: (floatX - pillW / 2).toFixed(1),
+          y: (floatY - 13.5).toFixed(1),
+          width: String(pillW),
+          height: String(pillH),
+          rx: '9.5',
+        }));
+        const floatTick = element('text', {
+          class: 'kingdom-float-tick',
+          x: floatX.toFixed(1),
+          y: floatY.toFixed(1),
+          'text-anchor': 'middle',
+          'pointer-events': 'none',
+        });
+        floatTick.textContent = textValue;
+        floatGroup.append(floatTick);
+        plotTickLayer.append(floatGroup);
+      }
+    }
+    group.append(element('polygon', { points: cellPoints(matrix, x, y, w, h), fill: 'transparent', 'pointer-events': isKingdomView ? 'all' : 'none' }));
     if (job) {
       group.append(element('circle', { cx: centre[0], cy: centre[1], r: Math.max(6, 10 / scale), fill: '#f1e9d9', stroke: '#d5b573', 'pointer-events': 'none' }));
       const worker = { x: centre[0], y: centre[1], clip: 'work', time: animTime(), reduced: Boolean(state.settings.reducedMotion), worn: wornKit() };
-      if (!drawActor(group, element, state.hero.class, { ...worker, scale: 0.08 }) && !drawBoundActor(group, element, state.hero.class, { ...worker, scale: 0.22 })) {
-        groundToken(group, centre[0], centre[1], 'scaffold');
-      }
+      const actorGroup = drawActor(group, element, state.hero.class, { ...worker, scale: 0.08 })
+        || drawBoundActor(group, element, state.hero.class, { ...worker, scale: 0.22 });
+      if (actorGroup) actorGroup.setAttribute('data-live-worker', 'work');
+      else groundToken(group, centre[0], centre[1], 'scaffold');
     }
-    const selectPlot = event => {
-      event?.stopPropagation?.();
-      let candidates = [site];
-      if (event?.detail > 0) {
-        const point = inverse(matrix, sourceFromPointer(event));
-        candidates = geo.sites.filter(({rect:[sx,sy,sw,sh]}) => point[0] >= sx && point[0] <= sx+sw && point[1] >= sy && point[1] <= sy+sh);
-      }
-      siteChoices = candidates.length > 1 ? candidates.map(item=>item.id) : null;
-      selected = candidates.length === 1 ? candidates[0].id : plot.id;
-      kingdomBuildSite = '';
-      kingdomActionSheet = false;
-      menuSheet = false; resourceSheet = false;
-      setPanel(true); render();
-    };
-    group.addEventListener('click', selectPlot);
-    const onPlotKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPlot(); } };
-    group.addEventListener('keydown', onPlotKey);
+    if (isKingdomView) {
+      const selectPlot = event => {
+        event?.stopPropagation?.();
+        let candidates = [site];
+        if (event?.detail > 0) {
+          const point = inverse(matrix, sourceFromPointer(event));
+          candidates = geo.sites.filter(({rect:[sx,sy,sw,sh]}) => point[0] >= sx && point[0] <= sx+sw && point[1] >= sy && point[1] <= sy+sh);
+        }
+        siteChoices = candidates.length > 1 ? candidates.map(item=>item.id) : null;
+        selected = candidates.length === 1 ? candidates[0].id : plot.id;
+        const pickedPlot = state.plots.find(item => item.id === selected);
+        const pickedBusy = state.buildJobs.some(item => item.plotId === selected);
+        kingdomBuildSite = (!siteChoices && pickedPlot && pickedPlot.level === 0 && !pickedPlot.type && !pickedBusy) ? selected : '';
+        kingdomActionSheet = false;
+        menuSheet = false; resourceSheet = false;
+        setPanel(true); render();
+      };
+      group.addEventListener('click', selectPlot);
+      const onPlotKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPlot(); } };
+      group.addEventListener('keydown', onPlotKey);
+    }
     world.append(group);
   }
   paintMaterialWalls(world, geo, matrix, 'front');
+  world.append(plotOverlays);
   if (worldOnly) return;
   const plot = selected ? state.plots.find(p => p.id === selected) : null;
   const buildingArt = type => ageBuildings.ages[ages[state.age]]?.[type]?.file || '';
@@ -1586,23 +2116,43 @@ function kingdom() {
     $('choices').append(button('Back to the Kingdom', () => { kingdomActionSheet = false; selected = ''; setPanel(false); render(); }, false, 'kingdom-actions-back'));
     const hallPay = cost(data, 'townhall', hallPlot?.level ?? 1);
     const hallBusy = state.buildJobs.some(job => job.plotId === 'townhall');
+    const hallBenefit = buildingBenefitSummary('townhall', hallPlot?.level ?? 1, state.age, data);
     const hallReason = hallBusy ? 'Town Hall construction is already underway.' : priceReason(hallPay);
-    $('choices').append(costButton('Upgrade Town Hall', hallPay, () => previewBuild('townhall', 'townhall', 'build:townhall'), Boolean(hallReason), 'build:townhall', false, hallReason, buildingArt('townhall')));
+    const hallBtn = costButton('Upgrade Town Hall', hallPay, () => previewBuild('townhall', 'townhall', 'build:townhall'), Boolean(hallReason), 'build:townhall', false, hallReason || hallBenefit, buildingArt('townhall'), {
+      getStaticBlock: () => state.buildJobs.some(job => job.plotId === 'townhall') ? 'Town Hall construction is already underway.' : '',
+      getPayment: () => cost(data, 'townhall', state.plots.find(p => p.id === 'townhall')?.level ?? 1),
+      baseDetail: hallBenefit,
+    });
+    if (hallBenefit) { const b = document.createElement('span'); b.className = 'build-card-benefit'; b.textContent = hallBenefit; hallBtn.append(b); }
+    $('choices').append(hallBtn);
     const wallPay = cost(data, 'walls', state.walls.level);
     const wallBusy = state.buildJobs.some(job => job.plotId === 'walls');
+    const wallBenefit = buildingBenefitSummary('walls', state.walls.level, state.age, data);
     const wallReason = wallBusy ? 'Wall construction is already underway.' : priceReason(wallPay);
-    $('choices').append(costButton(state.walls.level ? 'Upgrade Walls' : 'Build Walls', wallPay, () => previewBuild('walls', 'walls', 'build:walls'), Boolean(wallReason), 'build:walls', false, wallReason, buildingArt('walls')));
+    const wallBtn = costButton(state.walls.level ? 'Upgrade Walls' : 'Build Walls', wallPay, () => previewBuild('walls', 'walls', 'build:walls'), Boolean(wallReason), 'build:walls', false, wallReason || wallBenefit, buildingArt('walls'), {
+      getStaticBlock: () => state.buildJobs.some(job => job.plotId === 'walls') ? 'Wall construction is already underway.' : '',
+      getPayment: () => cost(data, 'walls', state.walls.level),
+      baseDetail: wallBenefit,
+    });
+    if (wallBenefit) { const b = document.createElement('span'); b.className = 'build-card-benefit'; b.textContent = wallBenefit; wallBtn.append(b); }
+    $('choices').append(wallBtn);
     if (state.age < 7) {
       const payment = agePrice(state.age);
       const reason = hallPlot.level < state.age + 2 ? `Town Hall level ${state.age + 2} required.` : priceReason(payment);
-      $('choices').append(costButton('Advance age', payment, () => previewAction('AGE_UP', {}, `Advance to ${data.AGES[state.age + 1].n}`, payment, 'Existing items and buildings keep their identities. Confirm spends these resources once.', 'age-advance'), Boolean(reason), 'age-advance', false, reason));
+      $('choices').append(costButton('Advance age', payment, () => previewAction('AGE_UP', {}, `Advance to ${data.AGES[state.age + 1].n}`, agePrice(state.age), 'Existing items and buildings keep their identities. Confirm spends these resources once.', 'age-advance'), Boolean(reason), 'age-advance', false, reason, '', {
+        getStaticBlock: () => {
+          const curHall = state.plots.find(p => p.id === 'townhall');
+          return !curHall || curHall.level < state.age + 2 ? `Town Hall level ${state.age + 2} required.` : '';
+        },
+        getPayment: () => state.age < 7 ? agePrice(state.age) : {},
+      }));
     }
     $('choices').append(button('End day', () => act('END_DAY', {}), false, 'end-day'));
     if (state.tutorial.step >= 4) $('choices').append(button('Recruit', () => { kingdomActionSheet = false; view = 'army'; setPanel(false); render(); }, false, 'go-recruit'));
   } else if (kingdomBuildSite) {
     const target = state.plots.find(item => item.id === kingdomBuildSite);
     if (target && target.level === 0) {
-      $('selected').textContent = `Build at ${target.id}`;
+      $('selected').textContent = `Build at ${kingdomSiteLabel(target.id)}`;
       choiceHeading('Choose a building');
       $('choices').append(button('Back to selected site', () => { kingdomBuildSite = ''; render(); }, false, `build-picker-back:${target.id}`));
       const grid = document.createElement('div');
@@ -1611,10 +2161,26 @@ function kingdom() {
         const payment = cost(data, type, target.level);
         const busy = state.buildJobs.some(job => job.plotId === target.id);
         const duplicate = ['barracks', 'workshop', 'hall', 'armory'].includes(type) && state.plots.some(other => other.id !== target.id && other.type === type);
+        const benefit = buildingBenefitSummary(type, target.level, state.age, data);
         const reason = busy ? 'Construction is already underway here.' : duplicate ? `${kingdomBuildingName(type)} already exists. Select that building to upgrade it.` : priceReason(payment);
         const label = `Build ${kingdomBuildingName(type)}`;
-        const item = costButton(label, payment, () => previewBuild(target.id, type, `build:${target.id}:${type}`), Boolean(reason), `build:${target.id}:${type}`, false, reason, buildingArt(type));
+        const targetId = target.id;
+        const item = costButton(label, payment, () => previewBuild(targetId, type, `build:${targetId}:${type}`), Boolean(reason), `build:${targetId}:${type}`, false, reason || benefit, buildingArt(type), {
+          getStaticBlock: () => state.buildJobs.some(job => job.plotId === targetId)
+            ? 'Construction is already underway here.'
+            : (['barracks', 'workshop', 'hall', 'armory'].includes(type) && state.plots.some(other => other.id !== targetId && other.type === type))
+              ? `${kingdomBuildingName(type)} already exists. Select that building to upgrade it.`
+              : '',
+          getPayment: () => cost(data, type, state.plots.find(p => p.id === targetId)?.level ?? 0),
+          baseDetail: benefit,
+        });
         item.classList.add('kingdom-build-choice');
+        if (benefit) {
+          const benefitEl = document.createElement('span');
+          benefitEl.className = 'build-card-benefit';
+          benefitEl.textContent = benefit;
+          item.append(benefitEl);
+        }
         grid.append(item);
       }
       $('choices').append(grid);
@@ -1625,13 +2191,48 @@ function kingdom() {
   } else if (!plot) {
     $('selected').textContent = `Kingdom · day ${state.day} · ${state.weather} · ${state.walls.level ? `walls ${state.walls.level}` : 'no walls'}`;
   } else {
-    $('selected').textContent = plot.type ? `${kingdomBuildingName(plot.type)} · level ${plot.level}` : `${selected} · empty site`;
+    $('selected').textContent = plot.type ? `${kingdomBuildingName(plot.type)} · level ${plot.level}` : `${kingdomSiteLabel(selected)} · empty site`;
     if (plot.type) {
       const payment = cost(data, plot.type, plot.level);
-      const busy = state.buildJobs.some(job => job.plotId === plot.id);
+      const job = state.buildJobs.find(item => item.plotId === plot.id);
+      const busy = Boolean(job);
+      const benefit = buildingBenefitSummary(plot.type, plot.level, state.age, data);
       const reason = busy ? 'Construction is already underway here.' : priceReason(payment);
       const label = `Upgrade ${kingdomBuildingName(plot.type)}`;
-      $('choices').append(costButton(label, payment, () => previewBuild(plot.id, plot.type, `build:${plot.id}:${plot.type}`), Boolean(reason), `build:${plot.id}:${plot.type}`, false, reason, buildingArt(plot.type)));
+      const upgradePlotId = plot.id;
+      const upgradeType = plot.type;
+      const upgradeBtn = costButton(label, payment, () => previewBuild(upgradePlotId, upgradeType, `build:${upgradePlotId}:${upgradeType}`), Boolean(reason), `build:${upgradePlotId}:${upgradeType}`, false, reason || benefit, buildingArt(upgradeType), {
+        getStaticBlock: () => state.buildJobs.some(item => item.plotId === upgradePlotId) ? 'Construction is already underway here.' : '',
+        getPayment: () => cost(data, upgradeType, state.plots.find(p => p.id === upgradePlotId)?.level ?? 0),
+        baseDetail: benefit,
+      });
+      if (benefit) {
+        const benefitEl = document.createElement('span');
+        benefitEl.className = 'build-card-benefit';
+        benefitEl.textContent = benefit;
+        upgradeBtn.append(benefitEl);
+      }
+      $('choices').append(upgradeBtn);
+      if (job) {
+        const timerReadout = document.createElement('div');
+        timerReadout.className = 'kingdom-build-timer';
+        timerReadout.dataset.buildTimer = plot.id;
+        const remainingMs = Math.max(0, (job.completesAt || 0) - effectiveClockNow(Date.now(), state));
+        const jobBaseLevel = Math.max(0, (job.targetLevel || 1) - 1);
+        const totalMs = Math.max(1, constructionDurationMs(job.type, jobBaseLevel, cost(data, job.type, jobBaseLevel)));
+        const pct = Math.min(100, Math.max(0, Math.round((1 - remainingMs / totalMs) * 100)));
+        const timerLabel = document.createElement('span');
+        timerLabel.dataset.buildTimerText = plot.id;
+        timerLabel.textContent = remainingMs > 0 ? `Completes in ${formatConstructionDuration(remainingMs)}` : 'Completing…';
+        const bar = document.createElement('div');
+        bar.className = 'kingdom-build-progress';
+        const fill = document.createElement('span');
+        fill.dataset.buildProgress = plot.id;
+        fill.style.width = `${pct}%`;
+        bar.append(fill);
+        timerReadout.append(timerLabel, bar);
+        $('choices').append(timerReadout);
+      }
       const output = plotProduction(state, plot.id, rates);
       if (output) {
         const resourceName = output.resource[0].toUpperCase() + output.resource.slice(1);
@@ -1657,25 +2258,46 @@ function kingdom() {
         $('choices').append(readout);
       }
     } else {
-      const busy = state.buildJobs.some(job => job.plotId === plot.id);
+      const job = state.buildJobs.find(item => item.plotId === plot.id);
+      const busy = Boolean(job);
       const choose = button(busy ? 'Construction underway' : 'Choose a building', () => {
         if (busy) { say('Construction is already underway here.'); return; }
         kingdomBuildSite = plot.id;
         render();
       }, false, `build-picker:${plot.id}`);
       choose.classList.add('kingdom-context-action');
-      choose.prepend(glyph(uiGlyphs.build));
+      choose.prepend(gameIconElement('ui-build') || glyph(uiGlyphs.build));
       if (busy) { choose.setAttribute('aria-disabled', 'true'); choose.setAttribute('aria-describedby', 'message'); choose.title = 'Construction is already underway here.'; }
       $('choices').append(choose);
+      if (job) {
+        const timerReadout = document.createElement('div');
+        timerReadout.className = 'kingdom-build-timer';
+        timerReadout.dataset.buildTimer = plot.id;
+        const remainingMs = Math.max(0, (job.completesAt || 0) - effectiveClockNow(Date.now(), state));
+        const jobBaseLevel = Math.max(0, (job.targetLevel || 1) - 1);
+        const totalMs = Math.max(1, constructionDurationMs(job.type, jobBaseLevel, cost(data, job.type, jobBaseLevel)));
+        const pct = Math.min(100, Math.max(0, Math.round((1 - remainingMs / totalMs) * 100)));
+        const timerLabel = document.createElement('span');
+        timerLabel.dataset.buildTimerText = plot.id;
+        timerLabel.textContent = remainingMs > 0 ? `Completes in ${formatConstructionDuration(remainingMs)}` : 'Completing…';
+        const bar = document.createElement('div');
+        bar.className = 'kingdom-build-progress';
+        const fill = document.createElement('span');
+        fill.dataset.buildProgress = plot.id;
+        fill.style.width = `${pct}%`;
+        bar.append(fill);
+        timerReadout.append(timerLabel, bar);
+        $('choices').append(timerReadout);
+      }
     }
     $('choices').append(button('Kingdom actions', () => { kingdomActionSheet = true; render(); }, false, 'kingdom-actions-open'));
   }
   const focusCopy = kingdomActionSheet
     ? 'Choose a Kingdom action.'
     : kingdomBuildSite
-      ? `Choose a building for ${kingdomBuildSite}.`
+      ? `Choose a building for ${kingdomSiteLabel(kingdomBuildSite)}.`
       : plot
-        ? `${plot.id}: ${plot.type ? `${kingdomBuildingName(plot.type)}, level ${plot.level}` : 'empty site'}.`
+        ? `${kingdomSiteLabel(plot.id)}: ${plot.type ? `${kingdomBuildingName(plot.type)}, level ${plot.level}` : 'empty site'}.`
         : `${state.plots.filter(item => item.id !== 'townhall' && item.level === 0).length} sites are empty. Walls ${state.walls.level ? `level ${state.walls.level}` : 'are unbuilt'}.`;
   const underway = state.buildJobs.length ? ` ${state.buildJobs.length} construction ${state.buildJobs.length === 1 ? 'project' : 'projects'} underway.` : '';
   say(`${data.AGES[state.age].n} · Day ${state.day} · ${state.weather}. ${focusCopy}${underway}${cue()}`);
@@ -1779,6 +2401,8 @@ function paintAdventureHeroPanel(host) {
   const maxMoves = Math.max(1, dailyMoves(state, data));
   const curMoves = state.adventure ? state.adventure.moves : maxMoves;
   const movePct = Math.max(0, Math.min(100, Math.round((curMoves / maxMoves) * 100)));
+  const xpNeed = Math.max(1, state.hero.level * 140);
+  const xpPct = Math.max(0, Math.min(100, Math.round((state.hero.xp / xpNeed) * 100)));
   const manaPct = Math.max(0, Math.min(100, Math.round((state.hero.mana / Math.max(1, mana)) * 100)));
   const regionDef = getRegionDefinition(state?.adventureWorldId);
   const objective = regionDef?.requiredObjectives?.[0];
@@ -1790,7 +2414,7 @@ function paintAdventureHeroPanel(host) {
   if (!panel) panel = document.createElement('section');
   panel.className = 'adventure-hero-panel';
   panel.setAttribute('role', 'group');
-  panel.setAttribute('aria-label', `Hero and army status: ${className}, level ${state.hero.level}, ${state.hero.xp} experience, ${state.hero.mana} of ${mana} mana; ${stackLabel}, ${unitLabel}.`);
+  panel.setAttribute('aria-label', `Hero and army status: ${className}, level ${state.hero.level}, ${curMoves} of ${maxMoves} moves, ${state.hero.xp} of ${xpNeed} experience, ${state.hero.mana} of ${mana} mana; ${stackLabel}, ${unitLabel}.`);
   const existingPanels = [...host.querySelectorAll('.adventure-hero-panel')];
   for (const duplicate of existingPanels) if (duplicate !== panel) duplicate.remove();
   if (panel.parentElement !== host) host.append(panel);
@@ -1799,36 +2423,94 @@ function paintAdventureHeroPanel(host) {
     if (!portrait) { portrait = document.createElement('img'); portrait.alt = ''; panel.prepend(portrait); }
     if (portrait.getAttribute('src') !== resolveAssetUrl(body.file)) portrait.src = resolveAssetUrl(body.file);
     portrait.title = 'Open Hero character & equipment sheet';
-    portrait.onclick = event => { event.stopPropagation(); view = 'hero'; menuSheet = false; setPanel(true); render(); };
+    portrait.onclick = event => { event.stopPropagation(); heroDetailTab = 'skills'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); };
   } else portrait?.remove();
   let copy = panel.querySelector('.adventure-hero-copy');
   if (!copy) { copy = document.createElement('div'); copy.className = 'adventure-hero-copy'; panel.append(copy); }
-  copy.onclick = event => { event.stopPropagation(); view = 'hero'; menuSheet = false; setPanel(true); render(); };
+  copy.onclick = event => { event.stopPropagation(); heroDetailTab = 'skills'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); };
   let kicker = copy.querySelector('.adventure-hero-kicker');
   if (!kicker) { kicker = document.createElement('span'); kicker.className = 'adventure-hero-kicker'; copy.append(kicker); }
-  kicker.textContent = `HERO · ${curMoves}/${maxMoves} MOVES`;
+  kicker.textContent = state.hero?.name && state.hero.name !== 'Commander' ? state.hero.name : 'HERO';
   let name = copy.querySelector('strong');
   if (!name) { name = document.createElement('strong'); copy.append(name); }
   name.textContent = `${className} · Level ${state.hero.level}`;
-  let progress = copy.querySelector('p');
-  if (!progress) { progress = document.createElement('p'); copy.append(progress); }
-  progress.textContent = `XP ${state.hero.xp} · Mana ${state.hero.mana}/${mana}`;
+  copy.querySelector('p')?.remove();
   let bars = copy.querySelector('.adventure-hero-bars');
-  if (!bars) {
+  if (!bars || !bars.querySelector('.hero-bar-xp')) {
+    bars?.remove();
     bars = document.createElement('div');
     bars.className = 'adventure-hero-bars';
-    bars.innerHTML = '<span class="hero-bar hero-bar-move"><i></i></span><span class="hero-bar hero-bar-mana"><i></i></span>';
+    bars.innerHTML = [
+      '<div class="hero-stat-meter" data-hero-meter="moves"><span class="hero-bar-label" data-hero-label="moves"></span><span class="hero-bar hero-bar-move"><i></i></span></div>',
+      '<div class="hero-stat-meter" data-hero-meter="xp"><span class="hero-bar-label" data-hero-label="xp"></span><span class="hero-bar hero-bar-xp"><i></i></span></div>',
+      '<div class="hero-stat-meter" data-hero-meter="mana"><span class="hero-bar-label" data-hero-label="mana"></span><span class="hero-bar hero-bar-mana"><i></i></span></div>',
+    ].join('');
     copy.append(bars);
   }
+  const moveLabel = bars.querySelector('[data-hero-label="moves"]');
+  if (moveLabel) moveLabel.textContent = `Moves ${curMoves}/${maxMoves}`;
+  const moveMeter = bars.querySelector('[data-hero-meter="moves"]');
+  if (moveMeter) moveMeter.title = `Daily movement: ${curMoves}/${maxMoves}`;
   const moveFill = bars.querySelector('.hero-bar-move i');
   if (moveFill) moveFill.style.width = `${movePct}%`;
+  const xpLabel = bars.querySelector('[data-hero-label="xp"]');
+  if (xpLabel) xpLabel.textContent = `XP ${state.hero.xp}/${xpNeed}`;
+  const xpMeter = bars.querySelector('[data-hero-meter="xp"]');
+  if (xpMeter) xpMeter.title = `Hero XP: ${state.hero.xp}/${xpNeed}`;
+  const xpFill = bars.querySelector('.hero-bar-xp i');
+  if (xpFill) xpFill.style.width = `${xpPct}%`;
+  const manaLabel = bars.querySelector('[data-hero-label="mana"]');
+  if (manaLabel) manaLabel.textContent = `Mana ${state.hero.mana}/${mana}`;
+  const manaMeter = bars.querySelector('[data-hero-meter="mana"]');
+  if (manaMeter) manaMeter.title = `Mana: ${state.hero.mana}/${mana}`;
   const manaFill = bars.querySelector('.hero-bar-mana i');
   if (manaFill) manaFill.style.width = `${manaPct}%`;
   let army = panel.querySelector('.adventure-army-summary');
-  if (!army) { army = document.createElement('p'); army.className = 'adventure-army-summary'; panel.append(army); }
-  army.textContent = `Army · ${stackLabel} · ${unitLabel}`;
-  army.title = 'Open Army & Garrison screen';
-  army.onclick = event => { event.stopPropagation(); view = 'army'; menuSheet = false; setPanel(true); render(); };
+  if (!army) { army = document.createElement('div'); army.className = 'adventure-army-summary'; panel.append(army); }
+  army.replaceChildren();
+  army.setAttribute('role', 'button');
+  army.setAttribute('tabindex', '0');
+  army.setAttribute('aria-label', `Army · ${stackLabel} · ${unitLabel}. Open Army and Garrison screen`);
+  army.title = `Army · ${stackLabel} · ${unitLabel} (open Army & Garrison)`;
+  const visibleStacks = state.army.slice(0, 5);
+  for (const stack of visibleStacks) {
+    const chip = document.createElement('span');
+    chip.className = 'adventure-army-chip';
+    chip.dataset.stackId = stack.id || '';
+    let plate = plateForStack(stack);
+    if (!plate?.file && stack.kind === 'role') {
+      const classId = ROLE_RIG[stack.type];
+      const roleBody = heroBody(classId, stack.age ?? state.age);
+      if (roleBody?.file) plate = { file: roleBody.file };
+    }
+    if (plate?.file) {
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      thumb.src = resolveAssetUrl(plate.file);
+      chip.append(thumb);
+    }
+    const countTag = document.createElement('b');
+    countTag.textContent = `×${stack.count}`;
+    chip.append(countTag);
+    army.append(chip);
+  }
+  if (state.army.length > visibleStacks.length) {
+    const extra = document.createElement('span');
+    extra.className = 'adventure-army-more';
+    extra.textContent = `+${state.army.length - visibleStacks.length}`;
+    army.append(extra);
+  }
+  if (!state.army.length) {
+    const empty = document.createElement('span');
+    empty.className = 'adventure-army-empty';
+    empty.textContent = 'No troops';
+    army.append(empty);
+  }
+  const openArmy = event => { event.stopPropagation(); view = 'army'; menuSheet = false; setPanel(true); render(); };
+  army.onclick = openArmy;
+  army.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openArmy(event); }
+  };
   let quest = panel.querySelector('.adventure-quest-summary');
   if (!quest) { quest = document.createElement('p'); quest.className = 'adventure-quest-summary'; panel.append(quest); }
   quest.textContent = questText;
@@ -1836,8 +2518,25 @@ function paintAdventureHeroPanel(host) {
   quest.onclick = event => { event.stopPropagation(); storyQuickFocus = 'quests'; view = 'story'; menuSheet = false; setPanel(true); render(); };
 }
 
+function ensureAdventureRadialHud(host = $('stage-field')) {
+  if (!host) return null;
+  if (host.classList?.contains('adventure-radial-hud')) return host;
+  const existing = host.querySelectorAll?.('.adventure-radial-hud');
+  if (existing && existing.length > 0) {
+    for (const dup of Array.from(existing).slice(1)) dup.remove();
+    return existing[0];
+  }
+  const cluster = document.createElement('div');
+  cluster.className = 'adventure-radial-hud';
+  cluster.setAttribute('role', 'group');
+  cluster.setAttribute('aria-label', 'Adventure map controls');
+  host.append(cluster);
+  return cluster;
+}
+
 function paintAdventureQuickAccess(host) {
-  const existing = [...host.querySelectorAll('.adventure-quick-access')];
+  const targetHost = ensureAdventureRadialHud(host) || host;
+  const existing = [...targetHost.querySelectorAll('.adventure-quick-access')];
   const tray = existing[0] || document.createElement('div');
   for (const duplicate of existing.slice(1)) duplicate.remove();
   tray.replaceChildren();
@@ -1856,20 +2555,54 @@ function paintAdventureQuickAccess(host) {
     ['bag', 'Bag', 'Open hero inventory', uiGlyphs.bag, () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); }],
     ['camp', 'Camp', 'Rest or end the day', uiGlyphs.camp, () => { adventureCampOpen = !adventureCampOpen; adventurePlacesOpen = false; render(); }],
     ['diplomacy', 'Diplomacy', 'Open rival and story records', uiGlyphs.diplomacy, () => openStory('rival')],
-    ['end-day', 'End Day', 'Restore daily movement', uiGlyphs.sun, () => { adventureCampOpen = false; adventurePlacesOpen = false; travelPreview = null; act('END_DAY', {}); }],
   ];
+  if (state?.adventure && !state.adventure.atTown) {
+    actions.push(['places', 'Places', 'Inspect landmarks and points of interest', uiGlyphs.places, () => {
+      adventurePlacesOpen = !adventurePlacesOpen;
+      adventureCampOpen = false;
+      render();
+    }]);
+  }
+  actions.push(['end-day', 'End Day', 'Restore daily movement', uiGlyphs.sun, () => { adventureCampOpen = false; adventurePlacesOpen = false; travelPreview = null; act('END_DAY', {}); }]);
   for (const [id, label, detail, icon, onClick] of actions) {
-    const control = button('', onClick, false, `adventure-quick:${id}`);
+    const choiceId = id === 'places' ? 'inspect:adventure' : `adventure-quick:${id}`;
+    const control = button('', onClick, false, choiceId);
     control.classList.add('adventure-quick-action');
-    if (id === 'end-day' && state?.adventure && (state.adventure.moves === 0 || state.adventure.moves <= 0)) {
-      control.classList.add('is-pulse-invite');
+    if (id === 'end-day') {
+      control.classList.add('adventure-end-day-plaque');
+      if (state?.adventure && (state.adventure.moves === 0 || state.adventure.moves <= 0)) {
+        control.classList.add('is-pulse-invite');
+      }
+    } else {
+      control.classList.add('adventure-orbital-medallion');
+      control.dataset.orbital = id;
     }
     control.setAttribute('aria-label', `${label}. ${detail}.`);
     control.title = `${label} · ${detail}`;
-    control.append(glyph(icon));
+    control.dataset.tooltip = label;
+    const iconIdMap = {
+      quests: 'ui-quests',
+      bag: 'ui-bag',
+      camp: 'ui-camp',
+      diplomacy: 'ui-diplomacy',
+      places: 'ui-places',
+      'end-day': 'ui-end-day',
+    };
+    const painted = gameIconElement(iconIdMap[id] || 'ui-play', 'adventure-radial-icon');
+    if (painted) {
+      control.append(painted);
+      if (id === 'end-day') {
+        const plaqueLabel = document.createElement('span');
+        plaqueLabel.className = 'adventure-end-day-label';
+        plaqueLabel.textContent = 'End Day';
+        control.append(plaqueLabel);
+      }
+    } else {
+      control.append(gameIconElement('ui-dir-arrow', `dir-${name.toLowerCase()}`) || glyph(icon));
+    }
     tray.append(control);
   }
-  host.append(tray);
+  targetHost.append(tray);
 }
 
 const reducedMotionMedia = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
@@ -2013,8 +2746,31 @@ function bindAdventureMinimapPan(host, svg, geometry, player) {
   });
   host.addEventListener('lostpointercapture', () => {});
 }
+function paintAdventureCompactHudToggle(host) {
+  if (!host) return;
+  host.dataset.adventureCompactHud = adventureCompactHudOpen ? 'open' : 'collapsed';
+  const existing = [...host.querySelectorAll('.adventure-compact-hud-toggle')];
+  const toggle = existing[0] || button('', () => {
+    adventureCompactHudOpen = !adventureCompactHudOpen;
+    render();
+  }, false, 'adventure-hud:toggle');
+  for (const duplicate of existing.slice(1)) duplicate.remove();
+  toggle.classList.add('adventure-quick-action', 'adventure-compact-hud-toggle');
+  toggle.setAttribute('aria-expanded', adventureCompactHudOpen ? 'true' : 'false');
+  toggle.setAttribute('aria-label', adventureCompactHudOpen ? 'Hide adventure HUD and quick actions' : 'Show adventure HUD and quick actions');
+  toggle.title = adventureCompactHudOpen ? 'Hide adventure HUD' : 'Adventure HUD & Actions';
+  toggle.replaceChildren();
+  const icon = gameIconElement(adventureCompactHudOpen ? 'ui-back' : 'ui-places', 'adventure-compact-hud-icon');
+  if (icon) toggle.append(icon);
+  else toggle.append(glyph(adventureCompactHudOpen ? uiGlyphs.back : uiGlyphs.places));
+  if (toggle.parentElement !== host) host.append(toggle);
+}
+
 function paintAdventureCameraControls(host) {
-  const tray = host.querySelector('.adventure-camera-controls') || document.createElement('div');
+  const targetHost = ensureAdventureRadialHud(host) || host;
+  const existing = [...targetHost.querySelectorAll('.adventure-camera-controls')];
+  const tray = existing[0] || document.createElement('div');
+  for (const duplicate of existing.slice(1)) duplicate.remove();
   tray.className = 'adventure-camera-controls';
   tray.setAttribute('role', 'group');
   tray.setAttribute('aria-label', 'Map camera');
@@ -2048,20 +2804,30 @@ function paintAdventureCameraControls(host) {
     ['camera-in', 'Zoom in', 'M10 4.5 H14 V10 H19.5 V14 H14 V19.5 H10 V14 H4.5 V10 H10 Z', () => changeZoom(0.5), adventureCameraView.zoom >= 3],
   ]) {
     const control = button('', action, disabled, id);
-    control.classList.add('adventure-quick-action');
+    control.classList.add('adventure-quick-action', 'adventure-camera-button');
+    control.dataset.camera = id;
     control.setAttribute('aria-label', label);
     control.title = label;
-    control.append(glyph(icon));
+    control.dataset.tooltip = label === 'Follow hero' ? 'Center hero' : label;
+    const cameraIconMap = {
+      'camera-out': 'ui-zoom-out',
+      'camera-hero': 'ui-center-hero',
+      'camera-in': 'ui-zoom-in',
+    };
+    const painted = gameIconElement(cameraIconMap[id] || 'ui-zoom-in', 'adventure-camera-icon');
+    if (painted) control.append(painted);
+    else control.append(glyph(icon));
     tray.append(control);
   }
-  host.append(tray);
+  targetHost.append(tray);
 }
 
 function paintTacticalHeroPlaque(host, battle) {
   const hero = state?.hero;
   if (!hero) return;
   const className = data.CLASSES[hero.class]?.n || 'Hero';
-  const portrait = portraitCard(hero.class, state.age) || heroBody(hero.class, state.age) || pendingPortrait(hero.class, state.age);
+  const reviewed = portraitCard(hero.class, state.age);
+  const portrait = reviewed || heroBody(hero.class, state.age) || pendingPortrait(hero.class, state.age);
   const stats = battle.hero || heroStats(state, data);
   const plaqueCopy = tacticalHeroPlaqueCopy({
     className,
@@ -2076,12 +2842,14 @@ function paintTacticalHeroPlaque(host, battle) {
   panel.className = 'tactical-hero-plaque';
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', plaqueCopy.ariaLabel);
+  panel.title = plaqueCopy.ariaLabel;
   for (const duplicate of [...host.querySelectorAll('.tactical-hero-plaque')]) if (duplicate !== panel) duplicate.remove();
   if (panel.parentElement !== host) host.append(panel);
 
   let image = panel.querySelector('img');
   if (portrait?.file) {
     if (!image) { image = document.createElement('img'); image.alt = ''; panel.prepend(image); }
+    image.className = reviewed ? '' : 'portrait-body-crop';
     if (image.getAttribute('src') !== resolveAssetUrl(portrait.file)) image.src = resolveAssetUrl(portrait.file);
   } else image?.remove();
 
@@ -2119,25 +2887,49 @@ function paintTacticalRoundBadge(host, battle) {
 
 function paintDeploymentTray(status, battle) {
   const deployment = battle.deployment;
-  const placed = new Set(deployment.placedIds);
-  const alliedIds = new Set(deployment.movableIds);
+  const rosterState = deploymentRosterState(battle, state?.army || []);
+  const placed = rosterState.placedIds;
+  const alliedIds = rosterState.movableIds;
+  if (deploymentReserveSelection && !rosterState.reserves.some(r => r.id === deploymentReserveSelection)) {
+    deploymentReserveSelection = null;
+  }
+  const dispatchReserveSwap = (reserveId, fieldedId) => {
+    if (!act('SWAP_BATTLE_RESERVE', { reserveId, fieldedId })) return;
+    const nextMovable = state?.battle?.deployment?.movableIds || [];
+    const swappedIn = nextMovable.find(id => id === reserveId || id === `sk-p-${reserveId}` || id.endsWith(`:${reserveId}`));
+    deploymentSelection = swappedIn || nextMovable[0] || null;
+    deploymentReserveSelection = null;
+    render();
+  };
   const roster = document.createElement('div');
   roster.className = 'deployment-roster';
   roster.setAttribute('role', 'group');
-  roster.setAttribute('aria-label', `Battle formations. ${placed.size} of ${deployment.movableIds.length} allied formations placed. Opposing formations are fixed.`);
+  const reserveNote = rosterState.reserves.length ? ` ${rosterState.reserves.length} in reserve.` : '';
+  roster.setAttribute('aria-label', `Battle formations. ${rosterState.placedCount} of ${rosterState.totalMovable} allied formations placed. Opposing formations are fixed.${reserveNote}`);
   for (const stack of battle.stacks.filter(item => !item.dead && item.count > 0)) {
     const isAlly = alliedIds.has(stack.id);
     const isPlaced = isAlly && placed.has(stack.id);
     const selected = isAlly && deploymentSelection === stack.id;
+    const swapTarget = isAlly && Boolean(deploymentReserveSelection);
     const name = battleTitle(stack);
     const card = isAlly
-      ? button('', () => { deploymentSelection = stack.id; render(); }, false, `deployment-stack:${stack.id}`)
+      ? button('', () => {
+        if (deploymentReserveSelection) {
+          dispatchReserveSwap(deploymentReserveSelection, stack.id);
+          return;
+        }
+        deploymentSelection = stack.id;
+        render();
+      }, false, `deployment-stack:${stack.id}`)
       : document.createElement('div');
     card.classList.add('deployment-card');
     card.dataset.side = stack.side;
     card.dataset.selected = String(selected);
+    if (swapTarget) card.dataset.swapTarget = '1';
     if (isAlly) {
-      card.setAttribute('aria-label', `${name}. ${isPlaced ? `Placed at ${stack.x + 1}, ${stack.y + 1}` : 'Not placed'}. Select formation.`);
+      card.setAttribute('aria-label', swapTarget
+        ? `${name}. Swap selected reserve in for this fielded formation.`
+        : `${name}. ${isPlaced ? `Placed at ${stack.x + 1}, ${stack.y + 1}. Select to place or reposition.` : 'Not placed. Select formation.'}`);
       card.setAttribute('aria-pressed', String(selected));
     } else {
       card.setAttribute('role', 'group');
@@ -2154,21 +2946,87 @@ function paintDeploymentTray(status, battle) {
     const copy = document.createElement('span');
     copy.className = 'deployment-card-copy';
     const title = document.createElement('strong');
-    title.textContent = name.replace(/ ×\d+ rank \d+$/, '');
+    title.textContent = name.replace(/\s*×\d+(?:\s+rank\s+\d+)?$/, '');
     const count = document.createElement('small');
-    count.textContent = `×${stack.count} · ${isAlly ? (isPlaced ? 'Placed' : 'Ready') : 'Opponent'}`;
+    count.textContent = `×${stack.count} · ${isAlly ? (swapTarget ? 'Swap out' : isPlaced ? 'Placed' : 'Ready') : 'Opponent'}`;
     copy.append(title, count);
     card.append(copy);
     roster.append(card);
   }
+  for (const reserve of rosterState.reserves) {
+    const name = stackTitle(reserve, data);
+    const shortName = name.replace(/\s*×\d+(?:\s+rank\s+\d+)?$/, '');
+    const selectedReserve = deploymentReserveSelection === reserve.id;
+    const card = button('', () => {
+      deploymentReserveSelection = selectedReserve ? null : reserve.id;
+      render();
+    }, false, `deployment-reserve:${reserve.id}`);
+    card.classList.add('deployment-card');
+    card.dataset.side = 'reserve';
+    card.dataset.reserve = '1';
+    card.dataset.selected = String(selectedReserve);
+    card.setAttribute('aria-pressed', String(selectedReserve));
+    card.setAttribute('aria-label', `Reserve formation: ${name} (ATK ${reserve.atk ?? '-'}, DEF ${reserve.def ?? '-'}). ${selectedReserve ? 'Selected to swap in. Choose a fielded formation to replace, or press again to cancel.' : 'Select to swap into battle.'}`);
+    const plate = plateForStack(reserve);
+    if (plate?.file) {
+      const image = document.createElement('img');
+      image.src = resolveAssetUrl(plate.file);
+      image.alt = '';
+      image.loading = 'lazy';
+      card.append(image);
+    }
+    const copy = document.createElement('span');
+    copy.className = 'deployment-card-copy';
+    const title = document.createElement('strong');
+    title.textContent = shortName;
+    const count = document.createElement('small');
+    count.textContent = selectedReserve ? `×${reserve.count} · Swapping` : `×${reserve.count} · Reserve`;
+    copy.append(title, count);
+    card.append(copy);
+    roster.append(card);
+  }
+  const activeReserve = deploymentReserveSelection
+    ? rosterState.reserves.find(r => r.id === deploymentReserveSelection) || null
+    : null;
+  let swapBar = null;
+  if (activeReserve) {
+    const reserveShort = stackTitle(activeReserve, data).replace(/\s*×\d+(?:\s+rank\s+\d+)?$/, '');
+    swapBar = document.createElement('div');
+    swapBar.className = 'deployment-swap-bar';
+    swapBar.setAttribute('role', 'group');
+    swapBar.setAttribute('aria-label', `Swap ${reserveShort} in for a fielded formation`);
+    const prompt = document.createElement('span');
+    prompt.className = 'deployment-swap-prompt';
+    prompt.textContent = `Swap ${reserveShort} ×${activeReserve.count} for:`;
+    swapBar.append(prompt);
+    for (const ally of rosterState.fieldedAllies.filter(item => alliedIds.has(item.id))) {
+      const allyShort = battleTitle(ally).replace(/\s*×\d+(?:\s+rank\s+\d+)?$/, '');
+      const swapBtn = button(`${allyShort} ×${ally.count}`, () => dispatchReserveSwap(activeReserve.id, ally.id), false, `swap-reserve:${activeReserve.id}:${ally.id}`);
+      swapBtn.classList.add('deployment-swap-target');
+      swapBtn.setAttribute('aria-label', `Swap ${reserveShort} in for ${battleTitle(ally)}`);
+      swapBar.append(swapBtn);
+    }
+    const cancelSwap = button('Cancel', () => { deploymentReserveSelection = null; render(); }, false, 'cancel-reserve-swap');
+    cancelSwap.classList.add('deployment-swap-cancel');
+    swapBar.append(cancelSwap);
+  }
   const instructions = document.createElement('p');
   instructions.className = 'deployment-instructions';
-  instructions.textContent = `${placed.size}/${deployment.movableIds.length} allied formations placed · Select one, then choose a glowing legal cell.`;
+  instructions.textContent = activeReserve
+    ? 'Choose a fielded formation to replace, or Cancel.'
+    : `${rosterState.placedCount}/${rosterState.totalMovable} allied placed${rosterState.reserves.length ? ` · ${rosterState.reserves.length} reserve (select to swap)` : ''} · Select one, then choose a glowing cell.`;
   const actions = document.createElement('div');
   actions.className = 'deployment-actions';
-  actions.append(button('Start Battle', () => act('START_DEPLOYED_BATTLE', {}), placed.size !== deployment.movableIds.length, 'start-deployed-battle', true));
-  actions.append(button('Cancel setup', () => act('CANCEL_BATTLE_SETUP', {}), false, 'cancel-battle-setup'));
-  status.append(instructions, roster, actions);
+  actions.append(button('Place all', () => act('AUTO_DEPLOY_BATTLE', {}), rosterState.allPlaced, 'auto-deploy-battle'));
+  actions.append(button('Begin', () => act('START_DEPLOYED_BATTLE', {}), !rosterState.allPlaced, 'start-deployed-battle', true));
+  actions.append(button('Auto & Begin', () => {
+    if (!rosterState.allPlaced && !act('AUTO_DEPLOY_BATTLE', {})) return;
+    if (state?.battle?.status === 'PENDING' && state.battle.deployment?.placedIds?.length === state.battle.deployment?.movableIds?.length) {
+      act('START_DEPLOYED_BATTLE', {});
+    }
+  }, false, 'auto-deploy-start'));
+  actions.append(button('Cancel', () => act('CANCEL_BATTLE_SETUP', {}), false, 'cancel-battle-setup'));
+  status.append(instructions, roster, ...(swapBar ? [swapBar] : []), actions);
 }
 
 function sceneStatus(title, detail, kind = 'travel') {
@@ -2356,7 +3214,14 @@ function paintAdventureMinimap(geometry, adventure, preview, terrainFile = '') {
   host.append(label);
   host.style.pointerEvents = 'auto';
   bindAdventureMinimapPan(host, map, geometry, mapState.player);
-  $('stage-field').append(host);
+  const cluster = ensureAdventureRadialHud($('stage-field'));
+  if (cluster) {
+    const existingMinimap = cluster.querySelector('#adventure-minimap');
+    if (existingMinimap) existingMinimap.replaceWith(host);
+    else cluster.prepend(host);
+  } else {
+    $('stage-field')?.append(host);
+  }
 }
 
 function showCombatResult(kind) {
@@ -2370,6 +3235,7 @@ function showCombatResult(kind) {
   const host = $('scene-ui');
   host.hidden = false;
   host.className = `combat-result ${kind === 'tactical' ? 'tactical-result' : 'defense-result'}`;
+  host.dataset.outcome = winner === 'p' ? 'victory' : winner === 'retreat' ? 'retreat' : 'defeat';
   const title = document.createElement('h2');
   title.textContent = winner === 'p' ? 'Victory' : winner === 'retreat' ? 'Retreated' : 'Defeat';
   const note = document.createElement('p');
@@ -2379,11 +3245,33 @@ function showCombatResult(kind) {
     : `${data.AGES[state.age]?.n || 'Campaign'} · Day ${state.day} · Your forces return from the battlefield`;
   const survivors = document.createElement('div');
   survivors.className = 'result-forces';
+  const defenseParticipants = kind === 'defense' ? settleDefenseParticipants(session).armies : null;
+  const defenseParticipantMap = defenseParticipants
+    ? new Map(defenseParticipants.map(entry => [entry.stackId, entry]))
+    : null;
   const participatingIds = kind === 'defense'
-    ? new Set(session.armyDeployed && session.army?.stackId ? [session.army.stackId] : [])
+    ? new Set(defenseParticipants.map(entry => entry.stackId).filter(Boolean))
     : new Set((session.stacks || []).filter(stack => stack.side === 'p').map(stack => stack.campaignId).filter(Boolean));
   const originalForces = practice
-    ? (session.stacks || []).filter(stack => stack.side === 'p')
+    ? (kind === 'defense'
+      ? defenseParticipants.map(entry => {
+          const meta = session.armies?.[entry.stackId]
+            || session.retiredArmies?.[entry.stackId]
+            || (session.army?.stackId === entry.stackId ? session.army : null)
+            || {};
+          return {
+            ...meta,
+            id: entry.stackId,
+            kind: meta.kind || 'role',
+            type: meta.type || meta.role || 'melee',
+            age: Number.isInteger(meta.age) ? meta.age : state.age,
+            count: entry.survivors,
+            maxCount: entry.originalCount,
+            rank: meta.rank ?? 0,
+            xp: meta.xp ?? 0,
+          };
+        })
+      : (session.stacks || []).filter(stack => stack.side === 'p'))
     : state.army.filter(stack => participatingIds.has(stack.id));
   survivors.dataset.battalionCount = String(originalForces.length);
   const summary = kind === 'tactical'
@@ -2404,9 +3292,12 @@ function showCombatResult(kind) {
     recoverySummary.dataset.firstAidRecovered = String(totalRecovered);
   }
   for (const original of originalForces) {
+    const defenseRow = defenseParticipantMap?.get(original.id) || null;
     const remaining = practice ? original : settled.army.find(stack => stack.id === original.id);
     const initialCount = practice ? (original.maxCount ?? original.count) : original.count;
-    const remainingCount = practice ? original.count : (remaining?.count || 0);
+    const remainingCount = practice
+      ? original.count
+      : (remaining?.count ?? defenseRow?.survivors ?? 0);
     const recoveryRow = recoveryMap.get(original.id) || null;
     const rawSurvivors = practice
       ? (recoveryRow?.survivors ?? original.count)
@@ -2481,6 +3372,69 @@ function showCombatResult(kind) {
   const experience = (settled.hero.xp - state.hero.xp);
   if (settled.hero.level > state.hero.level) rewards.append(sceneCopy(`Level ${settled.hero.level}`, 'level-gain'));
   else if (experience > 0) rewards.append(sceneCopy(`+${experience} XP`, 'experience'));
+
+  let enemyLossesNode = null;
+  if (kind === 'tactical') {
+    const enemyStacks = (session.stacks || []).filter(stack => stack.side === 'e');
+    if (enemyStacks.length) {
+      let totalEnemyInitial = 0;
+      let totalEnemySlain = 0;
+      const parts = [];
+      for (const foe of enemyStacks) {
+        const initCount = foe.initialCount ?? foe.maxCount ?? foe.count ?? 0;
+        const leftCount = Math.max(0, foe.count ?? 0);
+        const slain = Math.max(0, initCount - leftCount);
+        totalEnemyInitial += initCount;
+        totalEnemySlain += slain;
+        const foeName = battleTitle(foe).replace(/ ×\d+$/, '').replace(/ rank \d+$/, '');
+        parts.push(`${foeName}: ${slain}/${initCount} slain`);
+      }
+      enemyLossesNode = document.createElement('div');
+      enemyLossesNode.className = 'result-enemy-losses';
+      enemyLossesNode.dataset.enemySlain = String(totalEnemySlain);
+      const heading = sceneCopy(`Enemy losses (${totalEnemySlain}/${totalEnemyInitial} defeated)`, 'result-enemy-heading');
+      heading.className = 'result-enemy-heading';
+      const list = sceneCopy(parts.join(' · '), 'result-enemy-detail');
+      list.className = 'result-enemy-detail';
+      enemyLossesNode.append(heading, list);
+    }
+  }
+
+  let tacticalTipNode = null;
+  if (winner !== 'p' && winner !== 'retreat') {
+    let tipText;
+    if (kind === 'defense') {
+      const leaks = (session.queue || []).filter(enemy => enemy.leaked).length;
+      const heroFallen = Boolean(session.heroDeployed && (session.heroHp ?? 1) <= 0);
+      const waveNum = Math.min(session.waves || 1, (session.clearedWaves || 0) + 1);
+      const anyArmies = Object.keys(session.armies || {}).length > 0 || session.armyDeployed;
+      const canAddOrUpgradeTowers = (session.towers || []).length < 2 + levelOf('workshop') || (session.towers || []).some(t => t.tier < state.age);
+      tipText = heroFallen
+        ? `Defense tip: Your deployed hero fell during wave ${waveNum}/${session.waves} — place them behind tower cover or alongside an army stack.`
+        : !session.heroDeployed || !anyArmies
+          ? `Defense tip: Place your Hero and army stacks on open pads during preparation to intercept leaks and keep gate HP above 0.`
+          : leaks > 0
+            ? `Defense tip: ${leaks} attacker${leaks === 1 ? '' : 's'} breached the gate (0 gate HP) on wave ${waveNum} — pair Slow and Splash tower coverage with Hero Blast.`
+            : canAddOrUpgradeTowers
+              ? 'Defense tip: Build or retrofit towers in Defense preparation and overlap their coverage across the lane bends.'
+              : 'Defense tip: Strengthen Kingdom Walls for extra gate HP and adjust tower, hero, and army pad placements between waves.';
+    } else {
+      const hasSkillPoint = (state.hero?.points || 0) > 0;
+      const hasUnequippedGear = (state.inventory || []).length > 0;
+      const hasEnemyRanged = (session.stacks || []).some(stack => stack.side === 'e' && (stack.rng || 0) > 0);
+      tipText = hasSkillPoint
+        ? 'Tactical tip: Open Hero to spend your unspent skill point and boost combat stats before retrying.'
+        : hasUnequippedGear
+          ? 'Tactical tip: Equip crafted gear in the Hero room, or recruit extra formations at the Barracks.'
+          : hasEnemyRanged
+            ? 'Tactical tip: Focus fire on enemy shooters with Magic Arrow and Slingers while advancing melee stacks.'
+            : 'Tactical tip: Use Wait to let melee enemies step into full-damage range, then strike first and focus one stack.';
+    }
+    tacticalTipNode = sceneCopy(tipText, 'result-tactical-tip');
+    tacticalTipNode.className = 'result-tactical-tip';
+    tacticalTipNode.setAttribute('role', 'note');
+  }
+
   const extraActions = [];
   if (kind === 'tactical' && session.practice === 'challenge' && session.challenge) {
     extraActions.push(button('Export challenge result', () => {
@@ -2488,21 +3442,79 @@ function showCombatResult(kind) {
       download('aod-challenge-result.json', JSON.stringify(record));
     }, false, 'challenge-result'));
   }
-  const confirm = button('Return to campaign', () => act(action, {}), false, `result:${kind}`);
-  host.replaceChildren(title, note, ...(recoverySummary ? [recoverySummary] : []), survivors, ...(rewards.childElementCount ? [rewards] : []), ...extraActions, confirm);
+  const confirm = button('Return to campaign', () => {
+    if (kind === 'defense' ? !state?.defense?.pendingSettlement : !state?.battle?.pendingSettlement) return;
+    confirm.disabled = true;
+    act(action, {});
+  }, false, `result:${kind}`);
+  host.replaceChildren(
+    title,
+    note,
+    ...(recoverySummary ? [recoverySummary] : []),
+    survivors,
+    ...(enemyLossesNode ? [enemyLossesNode] : []),
+    ...(rewards.childElementCount ? [rewards] : []),
+    ...(tacticalTipNode ? [tacticalTipNode] : []),
+    ...extraActions,
+    confirm,
+  );
+}
+
+function adventureRouteTurnPlan(preview = travelPreview) {
+  if (!preview?.path?.length || !state?.adventure || state.adventure.atTown) {
+    return { canMove: false, path: [], isMultiTurn: false, cost: 0, totalCost: 0, noMoves: false };
+  }
+  const moves = state.adventure.moves;
+  if (canConfirmRoute(preview, moves)) {
+    return { canMove: true, path: preview.path, isMultiTurn: false, cost: preview.cost, totalCost: preview.cost, noMoves: false };
+  }
+  if (!Number.isInteger(moves) || moves <= 0) {
+    return { canMove: false, path: [], isMultiTurn: true, cost: preview.cost, totalCost: preview.cost, noMoves: true };
+  }
+  const geo = adventureGeometryForCampaign();
+  const map = adventureMap(geo);
+  for (const key of state.adventure.resolvedGuards || []) map.guards.delete(key);
+  const startCell = [state.adventure.x, state.adventure.y];
+  const segmented = segmentAdventureRoute(
+    startCell,
+    preview.path,
+    (cell, _idx, prev) => {
+      try { return stepCost(map, prev || startCell, cell); }
+      catch { return 1; }
+    },
+    moves,
+  );
+  if (!segmented.currentTurnCells.length) {
+    return { canMove: false, path: [], isMultiTurn: true, cost: preview.cost, totalCost: preview.cost, noMoves: true };
+  }
+  let segmentCost = 0;
+  let prevCell = startCell;
+  for (const cell of segmented.currentTurnCells) {
+    try { segmentCost += stepCost(map, prevCell, cell); }
+    catch { segmentCost += 1; }
+    prevCell = cell;
+  }
+  return {
+    canMove: true,
+    path: segmented.currentTurnCells,
+    isMultiTurn: segmented.isMultiTurn,
+    cost: segmentCost,
+    totalCost: preview.cost,
+    noMoves: false,
+  };
 }
 
 function executeAdventureRouteMove() {
   if (!travelPreview?.path?.length || !state?.adventure || state.adventure.atTown) return false;
-  if (travelPreview.cost > state.adventure.moves) {
-    const dayCap = dailyMoves(state, data);
-    say(travelPreview.cost > dayCap
-      ? `${travelPreview.cost} needed · a day allows ${dayCap}. Choose a closer step.`
-      : `${travelPreview.cost} needed · ${state.adventure.moves} left. End the day or choose a closer step.`);
+  const plan = adventureRouteTurnPlan(travelPreview);
+  if (!plan.canMove || !plan.path.length) {
+    say(state.adventure.moves <= 0
+      ? `${travelPreview.cost} needed · 0 moves left today. End the day to restore daily movement.`
+      : `${travelPreview.cost} needed · ${state.adventure.moves} left today. End the day to continue.`);
     return false;
   }
   const from = [state.adventure.x, state.adventure.y];
-  const path = travelPreview.path;
+  const path = plan.path;
   const moves = state.adventure.moves;
   act('MOVE', { path });
   if (state.adventure.moves < moves) {
@@ -2549,8 +3561,10 @@ function paintAdventureSiteLayer(depth = {}) {
   for (const site of sites) {
     const [left, top, width, height] = site.rect;
     const feet = project(matrix, [left + width / 2, top + height]);
-    if (Number.isFinite(depth.before) && feet[1] > depth.before) continue;
-    if (Number.isFinite(depth.after) && feet[1] <= depth.after) continue;
+    if (!depth.queue) {
+      if (Number.isFinite(depth.before) && feet[1] > depth.before) continue;
+      if (Number.isFinite(depth.after) && feet[1] <= depth.after) continue;
+    }
     const currentRegion = getRegionDefinition(state?.adventureWorldId);
     const townTitle = site.id === 'town' && currentRegion?.settlement?.name ? currentRegion.settlement.name : SITE_TITLES[site.id];
     const atSiteApproach = Boolean(state.adventure && !state.adventure.atTown && state.adventure.x === site.approach[0] && state.adventure.y === site.approach[1]);
@@ -2606,8 +3620,10 @@ function paintAdventureSiteLayer(depth = {}) {
         }
         if (site.id === 'town' && currentRegion?.settlement) {
           if (currentRegion.settlement.hostile && !state.adventure.capturedSettlements?.includes('town') && !state.adventure.pendingEncounter) {
-            travelMotion = null;
-            startAdventureDefense('town');
+            dismissedHostileKey = null;
+            setPanel(false);
+            say(`Choose Garrison, Ambush, or Go around at ${townTitle}.`);
+            render();
             return;
           }
           if (currentRegion.settlement.isHome && !state.adventure.pendingEncounter) {
@@ -2628,7 +3644,8 @@ function paintAdventureSiteLayer(depth = {}) {
       } catch (error) { say(error.message); }
     };
     const catalogAsset = consumerCatalog.assets.find(row => row.id === `adventure-site-${site.id}`);
-    const ready = readyAdventureAsset(assetIdForSite(site.id, state?.adventureWorldId));
+    const shrineArt = dioramaShrineOverride(assetIdForSite(site.id, state?.adventureWorldId));
+    const ready = shrineArt || readyAdventureAsset(assetIdForSite(site.id, state?.adventureWorldId));
     const file = ready?.file || ADVENTURE_SITE_ART[site.id];
     if (!file) continue;
     const dimensions = site.id === 'town' ? { width: 1536, height: 1024 } : catalogAsset?.dimensions || { width: 1024, height: 1024 };
@@ -2644,21 +3661,35 @@ function paintAdventureSiteLayer(depth = {}) {
     const captured = state.adventure?.capturedSettlements?.includes(site.id) ?? false;
     const status = captured ? ' Under your banner.' : claimed ? ' Already explored.' : '';
     const group = element('g', { class: 'adventure-site', 'data-site-id': site.id, 'data-claimed': String(claimed), 'data-captured': String(captured), 'data-landmark-description': site.landmark || '', 'data-choice': `adventure-site:${site.id}`, 'data-art-mode': integratedMap ? 'map-hotspot' : 'sprite', role: 'button', tabindex: 0, 'aria-label': `${townTitle}.${status} Preview a route to its entrance` });
-    const drawSprite = Boolean(ready) || !integratedMap || site.representation === 'runtime-object' || site.id === 'shrine';
-    const placeSiteSprite = () => {
-      if (site.id === 'shrine' && !claimed) {
-        group.append(element('ellipse', {
-          cx: feet[0],
-          cy: feet[1] - 2,
-          rx: Math.max(20, siteBox.width * 0.36),
-          ry: Math.max(8, siteBox.width * 0.13),
-          fill: 'rgba(126, 249, 212, 0.16)',
-          stroke: 'rgba(126, 249, 212, 0.45)',
-          'stroke-width': 1.2,
-          'data-shrine-aura': '1',
-          'pointer-events': 'none',
-        }));
+    const drawSprite = !integratedMap || site.representation === 'runtime-object' || (Boolean(ready) && site.id !== 'shrine' && site.representation !== 'painted-landmark');
+    const placeShrineAura = () => {
+      if (site.id !== 'shrine' || claimed) return;
+      const shrineKind = currentRegion?.shrine?.type || 'skill';
+      const shrineAuraColor = shrineKind === 'spell' ? '#7aa2c4' : shrineKind === 'kno' ? '#a78bca' : shrineKind === 'xp' ? '#e0b15a' : '#7dd3fc';
+      const gradId = `shrine-aura-${String(state?.adventureWorldId || 'realm').replace(/[^a-z0-9_-]/gi, '')}-${shrineKind}`;
+      let defs = world.querySelector('defs[data-adventure-aura-defs="1"]');
+      if (!defs) { defs = element('defs', { 'data-adventure-aura-defs': '1' }); world.prepend(defs); }
+      if (!defs.querySelector(`#${gradId}`)) {
+        const grad = element('radialGradient', { id: gradId, cx: '50%', cy: '50%', r: '50%' });
+        grad.append(element('stop', { offset: '0%', 'stop-color': shrineAuraColor, 'stop-opacity': '0.32' }));
+        grad.append(element('stop', { offset: '70%', 'stop-color': shrineAuraColor, 'stop-opacity': '0.12' }));
+        grad.append(element('stop', { offset: '100%', 'stop-color': shrineAuraColor, 'stop-opacity': '0' }));
+        defs.append(grad);
       }
+      const auraCenter = drawSprite ? feet : project(matrix, [left + width / 2, top + height * 0.72]);
+      group.append(element('ellipse', {
+        cx: auraCenter[0],
+        cy: drawSprite ? auraCenter[1] - 2 : auraCenter[1],
+        rx: Math.max(28, siteBox.width * 0.46),
+        ry: Math.max(12, siteBox.width * 0.19),
+        fill: `url(#${gradId})`,
+        class: 'adventure-shrine-aura',
+        'data-shrine-aura': '1',
+        'data-shrine-type': shrineKind,
+        'pointer-events': 'none',
+      }));
+    };
+    const placeSiteSprite = () => {
       paintAdventureSites(group, element, {
         feet,
         siteId: site.id,
@@ -2682,7 +3713,10 @@ function paintAdventureSiteLayer(depth = {}) {
       }
     };
     if (integratedMap) {
+      placeShrineAura();
       if (drawSprite) placeSiteSprite();
+      const siteHit = hitRectangle(0, 0, frameFit.fit.scale || 1, 44);
+      const siteCenterPt = project(matrix, [left + width / 2, top + height / 2]);
       group.append(element('polygon', {
         class: 'adventure-site-hotspot',
         points: cellPoints(matrix, left, top, width, height),
@@ -2690,7 +3724,17 @@ function paintAdventureSiteLayer(depth = {}) {
         'pointer-events': 'all',
         'data-site-hotspot': site.id,
       }));
+      group.append(element('rect', {
+        x: siteCenterPt[0] - siteHit.width / 2,
+        y: siteCenterPt[1] - siteHit.height / 2,
+        width: siteHit.width,
+        height: siteHit.height,
+        fill: 'transparent',
+        'pointer-events': 'all',
+        'data-hit-min-css': '44',
+      }));
     } else {
+      placeShrineAura();
       placeSiteSprite();
       const hit = hitRectangle(siteBox.width, siteBox.height, frameFit.fit.scale || 1);
       group.append(element('rect', {
@@ -2726,17 +3770,25 @@ function paintAdventureSiteLayer(depth = {}) {
     group.addEventListener('mouseleave', hideSiteTip);
     group.addEventListener('focus', showSiteTip);
     group.addEventListener('blur', hideSiteTip);
-    world.append(group);
     const siteOnCloud = site.id !== 'town' && Boolean(state?.adventure) && shroudCovers(state.adventure.visited, site.approach[0], site.approach[1]);
-    if (site.id === 'town' && !siteOnCloud) {
-      queueLabel(displayLabel, feet[0], feet[1], { priority: 15, placement: 'below' });
+    const townSeen = !state?.adventure || adventureCellSeen(state.adventure.visited, site.approach[0], site.approach[1]);
+    const drawSite = () => {
+      world.append(group);
+      if (site.id === 'town' && !siteOnCloud && townSeen) {
+        queueLabel(displayLabel, feet[0], feet[1], { priority: 15, placement: 'below', kind: 'major' });
+      }
+    };
+    if (depth.queue) {
+      depth.queue.push({ feetY: feet[1], draw: drawSite });
+    } else {
+      drawSite();
     }
   }
   const regionDef = getRegionDefinition(state?.adventureWorldId);
   if (regionDef?.exit) {
     const exitCell = regionDef.exit.cell;
     const feet = project(matrix, [exitCell[0] + 0.5, exitCell[1] + 1]);
-    const insideDepth = (!Number.isFinite(depth.before) || feet[1] <= depth.before) && (!Number.isFinite(depth.after) || feet[1] > depth.after);
+    const insideDepth = Boolean(depth.queue) || ((!Number.isFinite(depth.before) || feet[1] <= depth.before) && (!Number.isFinite(depth.after) || feet[1] > depth.after));
     const exitSeen = adventureCellSeen(state?.adventure?.visited, exitCell[0], exitCell[1]);
     if (insideDepth && exitSeen) {
       const exitUnlocked = regionExitUnlocked(state, regionDef);
@@ -2854,9 +3906,16 @@ function paintAdventureSiteLayer(depth = {}) {
       exitGroup.addEventListener('keydown', event => {
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); previewExit(); }
       });
-      world.append(exitGroup);
       const hideExitLabel = travelerPoint && adventureAnchorLabelOverlapsTraveler(feet, travelerPoint, frameFit.fit.scale);
-      if (!hideExitLabel && exitSeen) queueLabel(`${regionDef.exit.landmark || 'Realm Gate'} · ${exitUnlocked ? 'open' : 'sealed'}`, feet[0], feet[1], { priority: 14, placement: 'below' });
+      const drawExit = () => {
+        world.append(exitGroup);
+        if (!hideExitLabel && exitSeen) queueLabel(`${regionDef.exit.landmark || 'Realm Gate'} · ${exitUnlocked ? 'open' : 'sealed'}`, feet[0], feet[1], { priority: 14, placement: 'below', kind: 'major' });
+      };
+      if (depth.queue) {
+        depth.queue.push({ feetY: feet[1], draw: drawExit });
+      } else {
+        drawExit();
+      }
     }
   }
 }
@@ -3141,7 +4200,8 @@ function paintAdventureAnchor(world, geometry, matrix, point, map, hideLabel = f
   const isGuard = point.kind === 'guard';
   const resourceId = point.id;
   const creature = isGuard ? adventureLeadCreature(state, geometry, point.id) : null;
-  const asset = readyAdventureAsset(isGuard ? assetIdForCreature(creature) : (resourceId === 'food' || resourceId === 'wood' || resourceId === 'stone' || resourceId === 'gold' ? `R0${['food', 'wood', 'stone', 'gold'].indexOf(resourceId) + 1}-${resourceId}` : null));
+  const dioramaEnemy = isGuard && creature ? (dioramaEnemyOverride(creature) || dioramaEnemyOverride(assetIdForCreature(creature))) : null;
+  const asset = dioramaEnemy || readyAdventureAsset(isGuard ? assetIdForCreature(creature) : (resourceId === 'food' || resourceId === 'wood' || resourceId === 'stone' || resourceId === 'gold' ? `R0${['food', 'wood', 'stone', 'gold'].indexOf(resourceId) + 1}-${resourceId}` : null));
   const file = asset?.file || (isGuard ? ADVENTURE_GUARD_ART[point.id] : ADVENTURE_RESOURCE_ART[resourceId]);
   if (!file) return;
   const targetCell = [Math.floor(point.x), Math.floor(point.y)];
@@ -3160,6 +4220,9 @@ function paintAdventureAnchor(world, geometry, matrix, point, map, hideLabel = f
     engaged: engagedGuard,
   });
   const label = isGuard ? `Lvl ${threatLevel} · ${creatureName}` : `${resourceId[0].toUpperCase()}${resourceId.slice(1)} cache`;
+  const guardPack = isGuard ? state?.adventure?.encounterPacks?.[guardCellKey] : null;
+  const packSummary = isGuard && guardPack ? formatEncounterPackSummary(guardPack, data).text : '';
+  const danger = isGuard ? guardDangerAssessment(state?.army, guardPack, data, threatLevel) : null;
   const centre = project(matrix, [point.x, point.y]);
   const fallbackCssHeight = displayHeightFor(isGuard ? 'enemy' : 'resource', creature);
   const fitted = asset
@@ -3178,12 +4241,13 @@ function paintAdventureAnchor(world, geometry, matrix, point, map, hideLabel = f
     'data-marker-chrome': 'shadow',
     ...(creature ? { 'data-creature': creature } : {}),
     ...(isGuard && threatLevel ? { 'data-threat-level': String(threatLevel) } : {}),
+    ...(danger ? { 'data-danger-level': danger.label } : {}),
     ...(engagedGuard ? { 'data-engaged-guard': 'true' } : {}),
     'data-flyer': adventureMarkerFlies(creature) ? '1' : '0',
     'data-choice': `adventure-anchor:${point.id}`,
     role: 'button',
     tabindex: 0,
-    'aria-label': `${label}${isGuard ? '' : `, +${amount} ${resourceId}`}. Preview a route to this location`,
+    'aria-label': `${label}${danger ? ` (${danger.label} threat)` : ''}${isGuard && packSummary ? ` — ${packSummary}` : ''}${isGuard ? '' : `, +${amount} ${resourceId}`}. Preview a route to this location`,
   });
   appendFeatheredContactShadow(group, element, shadow, {
     cx: centre[0] + shadow.dx,
@@ -3204,30 +4268,47 @@ function paintAdventureAnchor(world, geometry, matrix, point, map, hideLabel = f
     ...(isGuard ? { style: `animation-delay:${guardDelay};` } : {}),
   }));
   const anchorOnCloud = Boolean(state?.adventure) && shroudCovers(state.adventure.visited, point.x, point.y);
-  if (isGuard && threatLevel && !anchorOnCloud) {
-    const badgeStroke = threatLevel >= 6 ? '#f87171' : threatLevel >= 3 ? '#fbbf24' : '#d6b36a';
+  const guardRevealed = !state?.adventure || adventureCellSeen(state.adventure.visited, point.x, point.y);
+  if (isGuard && threatLevel && guardRevealed) {
+    const badgeStroke = danger?.tone || (threatLevel >= 6 ? '#f87171' : threatLevel >= 3 ? '#fbbf24' : '#d6b36a');
+    const badgeW = 54;
+    const badgeH = 18;
+    const [srcW, srcH] = geometry.sourceSize || [1672, 940];
+    const bx = Math.max(4, Math.min(srcW - badgeW - 4, centre[0] - badgeW / 2));
+    const by = Math.max(4, Math.min(srcH - badgeH - 4, centre[1] - drawH - 4));
     const badgeGroup = element('g', {
       class: 'adventure-guard-badge',
       'data-guard-level-badge': String(threatLevel),
+      ...(danger ? { 'data-guard-danger': danger.label } : {}),
       'pointer-events': 'none',
     });
     badgeGroup.append(element('rect', {
-      x: centre[0] - 19,
-      y: centre[1] - 12,
-      width: 38,
-      height: 14,
-      rx: 7,
-      ry: 7,
-      fill: '#120d0ae6',
+      x: bx,
+      y: by,
+      width: badgeW,
+      height: badgeH,
+      rx: 9,
+      ry: 9,
+      fill: '#0f1419eb',
       stroke: badgeStroke,
-      'stroke-width': 1.2,
+      'stroke-width': 1.3,
+    }));
+    badgeGroup.append(element('circle', {
+      cx: bx + 9,
+      cy: by + badgeH / 2,
+      r: 3.3,
+      fill: badgeStroke,
+      stroke: '#090d12',
+      'stroke-width': 0.8,
+      class: 'adventure-guard-danger-dot',
+      'data-danger-dot': danger?.label || 'Unknown',
     }));
     const badgeText = element('text', {
-      x: centre[0],
-      y: centre[1] - 2.2,
-      'text-anchor': 'middle',
-      fill: '#fff3d6',
-      'font-size': 9.5,
+      x: bx + 15.5,
+      y: by + 13,
+      'text-anchor': 'start',
+      fill: '#fff5dc',
+      'font-size': 12,
       'font-weight': '700',
       'font-family': 'Segoe UI, system-ui, sans-serif',
     });
@@ -3302,11 +4383,12 @@ function paintAdventureAnchor(world, geometry, matrix, point, map, hideLabel = f
   const showHoverGuard = () => {
     if (!isGuard || isPrimaryGuardian || group.querySelector('[data-guard-hover-label]')) return;
     const node = element('text', {
-      x: centre[0], y: centre[1] + 15, 'text-anchor': 'middle', fill: '#f6e7c4',
-      'font-size': 11, 'font-family': 'Palatino Linotype, Georgia, serif',
+      x: centre[0], y: centre[1] + 15, 'text-anchor': 'middle', fill: danger?.tone || '#f6e7c4',
+      'font-size': 12, 'font-family': 'Palatino Linotype, Georgia, serif',
       'data-guard-hover-label': point.id, 'pointer-events': 'none',
     });
-    node.textContent = label;
+    const baseHover = danger ? `${label} · ${danger.label}` : label;
+    node.textContent = packSummary ? `${baseHover} (${packSummary})` : baseHover;
     node.setAttribute('style', 'paint-order:stroke; stroke:#10171b; stroke-width:3px;');
     group.append(node);
   };
@@ -3391,7 +4473,16 @@ function noteAdventureReward(before, after, type, payload) {
       const geo = adventureGeometryForCampaign();
       if (geo?.worldToSource) {
         const at = project(geo.worldToSource, [after.adventure.x + 0.5, after.adventure.y + 0.5]);
-        syncRewardSpark(at[0], at[1]);
+        let sparkKind = 0;
+        let sparkColor = '#ffe48f';
+        if (shrineAct(type, before)) {
+          sparkKind = 1;
+          const sType = getRegionDefinition(after?.adventureWorldId || state?.adventureWorldId)?.shrine?.type || 'skill';
+          sparkColor = sType === 'spell' ? '#7aa2c4' : sType === 'kno' ? '#a78bca' : sType === 'xp' ? '#e0b15a' : '#c4b48a';
+        } else if (reward.resource === 'food') sparkColor = '#86efac';
+        else if (reward.resource === 'wood') sparkColor = '#d9a76a';
+        else if (reward.resource === 'stone') sparkColor = '#cbd5e1';
+        syncRewardSpark(at[0], at[1], sparkColor, sparkKind);
       }
     }
   } catch { /* A reward marker never rolls back a committed command. */ }
@@ -3465,34 +4556,130 @@ function placeAdventureRoutePill(node, host, sourceX, sourceY) {
   const fit = frameFit.fit || { scale: 1, offset: [0, 0] };
   const origin = fit.crossing ? (frameFit.crossingFocus?.sourceRect ?? [0, 0]) : [0, 0];
   const scale = fit.scale || 1;
+  const hostRect = host.getBoundingClientRect();
   const stageW = host.clientWidth || frameFit.rect?.width || frameFit.width || 1;
   const stageH = host.clientHeight || frameFit.height || 1;
-  const halfW = 84;
-  const halfH = 18;
+  const nodeRect = node.getBoundingClientRect();
+  const pillW = Math.max(44, Math.min(180, Math.ceil(nodeRect.width || 156)));
+  const pillH = Math.max(44, Math.ceil(nodeRect.height || 44));
   const offset = fit.offset || [0, 0];
-  let anchorX = (sourceX - origin[0]) * scale + offset[0];
-  let anchorY = (sourceY - origin[1]) * scale + offset[1] - 28 * scale;
+  const targetX = (sourceX - origin[0]) * scale + offset[0];
+  const targetY = (sourceY - origin[1]) * scale + offset[1];
+  const avoidRects = [];
+  for (const el of document.querySelectorAll('header, #nav, #scene-ui, #adventure-minimap, .adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls, #dock, button.adventure-edge-pill, .adventure-edge-card, #tutorial-banner')) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0.5 || r.height <= 0.5) continue;
+    avoidRects.push({
+      left: r.left - hostRect.left - 6,
+      top: r.top - hostRect.top - 6,
+      right: r.right - hostRect.left + 6,
+      bottom: r.bottom - hostRect.top + 6,
+    });
+  }
+  const minX = 10;
+  const maxX = Math.max(minX, stageW - pillW - 10);
+  const minY = 50;
+  const maxY = Math.max(minY, stageH - pillH - 12);
+  const clampX = x => Math.max(minX, Math.min(maxX, x));
+  const clampY = y => Math.max(minY, Math.min(maxY, y));
   const centerX = stageW / 2;
   const centerY = stageH / 2;
-  const coversCenter = (x, y) => Math.abs(x - centerX) < halfW && Math.abs(y - centerY) < halfH;
-  if (coversCenter(anchorX, anchorY)) anchorX += anchorX < centerX ? -(halfW + 10) : halfW + 10;
-  const minX = halfW + 8;
-  const maxX = Math.max(minX, stageW - halfW - 8);
-  const minY = halfH + 28;
-  const maxY = Math.max(minY, stageH - 12);
-  anchorX = Math.max(minX, Math.min(maxX, anchorX));
-  anchorY = Math.max(minY, Math.min(maxY, anchorY));
-  if (coversCenter(anchorX, anchorY)) {
-    anchorX = maxX;
-    anchorY = minY;
+  const coversCenter = (x, y) => Math.abs((x + pillW * 0.5) - centerX) < pillW * 0.5 && Math.abs((y + pillH * 0.5) - centerY) < pillH * 0.5;
+  const hitsAvoid = (x, y) => avoidRects.some(box => x < box.right && (x + pillW) > box.left && y < box.bottom && (y + pillH) > box.top);
+  const prefX = clampX(targetX - pillW * 0.5);
+  const prefY = clampY(targetY - pillH - 18 * scale);
+  const offsets = [
+    [0, 0], [0, pillH + 36], [-pillW * 0.75, 0], [pillW * 0.75, 0],
+    [0, -48], [-pillW * 0.75, pillH + 36], [pillW * 0.75, pillH + 36],
+  ];
+  let bestX = prefX;
+  let bestY = prefY;
+  let placed = false;
+  for (const [dx, dy] of offsets) {
+    const cx = clampX(prefX + dx);
+    const cy = clampY(prefY + dy);
+    if (!hitsAvoid(cx, cy) && !coversCenter(cx, cy)) {
+      bestX = cx;
+      bestY = cy;
+      placed = true;
+      break;
+    }
   }
-  node.style.left = `${Math.round(anchorX)}px`;
-  node.style.top = `${Math.round(anchorY)}px`;
+  if (!placed) {
+    let bestDist = Infinity;
+    const stepX = Math.max(24, Math.floor((maxX - minX) / 8) || 24);
+    const stepY = Math.max(24, Math.floor((maxY - minY) / 6) || 24);
+    for (let gy = minY; gy <= maxY; gy += stepY) {
+      for (let gx = minX; gx <= maxX; gx += stepX) {
+        if (hitsAvoid(gx, gy) || coversCenter(gx, gy)) continue;
+        const d = Math.hypot(gx - prefX, gy - prefY);
+        if (d < bestDist) {
+          bestDist = d;
+          bestX = gx;
+          bestY = gy;
+          placed = true;
+        }
+      }
+    }
+  }
+  node.style.left = `${Math.round(bestX)}px`;
+  node.style.top = `${Math.round(bestY)}px`;
 }
 
-function appendAdventureCard(host, title, copy, actions) {
+function hostileVisitKey(adv = state?.adventure, worldId = state?.adventureWorldId) {
+  if (!adv || adv.atTown || !worldId) return null;
+  return `${worldId}:town:${adv.x},${adv.y}`;
+}
+
+function focusAfterHostileDismiss() {
+  const candidates = [
+    '[data-choice="inspect:adventure"]',
+    '[data-choice="adventure-quick:end-day"]',
+    '[data-choice="scene-end-day"]',
+    '[data-choice="adventure-camera-reset"]',
+    '[data-choice="nav:adventure"]',
+    '#dock button:not([disabled])',
+    '#context',
+    '#stage',
+  ];
+  for (const selector of candidates) {
+    const el = document.querySelector(selector);
+    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      if (selector === '#stage' && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      el.focus({ preventScroll: true });
+      if (document.activeElement === el) return true;
+    }
+  }
+  return false;
+}
+
+function dismissHostileCard() {
+  dismissedHostileKey = hostileVisitKey();
+  setPanel(false);
+  render();
+  focusAfterHostileDismiss();
+}
+
+function maybePersistSiteEvent(reachedId) {
+  if (!state?.adventure || state.adventure.atTown || state.adventure.pendingEncounter) return;
+  if (state.adventure.siteEvent) return;
+  const key = `${state.id}:${state.adventureWorldId}:${reachedId}`;
+  if (requestedSiteEventKey === key) return;
+  requestedSiteEventKey = key;
+  queueMicrotask(() => {
+    if (!state?.adventure || state.adventure.atTown || state.adventure.pendingEncounter || state.adventure.siteEvent) return;
+    if (`${state.id}:${state.adventureWorldId}:${reachedId}` !== key) return;
+    act('EXPLORE_SITE_EVENT', { siteId: reachedId, choice: 'preview' });
+  });
+}
+
+function appendAdventureCard(host, title, copy, actions, className = '') {
   const card = document.createElement('section');
-  card.className = 'adventure-edge-card';
+  card.className = className ? `adventure-edge-card ${className}` : 'adventure-edge-card';
   card.setAttribute('role', 'region');
   card.setAttribute('aria-label', title);
   const heading = document.createElement('h2');
@@ -3500,13 +4687,28 @@ function appendAdventureCard(host, title, copy, actions) {
   card.append(heading);
   if (copy) card.append(sceneCopy(copy, 'adventure-edge-copy'));
   for (const action of actions) card.append(button(action.label, action.run, Boolean(action.disabled), action.choice, false));
-  host.append(card);
+  if (actions.some(action => action.attrs)) {
+    const buttons = [...card.querySelectorAll('button')];
+    actions.forEach((action, index) => {
+      if (action.attrs && buttons[index]) {
+        for (const [k, v] of Object.entries(action.attrs)) buttons[index].setAttribute(k, String(v));
+      }
+    });
+  }
+  let stack = host.querySelector('.adventure-edge-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.className = 'adventure-edge-stack';
+    host.append(stack);
+  }
+  stack.append(card);
 }
 
 function paintAdventureMapCards() {
   const host = $('stage-field');
   if (!host || worldOnly || view !== 'adventure' || !state) return;
-  host.querySelectorAll('.adventure-edge-card, .adventure-route-pill, .adventure-edge-pill').forEach(node => node.remove());
+  host.querySelectorAll('.adventure-edge-stack, .adventure-edge-card, .adventure-route-pill, .adventure-edge-pill').forEach(node => node.remove());
+  if (travelMotion) return;
   if ($('panel')?.classList.contains('open')) return;
   if (!state.adventure) {
     const region = getRegionDefinition(state.adventureWorldId);
@@ -3540,23 +4742,55 @@ function paintAdventureMapCards() {
   }
   if (adventurePlacesOpen) {
     const actions = [];
+    const seenPlaceChoices = new Set();
     for (const site of geo.sites.filter(site => discoveredSite(site, adventure))) {
-      actions.push({ label: SITE_TITLES[site.id] || site.id, choice: `place:${site.id}`, run: () => previewTo(site.approach, SITE_TITLES[site.id]) });
+      const siteLabel = site.id === 'town' && region?.settlement?.name
+        ? region.settlement.name
+        : site.id === 'exit' && region?.exit?.landmark
+          ? region.exit.landmark
+          : (SITE_TITLES[site.id] || site.id);
+      const target = site.id === 'exit' && region?.exit?.approach ? region.exit.approach : site.approach;
+      const choiceId = `place:${site.id}`;
+      seenPlaceChoices.add(choiceId);
+      actions.push({
+        label: siteLabel,
+        choice: choiceId,
+        attrs: { 'data-site-id': site.id, 'data-approach': target.join(',') },
+        run: () => previewTo(target, siteLabel),
+      });
     }
     for (const point of visibleAdventureAnchors(geo, adventure)) {
-      const label = point.kind === 'guard' ? 'Guard' : `Supplies · ${point.id}`;
-      actions.push({ label, choice: `place:${point.id}`, run: () => previewTo([Math.floor(point.x), Math.floor(point.y)], label) });
+      const cell = [Math.floor(point.x), Math.floor(point.y)];
+      let label = `Supplies · ${point.id}`;
+      if (point.kind === 'guard') {
+        const gKey = `${cell[0]},${cell[1]}`;
+        const gPack = adventure.encounterPacks?.[gKey];
+        const gThreat = resolveGuardThreatLevel(state, gKey, point.id);
+        const gLead = adventureLeadCreature(state, geo, point.id);
+        const gName = (gLead && data.CREATURES[gLead]?.n) || 'Guard';
+        const gPackText = formatEncounterPackSummary(gPack, data, 3).text;
+        label = `Lvl ${gThreat} · ${gPackText || gName}`;
+      }
+      const choiceId = `place:${point.id}`;
+      seenPlaceChoices.add(choiceId);
+      actions.push({
+        label,
+        choice: choiceId,
+        attrs: { 'data-anchor-id': point.id, 'data-approach': cell.join(',') },
+        run: () => previewTo(cell, label),
+      });
     }
-    if (region?.exit && adventureCellSeen(adventure.visited, region.exit.cell[0], region.exit.cell[1])) {
+    if (!seenPlaceChoices.has('place:exit') && region?.exit && adventureCellSeen(adventure.visited, region.exit.cell[0], region.exit.cell[1])) {
       const objective = region.requiredObjectives?.find(item => item.type === 'guard');
       const unlocked = regionExitUnlocked(state, region);
+      const target = (!unlocked && objective && geo.anchors[objective.targetId])
+        ? geo.anchors[objective.targetId].map(Math.floor)
+        : region.exit.approach;
       actions.push({
         label: unlocked ? (region.exit.landmark || 'Realm Gate') : (objective?.label || 'Sealed gate'),
         choice: 'place:exit',
-        run: () => {
-          if (!unlocked && objective && geo.anchors[objective.targetId]) previewTo(geo.anchors[objective.targetId].map(Math.floor), objective.label || 'Regional guardian');
-          else previewTo(region.exit.approach, region.exit.landmark || 'Realm Gate');
-        },
+        attrs: { 'data-site-id': 'exit', 'data-approach': target.join(',') },
+        run: () => previewTo(target, unlocked ? (region.exit.landmark || 'Realm Gate') : (objective?.label || 'Regional guardian')),
       });
     }
     appendAdventureCard(host, 'Places', actions.length ? 'Choose a place to preview a legal route.' : 'Nothing nearby has been revealed yet.', actions);
@@ -3564,14 +4798,36 @@ function paintAdventureMapCards() {
   }
   if (adventure.atTown) {
     const home = region?.settlement?.isHome;
-    appendAdventureCard(host, home ? 'Citadel of Haven' : (region?.settlement?.name || 'Settlement'), home ? 'Leave town to explore the valley.' : 'Leave to resume the realm journey.', [
+    const townActions = [
       { label: home ? 'Leave town' : 'Resume journey', choice: 'edge-enter-adventure', run: () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); } },
       ...(home ? [{ label: 'Enter Kingdom', choice: 'edge-enter-kingdom', run: () => { view = 'kingdom'; render(); } }] : []),
-    ]);
+    ];
+    if (!adventure.townResupplied && (!region?.settlement?.hostile || adventure.capturedSettlements?.includes('town'))) {
+      townActions.push({ label: 'Resupply at settlement', choice: 'edge-resupply-town', run: () => act('RESUPPLY_TOWN', {}) });
+    }
+    if (state.originalSpellLearning === true) {
+      const spellOffer = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+      const spellLabel = spellOffer
+        ? `Learn ${data.SPELLS[spellOffer.spellId]?.n || spellOffer.spellId} · 200g`
+        : 'Learn spell · 200g';
+      townActions.push({
+        label: spellLabel,
+        choice: 'edge-learn-spell',
+        disabled: state.resources.gold < 200,
+        run: () => act('LEARN_SPELL', spellOffer ? { spellId: spellOffer.spellId } : {}),
+      });
+    }
+    appendAdventureCard(host, home ? 'Citadel of Haven' : (region?.settlement?.name || 'Settlement'), home ? 'Leave town to explore the valley.' : 'Leave to resume the realm journey.', townActions);
     return;
   }
   if (adventure.pendingEncounter && !state.battle) {
-    appendAdventureCard(host, 'Guard ahead', 'An unresolved guard is waiting.', [
+    const pCell = adventure.pendingEncounter.cell;
+    const pKey = Array.isArray(pCell) ? `${pCell[0]},${pCell[1]}` : '';
+    const pPack = pKey ? adventure.encounterPacks?.[pKey] : null;
+    const pThreat = resolveGuardThreatLevel(state, pKey, adventure.pendingEncounter.id || 'guard');
+    const pDanger = guardDangerAssessment(state?.army, pPack || adventure.pendingEncounter, data, pThreat);
+    const pPackSummary = formatEncounterPackSummary(pPack || adventure.pendingEncounter.pack || adventure.pendingEncounter, data).text;
+    appendAdventureCard(host, `Guard ahead · ${pDanger.label}`, `Lvl ${pThreat} patrol (${pDanger.label} threat)${pPackSummary ? `: ${pPackSummary}` : ' blocks the path.'}`, [
       { label: 'Fight the guard', choice: 'edge-begin-encounter', run: () => { travelMotion = null; act('BEGIN_ENCOUNTER', {}); if (state.battle) { view = 'tactical'; render(); } } },
     ]);
     return;
@@ -3640,7 +4896,9 @@ function paintAdventureMapCards() {
   const cache = visibleAdventureAnchors(geo, adventure).find(point => point.kind === 'cache' && Math.floor(point.x) === adventure.x && Math.floor(point.y) === adventure.y);
   if (cache) {
     const amount = adventure.cacheOffers[cache.id];
-    appendAdventureCard(host, 'Supplies', `A loose cache of ${cache.id} is here.`, [
+    const breakdown = adventure.cacheOfferBreakdown?.[cache.id];
+    const bonusNote = breakdown && breakdown.bonus > 0 ? ` (${breakdown.base} + ${breakdown.bonus} bonus = ${amount})` : '';
+    appendAdventureCard(host, 'Supplies', `A loose cache of ${cache.id} is here.${bonusNote}`, [
       { label: `Collect · +${amount} ${cache.id}`, choice: `edge-collect:${cache.id}`, run: () => { travelPreview = null; act('CLAIM_ADVENTURE_CACHE', { id: cache.id }); } },
     ]);
   }
@@ -3649,19 +4907,104 @@ function paintAdventureMapCards() {
   if (atTownApproach && region?.settlement) {
     const settlement = region.settlement;
     if (settlement.hostile && !adventure.capturedSettlements?.includes('town')) {
-      const blocked = Boolean(adventure.pendingEncounter);
-      appendAdventureCard(host, settlement.name, 'Assault the defenses to take this stronghold.', [
-        { label: blocked ? 'Clear the guard before assaulting' : `Assault ${settlement.name}`, choice: 'edge-assault', disabled: blocked, run: () => { travelMotion = null; startAdventureDefense('town'); } },
-      ]);
+      if (dismissedHostileKey !== hostileVisitKey(adventure, state.adventureWorldId)) {
+        const blocked = Boolean(adventure.pendingEncounter);
+        const ambushCleared = Boolean(state.story?.flags?.[`ambush-cleared:${state.adventureWorldId}:town`]);
+        const hostileActions = blocked
+          ? [{ label: 'Clear the guard before assaulting', choice: 'edge-assault', disabled: true, run: () => {} }]
+          : [
+              { label: 'Garrison · 5w (Boss)', choice: 'edge-assault', attrs: { 'aria-label': 'Assault garrison, 5 waves with boss' }, run: () => { travelMotion = null; startAdventureDefense('town', 'garrison'); } },
+              { label: 'Ambush · 3w', choice: 'edge-ambush', attrs: { 'aria-label': 'Ambush road party, 3 waves, no boss' }, run: () => { travelMotion = null; startAdventureDefense('town', 'ambush'); } },
+              { label: 'Go around', choice: 'edge-go-around', run: () => dismissHostileCard() },
+            ];
+        const hostileCopy = blocked
+          ? 'Clear the guard first.'
+          : ambushCleared
+            ? 'Road party cleared. Assault the 5-wave garrison to capture, ambush again, or go around.'
+            : '5-wave boss garrison, 3-wave ambush, or bypass.';
+        appendAdventureCard(host, settlement.name, hostileCopy, hostileActions, 'adventure-edge-card--hostile');
+      }
     } else if (settlement.isHome) {
       const blocked = Boolean(adventure.pendingEncounter);
-      appendAdventureCard(host, 'Citadel of Haven', blocked ? 'Clear the guard before returning.' : 'Return to your kingdom.', [
+      const homeActions = [
         { label: 'Return to Citadel of Haven', choice: 'edge-return-town', disabled: blocked, run: () => { travelMotion = null; act('RETURN_TOWN', {}); view = 'kingdom'; render(); } },
-      ]);
+      ];
+      if (!blocked && !adventure.townResupplied) {
+        homeActions.push({ label: 'Resupply at Haven', choice: 'edge-resupply-town', run: () => act('RESUPPLY_TOWN', {}) });
+      }
+      if (!blocked && state.originalSpellLearning === true) {
+        const spellOffer = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+        homeActions.push({
+          label: spellOffer ? `Learn ${data.SPELLS[spellOffer.spellId]?.n || spellOffer.spellId} · 200g` : 'Learn spell · 200g',
+          choice: 'edge-learn-spell',
+          disabled: state.resources.gold < 200,
+          run: () => act('LEARN_SPELL', spellOffer ? { spellId: spellOffer.spellId } : {}),
+        });
+      }
+      appendAdventureCard(host, 'Citadel of Haven', blocked ? 'Clear the guard before returning.' : 'Return to your kingdom or resupply.', homeActions);
     } else {
-      appendAdventureCard(host, settlement.name, 'A friendly visit. Rest restores mana.', [
+      const friendlyActions = [
         { label: 'Rest at settlement', choice: 'edge-settlement-rest', disabled: adventure.moves < 1, run: () => { travelPreview = null; act('REST', {}); } },
-      ]);
+      ];
+      if (!adventure.townResupplied) {
+        friendlyActions.push({ label: 'Resupply at settlement', choice: 'edge-resupply-town', run: () => act('RESUPPLY_TOWN', {}) });
+      }
+      if (state.originalSpellLearning === true) {
+        const spellOffer = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+        friendlyActions.push({
+          label: spellOffer ? `Learn ${data.SPELLS[spellOffer.spellId]?.n || spellOffer.spellId} · 200g` : 'Learn spell · 200g',
+          choice: 'edge-learn-spell',
+          disabled: state.resources.gold < 200,
+          run: () => act('LEARN_SPELL', spellOffer ? { spellId: spellOffer.spellId } : {}),
+        });
+      }
+      appendAdventureCard(host, settlement.name, 'A friendly visit. Rest restores mana and resupply grants provisions.', friendlyActions);
+    }
+  }
+  if (reached && ['ruin', 'mill', 'outpost-fort', 'shrine', 'dwelling'].includes(reached.id)) {
+    const siteEv = adventure.siteEvent || null;
+    if (!siteEv && !adventure.pendingEncounter) maybePersistSiteEvent(reached.id);
+    if (siteEv && !siteEv.resolved) {
+      const evActions = [];
+      let evTitle = 'Roadside encounter';
+      let evCopy = '';
+      if (siteEv.kind === 'smith') {
+        evTitle = 'Traveling Armory Smith';
+        evCopy = 'Pay 150 gold to sharpen blades (+25 rank XP to every formation).';
+        evActions.push({ label: 'Sharpen blades · 150g', choice: 'edge-event-smith', disabled: state.resources.gold < 150 || !state.army.length, run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'pay' }) });
+      } else if (siteEv.kind === 'refugees') {
+        evTitle = 'Displaced Refugees';
+        evCopy = 'Feed the refugees for Hero XP (and volunteers if room), or conscript them.';
+        evActions.push({ label: 'Feed refugees', choice: 'edge-event-feed', run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'feed' }) });
+        evActions.push({ label: 'Conscript refugees', choice: 'edge-event-conscript', disabled: state.army.length >= 2 + levelOf('barracks'), run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'conscript' }) });
+      } else if (siteEv.kind === 'battlefield') {
+        evTitle = 'Old Battlefield';
+        evCopy = `Scavenge stone and gold, or salvage a ${slotName[siteEv.salvageSlot] || siteEv.salvageSlot} piece.`;
+        evActions.push({ label: 'Scavenge (+200 stone, +150 gold)', choice: 'edge-event-scavenge', run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'scavenge' }) });
+        evActions.push({ label: `Salvage ${slotName[siteEv.salvageSlot] || siteEv.salvageSlot}`, choice: 'edge-event-salvage', run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'salvage' }) });
+      } else if (siteEv.kind === 'treasure') {
+        if (Number.isSafeInteger(siteEv.treasureGold) && siteEv.treasureGold >= 1 && siteEv.treasureGear && siteEv.treasureBreakdown) {
+          evTitle = 'Warlord’s Treasure';
+          const tb = siteEv.treasureBreakdown;
+          const goldTotal = siteEv.treasureGold;
+          const bonusNote = tb.bonus > 0 ? ` (${tb.base} + ${tb.bonus} bonus = ${goldTotal})` : '';
+          const gearQuality = data.QUAL[siteEv.treasureGear.quality]?.n;
+          const gearSlot = slotName[siteEv.treasureGear.slot] || siteEv.treasureGear.slot;
+          const gearLabel = gearQuality ? `${gearQuality} ${gearSlot}` : gearSlot;
+          const artLabel = siteEv.treasureArtifactId ? ` + ${data.ARTIFACTS[siteEv.treasureArtifactId]?.n || siteEv.treasureArtifactId}` : '';
+          evCopy = `Claim +${goldTotal} gold${bonusNote}, ${gearLabel}${artLabel}.`;
+          evActions.push({ label: `Claim treasure · +${goldTotal}g`, choice: 'edge-event-treasure', run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'claim' }) });
+        }
+      } else if (siteEv.kind === 'witch' && state.originalSpellLearning === true) {
+        const spellTitle = data.SPELLS[siteEv.spellId]?.n || 'Arcane spell';
+        evTitle = 'Wandering Spell Teacher';
+        evCopy = `Learn ${spellTitle} for 200 gold.`;
+        evActions.push({ label: `Learn ${spellTitle} · 200g`, choice: 'edge-event-witch', disabled: state.resources.gold < 200, run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'learn' }) });
+      }
+      if (evActions.length) {
+        evActions.push({ label: 'Decline', choice: 'edge-event-decline', run: () => act('EXPLORE_SITE_EVENT', { siteId: reached.id, choice: 'decline' }) });
+        appendAdventureCard(host, evTitle, evCopy, evActions);
+      }
     }
   }
   if (region?.exit) {
@@ -3703,25 +5046,34 @@ function paintAdventureMapCards() {
     host.append(passage);
   }
   if (travelPreview?.cells?.length) {
-    const canMove = canConfirmRoute(travelPreview, adventure.moves);
-    const travelAction = travelCommitAction(routeWithCurrentCell(travelPreview, hero), geo.bridges);
-    const dayCap = dailyMoves(state, data);
+    const plan = adventureRouteTurnPlan(travelPreview);
+    const canMove = plan.canMove;
+    const activePreview = canMove ? { ...travelPreview, cells: plan.path, path: plan.path, cost: plan.cost } : travelPreview;
+    const travelAction = travelCommitAction(routeWithCurrentCell(activePreview, hero), geo.bridges);
     const label = canMove
-      ? (travelAction.bridgeId ? 'Cross Bridge' : 'Move')
-      : (travelPreview.cost > dayCap ? 'Closer step' : 'No moves until dawn');
-    const limitCopy = travelPreview.cost > dayCap
-      ? `${travelPreview.cost} moves needed · a day allows ${dayCap}. Choose a closer step.`
-      : `${travelPreview.cost} moves needed · ${adventure.moves} left today.`;
+      ? (travelAction.bridgeId ? 'Cross Bridge' : (plan.isMultiTurn ? 'March today' : 'Move'))
+      : 'No moves until dawn';
+    const limitCopy = adventure.moves <= 0
+      ? `${travelPreview.cost} moves needed · 0 moves left today. End the day to restore movement.`
+      : `${travelPreview.cost} moves needed · ${adventure.moves} left today. End the day to continue.`;
     const pill = button(label, () => {
       if (canMove) executeAdventureRouteMove();
       else say(limitCopy);
     }, false, canMove ? 'confirm-route' : 'route-limit');
     pill.classList.add('adventure-route-pill');
     if (canMove) pill.setAttribute('data-edge-confirm-route', 'edge-confirm-route');
+    const meta = document.createElement('span');
+    meta.className = 'adventure-route-pill-meta';
+    meta.textContent = plan.isMultiTurn && canMove
+      ? `· ${plan.cost}/${travelPreview.cost} moves`
+      : travelPreview.destination
+        ? `· ${travelPreview.destination} (${travelPreview.cost})`
+        : `· ${travelPreview.cost} move${travelPreview.cost === 1 ? '' : 's'}`;
+    pill.append(meta);
     const destinationCell = travelPreview.cells.at(-1);
     const [sourceX, sourceY] = project(geo.worldToSource, [destinationCell[0] + 0.5, destinationCell[1] + 0.5]);
-    placeAdventureRoutePill(pill, host, sourceX, sourceY);
     host.append(pill);
+    placeAdventureRoutePill(pill, host, sourceX, sourceY);
   }
 }
 
@@ -3801,6 +5153,16 @@ function adventure() {
       'data-adventure-shrine-patch': 'grasslands',
       'pointer-events': 'none',
     }));
+    world.append(element('image', {
+      href: GRASSLANDS_SHRINE_COVER,
+      x: 745,
+      y: 385,
+      width: 185,
+      height: 160,
+      preserveAspectRatio: 'none',
+      'data-painted-cover': 'grasslands-shrine-circle',
+      'pointer-events': 'none',
+    }));
   }
   const groundDetails = ground && !frameFit.fit?.crossing
     ? adventureGroundDetails(geo, campaignWorld?.id || state?.adventureWorldId)
@@ -3872,7 +5234,7 @@ function adventure() {
     }
     const travelerMode = adventureTravelerMode(geo, state.adventure, moving);
     const heroBiome = biomeForAdventureWorld(campaignWorld || state.adventureWorldId);
-    const heroMountId = mountForBiome(heroBiome);
+    const heroMountId = mountForAdventureWorld(campaignWorld || state.adventureWorldId);
     const approachedSite = travelerMode === 'on-foot'
       ? geo.sites.find(site => site.id !== 'town' && site.approach[0] === state.adventure.x && site.approach[1] === state.adventure.y)
       : null;
@@ -3881,9 +5243,10 @@ function adventure() {
     world.setAttribute('data-hero-mount', travelerMode === 'mounted' ? heroMountId : 'none');
     if (approachedSite) world.setAttribute('data-adventure-site-approach', approachedSite.id);
     else world.removeAttribute('data-adventure-site-approach');
+    let pendingDestGroup = null;
     if (travelPreview?.cells?.length) {
       const routeScale = frameFit.crossingFocus ? frameFit.crossingFocus.sourceRect[2] / frameFit.sourceSize[0] : 1;
-      const canMove = canConfirmRoute(travelPreview, state.adventure.moves);
+      const canMove = adventureRouteTurnPlan(travelPreview).canMove;
       const pathColor = canMove ? '#4ade80' : '#f59e0b';
       const pathCore = canMove ? '#bbf7d0' : '#fde68a';
       const startCell = [state.adventure.x, state.adventure.y];
@@ -3901,8 +5264,9 @@ function adventure() {
       const previewPoints = curvedRoutePoints(matrix, routeCells);
       world.append(element('polyline', {
         points: previewPoints, fill: 'none', stroke: '#071f12',
-        'stroke-width': 18 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-        opacity: '0.88',
+        'stroke-width': 3 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        opacity: '0.28',
+        'stroke-dasharray': `${3 * routeScale} ${9 * routeScale}`,
         'data-route-cells': travelPreview.cells.map(cell => `${cell[0]},${cell[1]}`).join(' '),
         'data-route-curve': 'rounded',
         'pointer-events': 'none',
@@ -3911,32 +5275,65 @@ function adventure() {
         const curPoints = curvedRoutePoints(matrix, segmented.currentTurnPoints);
         world.append(element('polyline', {
           points: curPoints, fill: 'none', stroke: '#34d399',
-          'stroke-width': 8.5 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          'stroke-width': 2.4 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          opacity: '0.32',
+          'stroke-dasharray': `${2 * routeScale} ${8 * routeScale}`,
           class: 'adventure-route-current',
           'data-route-segment': 'current',
           'data-route-curve': 'rounded',
           'pointer-events': 'none',
         }));
+        const curChevrons = sampleRouteChevrons(segmented.currentTurnPoints, pt => project(matrix, pt), 22 * routeScale, 14 * routeScale, 18 * routeScale);
+        for (const chevron of curChevrons) {
+          world.append(element('path', {
+            d: 'M -4.2 -4.8 L 5.4 0 L -4.2 4.8 L -1.8 0 Z',
+            fill: '#bbf7d0',
+            stroke: '#064e3b',
+            'stroke-width': 1.5,
+            'stroke-linejoin': 'round',
+            class: 'adventure-route-chevron adventure-route-chevron-current',
+            'data-route-chevron': 'current',
+            'pointer-events': 'none',
+            transform: `translate(${chevron.x.toFixed(1)} ${chevron.y.toFixed(1)}) rotate(${chevron.angleDeg.toFixed(1)}) scale(${routeScale})`,
+          }));
+        }
       }
       if (segmented.futureTurnPoints.length >= 2) {
         const futPoints = curvedRoutePoints(matrix, segmented.futureTurnPoints);
         world.append(element('polyline', {
           points: futPoints, fill: 'none', stroke: '#f59e0b',
-          'stroke-width': 8.5 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          'stroke-width': 2.4 * routeScale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          opacity: '0.3',
+          'stroke-dasharray': `${2 * routeScale} ${8 * routeScale}`,
           class: 'adventure-route-future',
           'data-route-segment': 'future',
           'data-route-curve': 'rounded',
           'pointer-events': 'none',
         }));
+        const futChevrons = sampleRouteChevrons(segmented.futureTurnPoints, pt => project(matrix, pt), 22 * routeScale, 14 * routeScale, 18 * routeScale);
+        for (const chevron of futChevrons) {
+          world.append(element('path', {
+            d: 'M -4.2 -4.8 L 5.4 0 L -4.2 4.8 L -1.8 0 Z',
+            fill: '#fde68a',
+            stroke: '#451a03',
+            'stroke-width': 1.5,
+            'stroke-linejoin': 'round',
+            class: 'adventure-route-chevron adventure-route-chevron-future',
+            'data-route-chevron': 'future',
+            'pointer-events': 'none',
+            transform: `translate(${chevron.x.toFixed(1)} ${chevron.y.toFixed(1)}) rotate(${chevron.angleDeg.toFixed(1)}) scale(${routeScale})`,
+          }));
+        }
       }
       for (let i = 1; i < projectedCells.length - 1; i += 1) {
         const pt = projectedCells[i];
         const stepReachable = (i - 1) <= segmented.turnLimitIndex;
         world.append(element('circle', {
-          cx: pt[0], cy: pt[1], r: 5.5 * routeScale,
-          fill: stepReachable ? '#bbf7d0' : '#fde68a',
+          cx: pt[0], cy: pt[1], r: 3.4 * routeScale,
+          fill: stepReachable ? '#86efac' : '#fcd34d',
           stroke: stepReachable ? '#064e3b' : '#451a03',
-          'stroke-width': 2 * routeScale,
+          'stroke-width': 1.4 * routeScale,
+          opacity: '0.78',
           'pointer-events': 'none',
           'data-route-step': String(i),
           'data-route-reach': stepReachable ? 'current' : 'future',
@@ -3950,11 +5347,11 @@ function adventure() {
           'pointer-events': 'none',
         });
         thresholdGroup.append(element('circle', {
-          cx: thresholdPt[0], cy: thresholdPt[1], r: 10.5 * routeScale,
-          fill: '#132a1fe8', stroke: '#fbbf24', 'stroke-width': 2.4 * routeScale,
+          cx: thresholdPt[0], cy: thresholdPt[1], r: 8.5 * routeScale,
+          fill: '#132a1fe8', stroke: '#fbbf24', 'stroke-width': 2.2 * routeScale,
         }));
         thresholdGroup.append(element('circle', {
-          cx: thresholdPt[0], cy: thresholdPt[1], r: 4.5 * routeScale,
+          cx: thresholdPt[0], cy: thresholdPt[1], r: 3.6 * routeScale,
           fill: '#34d399',
         }));
         world.append(thresholdGroup);
@@ -3963,80 +5360,107 @@ function adventure() {
       const destination = projectedCells.at(-1);
       const prevPt = projectedCells.length >= 2 ? projectedCells[projectedCells.length - 2] : projectedCells[0];
       const angleDeg = Math.atan2(destination[1] - prevPt[1], destination[0] - prevPt[0]) * (180 / Math.PI);
+      const destAnchor = visibleAnchors.find(pt => Math.floor(pt.x) === destinationCell[0] && Math.floor(pt.y) === destinationCell[1]);
+      const destSite = geo.sites?.find(s => s.approach[0] === destinationCell[0] && s.approach[1] === destinationCell[1]);
+      const destRegion = getRegionDefinition(state?.adventureWorldId);
+      const destAtExit = Boolean(destRegion?.exit && (
+        (destRegion.exit.approach[0] === destinationCell[0] && destRegion.exit.approach[1] === destinationCell[1])
+        || (destRegion.exit.cell[0] === destinationCell[0] && destRegion.exit.cell[1] === destinationCell[1])
+      ));
+      const destKind = destAnchor?.kind === 'guard' ? 'guard'
+        : destAnchor?.kind === 'cache' ? 'cache'
+        : destSite?.id === 'shrine' ? 'shrine'
+        : (destSite?.id === 'town' || destAtExit) ? 'passage'
+        : 'move';
+      const emblemPath = destKind === 'guard'
+        ? 'M -6.5 -6.5 L 6.5 6.5 M 6.5 -6.5 L -6.5 6.5 M -7 3.5 L -3.5 7 M 7 3.5 L 3.5 7'
+        : destKind === 'cache'
+        ? 'M 0 -8 L 2.2 -2.2 L 8 0 L 2.2 2.2 L 0 8 L -2.2 2.2 L -8 0 L -2.2 -2.2 Z'
+        : destKind === 'shrine'
+        ? 'M 0 -8.5 L 2.6 -2.6 L 8.5 0 L 2.6 2.6 L 0 8.5 L -2.6 2.6 L -8.5 0 L -2.6 -2.6 Z M 0 -3.5 L 3.5 0 L 0 3.5 L -3.5 0 Z'
+        : destKind === 'passage'
+        ? 'M -6.5 7 V -1 A 6.5 6.5 0 0 1 6.5 -1 V 7 H 3.2 V 0 A 3.2 3.2 0 0 0 -3.2 0 V 7 Z'
+        : 'M -7 -5.5 L 8 0 L -7 5.5 L -3 0 Z';
+      const destStroke = destKind === 'guard' ? '#fca5a5' : destKind === 'cache' ? '#fde047' : destKind === 'shrine' ? '#c4b48a' : pathColor;
       const destGroup = element('g', {
         class: 'adventure-route-destination-marker',
         role: 'button',
         tabindex: 0,
+        'data-route-destination-kind': destKind,
         'aria-label': `Confirm route to ${travelPreview.destination || `${destinationCell[0]},${destinationCell[1]}`}`,
         style: 'cursor:pointer',
       });
-      destGroup.append(element('circle', {
-        cx: destination[0], cy: destination[1], r: 24 * routeScale,
-        fill: canMove ? '#0b3b21cc' : '#3b250bcc',
-        stroke: pathColor, 'stroke-width': 4 * routeScale,
-        'data-route-destination': '1',
-      }));
-      destGroup.append(element('circle', {
-        cx: destination[0], cy: destination[1], r: 15 * routeScale,
-        fill: 'none', stroke: pathCore, 'stroke-width': 2 * routeScale, 'stroke-dasharray': '5 4',
-      }));
-      destGroup.append(element('path', {
-        d: 'M -8 -7 L 10 0 L -8 7 L -4 0 Z',
-        fill: pathCore, stroke: '#072814', 'stroke-width': 1.8,
-        transform: `translate(${destination[0]} ${destination[1]}) rotate(${angleDeg.toFixed(1)}) scale(${routeScale})`,
-      }));
       destGroup.addEventListener('click', event => {
         event.stopPropagation();
         executeAdventureRouteMove();
       });
-      world.append(destGroup);
-      queueLabel(travelPreview.destination ? `${travelPreview.destination} · ${travelPreview.cost} move${travelPreview.cost === 1 ? '' : 's'}` : `Move (${travelPreview.cost})`, destination[0], destination[1], { priority: 16, placement: 'above' });
+      const destHitR = Math.max(22 * routeScale, 22 / (frameFit.fit.scale || 1));
+      destGroup.append(element('circle', {
+        cx: destination[0], cy: destination[1], r: destHitR,
+        fill: 'transparent',
+        'pointer-events': 'all',
+        'data-hit-min-css': '44',
+      }));
+      destGroup.append(element('circle', {
+        cx: destination[0], cy: destination[1], r: 22 * routeScale,
+        fill: canMove ? '#0b3b21c8' : '#3b250bc8',
+        stroke: destStroke, 'stroke-width': 3.2 * routeScale,
+        class: 'adventure-route-destination-aura',
+        'data-route-destination': '1',
+      }));
+      destGroup.append(element('circle', {
+        cx: destination[0], cy: destination[1], r: 14 * routeScale,
+        fill: 'none', stroke: pathCore, 'stroke-width': 1.8 * routeScale, 'stroke-dasharray': '4 3.5',
+      }));
+      destGroup.append(element('path', {
+        d: emblemPath,
+        fill: destKind === 'guard' ? 'none' : pathCore,
+        stroke: destKind === 'guard' ? '#fef2f2' : '#072814',
+        'stroke-width': destKind === 'guard' ? 2.4 : 1.6,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        transform: destKind === 'move'
+          ? `translate(${destination[0]} ${destination[1]}) rotate(${angleDeg.toFixed(1)}) scale(${routeScale})`
+          : `translate(${destination[0]} ${destination[1]}) scale(${routeScale})`,
+      }));
+      pendingDestGroup = destGroup;
     }
-    const liveHero = element('g', { 'data-live-hero': '1', 'pointer-events': 'none' });
+    const liveHero = element('g', { 'data-live-hero': '1', 'data-moving': moving ? '1' : '0', 'pointer-events': 'none' });
     const placeTraveler = (at) => {
-      const world = liveHero;
+      const heroIdleWrap = element('g', { class: 'adventure-hero-idle-wrap', 'pointer-events': 'none' });
+      liveHero.append(heroIdleWrap);
+      const world = heroIdleWrap;
       const onFoot = travelerMode === 'on-foot';
       const footScale = heroFigureScale(heroLocalHeight('on-foot', state.hero.class), frameFit.fit.scale || 1) * rowDepthScale(shown[1], geo.rows);
       const mountedScale = heroFigureScale(heroLocalHeight('mounted', state.hero.class), frameFit.fit.scale || 1) * rowDepthScale(shown[1], geo.rows);
-      const walker = onFoot
-        ? (drawActor(world, element, state.hero.class, {
-            x: at[0],
-            y: at[1],
-            scale: footScale,
-            facing,
-            clip: moving ? 'walk' : 'idle',
-            time: animTime(),
-            reduced: Boolean(state.settings.reducedMotion),
-            worn: wornKit(),
-            rigShadow: false,
-          }) || drawBoundActor(world, element, state.hero.class, {
-            x: at[0],
-            y: at[1],
-            scale: footScale,
-            facing,
-            clip: moving ? 'walk' : 'idle',
-            time: animTime(),
-            reduced: Boolean(state.settings.reducedMotion),
-            worn: wornKit(),
-          }))
-        : drawMount(world, element, {
-            x: at[0],
-            y: at[1],
-            scale: mountedScale,
-            facing,
-            time: animTime(),
-            reduced: Boolean(state.settings.reducedMotion),
-            moving,
-            riderClass: state.hero.class,
-            worn: wornKit(),
-            rigShadow: false,
-            mountId: heroMountId,
-          });
+      const walker = drawAdventureTraveler(world, element, {
+        x: at[0],
+        y: at[1],
+        facing,
+        mountId: heroMountId,
+        onFoot,
+        moving,
+        reduced: Boolean(state.settings.reducedMotion),
+        depthScale: rowDepthScale(shown[1], geo.rows),
+        figureScale: onFoot ? footScale : mountedScale,
+      });
       if (walker) {
         walker.setAttribute('data-adventure-travel-mode', onFoot ? 'on-foot' : 'mounted');
         walker.setAttribute('pointer-events', 'none');
         walker.setAttribute('role', 'img');
         walker.setAttribute('aria-label', onFoot ? 'Your hero on foot' : 'Your hero');
+        walker.style.filter = 'drop-shadow(0 0 2.5px rgba(255, 244, 198, 0.92)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85))';
+        world.insertBefore(element('ellipse', {
+          cx: at[0],
+          cy: at[1] - 1,
+          rx: onFoot ? 15 : 22,
+          ry: onFoot ? 6 : 9,
+          fill: 'rgba(255, 226, 138, 0.24)',
+          stroke: 'rgba(255, 240, 180, 0.92)',
+          'stroke-width': 1.8,
+          'pointer-events': 'none',
+          'data-hero-beacon': '1',
+        }), walker);
       }
       else groundToken(world, at[0], at[1], state.hero.class);
     };
@@ -4058,7 +5482,7 @@ function adventure() {
         hit.style.cursor = open ? 'pointer' : 'default';
         hit.onclick = event => {
           event.stopPropagation();
-          if (!open) { say('Blocked terrain'); return; }
+          if (!open) { say(typeof describeBlockedCell === 'function' && typeof geo !== 'undefined' ? (describeBlockedCell(geo, x, y) || 'Blocked terrain') : 'Blocked terrain'); return; }
           if (committed[0] === x && committed[1] === y) return;
           try { commitOrPreviewAdventureRoute(routeTo(map, committed, [x, y])); }
           catch (error) { say(error.message); }
@@ -4066,56 +5490,103 @@ function adventure() {
         world.append(hit);
       }
     }
+    if (pendingDestGroup) world.append(pendingDestGroup);
     const traveler = project(matrix, shown);
+    const onFoot = travelerMode === 'on-foot';
     if (!frameFit.fit?.crossing) {
       const heroDepth = rowDepthScale(shown[1], geo.rows);
-      const heroShadow = contactShadowAttrs(spriteWorldSize({ displayHeightAt1280: 66, width: 70, height: 90 }).width * heroDepth, 'hero');
+      const heroShadow = contactShadowAttrs(spriteWorldSize({ displayHeightAt1280: onFoot ? HERO_ONFOOT_DISPLAY_HEIGHT : HERO_DISPLAY_HEIGHT, width: 70, height: 90 }).width * heroDepth, 'hero');
       appendFeatheredContactShadow(liveHero, element, heroShadow, {
         cx: traveler[0] + heroShadow.dx,
         cy: traveler[1] + heroShadow.dy,
         id: 'hero',
       });
-      liveHero.append(element('ellipse', {
-        cx: traveler[0], cy: traveler[1] - 2, rx: 16, ry: 6,
-        fill: 'rgba(231, 197, 106, 0.16)', stroke: 'rgba(231, 197, 106, 0.45)', 'stroke-width': 1.2,
-        'data-map-marker': 'traveler', 'pointer-events': 'none',
+      const factionRingGroup = element('g', {
+        class: 'adventure-hero-faction-ring',
+        'data-hero-faction-ring': '1',
+        'pointer-events': 'none',
+      });
+      factionRingGroup.append(element('ellipse', {
+        cx: traveler[0],
+        cy: traveler[1] - 2,
+        rx: onFoot ? 17 : 21,
+        ry: onFoot ? 6.5 : 8,
+        fill: 'rgba(56, 189, 248, 0.14)',
+        stroke: 'rgba(255, 216, 117, 0.68)',
+        'stroke-width': 1.4,
+        class: 'adventure-hero-ring-pulse',
+        'data-hero-ring-pulse': '1',
       }));
-      liveHero.append(element('line', {
-        x1: traveler[0] + 6, y1: traveler[1] - 20,
-        x2: traveler[0] + 6, y2: traveler[1] - 48,
-        stroke: '#4a3b22', 'stroke-width': 1.5,
-        'stroke-linecap': 'round', 'pointer-events': 'none',
+      factionRingGroup.append(element('ellipse', {
+        cx: traveler[0],
+        cy: traveler[1] - 2,
+        rx: onFoot ? 12.5 : 15.5,
+        ry: onFoot ? 4.8 : 6,
+        fill: 'rgba(37, 99, 235, 0.22)',
+        stroke: '#f5d37a',
+        'stroke-width': 1.7,
+        'data-map-marker': 'traveler',
       }));
-      liveHero.append(element('path', {
-        d: `M ${traveler[0] + 6} ${traveler[1] - 48} h 12 l -3 5 l 3 5 h -12 z`,
-        fill: '#d4a017', stroke: '#4a350c', 'stroke-width': 0.8,
-        'data-player-banner': 'hero', 'pointer-events': 'none',
+      const penX = traveler[0] - (onFoot ? 13 : 16);
+      const penY = traveler[1] - 4;
+      factionRingGroup.append(element('line', {
+        x1: penX, y1: penY + 2, x2: penX, y2: penY - 14,
+        stroke: '#f3d999', 'stroke-width': 1.4, 'stroke-linecap': 'round',
       }));
+      factionRingGroup.append(element('path', {
+        d: `M ${penX + 0.5} ${penY - 13.5} l 9 2.8 l -9 3.2 z`,
+        fill: '#2563eb', stroke: '#ffd875', 'stroke-width': 1,
+        'data-player-banner': 'hero',
+      }));
+      liveHero.append(factionRingGroup);
     }
-    paintVisibleAnchors(traveler[1], 'before');
-    paintAdventureSiteLayer({ before: traveler[1] });
-    world.append(liveHero);
-    placeTraveler(traveler);
-    bindLiveHero(liveHero, traveler[0], traveler[1], matrix);
-    paintVisibleAnchors(traveler[1], 'after');
-    paintAdventureSiteLayer({ after: traveler[1] });
+    const entityQueue = [];
+    const travelerLabelPoint = onRoad ? project(matrix, [state.adventure.x + 0.5, state.adventure.y + 0.5]) : null;
+    for (const point of visibleAnchors) {
+      const anchorPoint = project(matrix, [point.x, point.y]);
+      const closeToTraveler = travelerLabelPoint && adventureAnchorLabelOverlapsTraveler(anchorPoint, travelerLabelPoint, frameFit.fit.scale);
+      const pendingCell = state.adventure?.pendingEncounter?.cell;
+      const engagedGuard = point.kind === 'guard' && Array.isArray(pendingCell)
+        && pendingCell[0] === Math.floor(point.x) && pendingCell[1] === Math.floor(point.y);
+      entityQueue.push({
+        feetY: anchorPoint[1],
+        draw: () => paintAdventureAnchor(world, geo, matrix, point, map, Boolean(closeToTraveler), engagedGuard),
+      });
+    }
+    paintAdventureSiteLayer({ queue: entityQueue });
+    entityQueue.push({
+      feetY: traveler[1],
+      draw: () => {
+        world.append(liveHero);
+        placeTraveler(traveler);
+        bindLiveHero(liveHero, traveler[0], traveler[1], matrix);
+      },
+    });
+    entityQueue.sort((a, b) => a.feetY - b.feetY);
+    for (const entity of entityQueue) {
+      entity.draw();
+    }
     paintWorldReward(world, matrix);
     if (permanentHeroLabel()) queueLabel(permanentHeroLabel(), traveler[0], traveler[1], { priority: 10, placement: 'below' });
-    const ambientList = adventureAmbientEffects(geo, campaignWorld?.id || state?.adventureWorldId, isAdventureReducedMotion());
+    const currentRegionDef = getRegionDefinition(state?.adventureWorldId);
+    const ambientList = adventureAmbientEffects(geo, campaignWorld?.id || state?.adventureWorldId, isAdventureReducedMotion(), currentRegionDef);
     let ambientCount = 0;
-    const ambientMap = { 'chimney-smoke': 0, 'crystal-sparkle': 1, 'water-shimmer': 2, 'lava-glow': 3, bird: 4 };
+    const ambientMap = { 'chimney-smoke': 0, 'crystal-sparkle': 1, 'water-shimmer': 2, 'lava-glow': 3, 'torch-glow': 3, bird: 4, 'waterfall-mist': 9 };
+    const shrineKindMap = { skill: 1, spell: 6, kno: 7, xp: 8 };
     for (const hook of ambientList) {
-      if (ambientCount >= 24) break;
+      if (ambientCount >= 36) break;
       if (hook.id === 'ambient-sparkle-shrine' && state.adventure?.claimedSites?.includes('shrine')) continue;
       const pt = project(matrix, [hook.x, hook.y]);
       fxAmbientXs[ambientCount] = pt[0];
       fxAmbientYs[ambientCount] = pt[1];
-      fxAmbientKinds[ambientCount] = ambientMap[hook.kind] ?? 0;
+      fxAmbientKinds[ambientCount] = hook.kind === 'crystal-sparkle' && hook.shrineType
+        ? (shrineKindMap[hook.shrineType] ?? 1)
+        : (ambientMap[hook.kind] ?? 0);
       ambientCount += 1;
     }
     if (!isAdventureReducedMotion()) {
       for (const cachePt of visibleAnchors) {
-        if (ambientCount >= 24) break;
+        if (ambientCount >= 36) break;
         if (cachePt.kind !== 'cache') continue;
         const pt = project(matrix, [cachePt.x, cachePt.y - 0.18]);
         fxAmbientXs[ambientCount] = pt[0];
@@ -4128,23 +5599,29 @@ function adventure() {
     rememberAdventureStatic();
     if (worldOnly) return;
     const movesLabel = `${state.adventure.moves} ${state.adventure.moves === 1 ? 'move' : 'moves'}`;
-    const routeBlocked = Boolean(travelPreview && !canConfirmRoute(travelPreview, state.adventure.moves));
-    const dayCap = dailyMoves(state, data);
+    const routePlan = travelPreview ? adventureRouteTurnPlan(travelPreview) : null;
+    const routeBlocked = Boolean(travelPreview && !routePlan?.canMove);
     const routeLimitCopy = routeBlocked
-      ? (travelPreview.cost > dayCap
-        ? `${travelPreview.cost} needed · a day allows ${dayCap}. Choose a closer step.`
-        : `${travelPreview.cost} needed · ${state.adventure.moves} left. End the day or choose a closer step.`)
+      ? (state.adventure.moves <= 0
+        ? `${travelPreview.cost} needed · 0 left today. End the day to restore movement.`
+        : `${travelPreview.cost} needed · ${state.adventure.moves} left today. End the day to continue.`)
       : '';
-    const travelAction = travelCommitAction(routeWithCurrentCell(travelPreview, committed), geo.bridges);
+    const activeRoutePreview = routePlan?.canMove
+      ? { ...travelPreview, cells: routePlan.path, path: routePlan.path, cost: routePlan.cost }
+      : travelPreview;
+    const travelAction = travelCommitAction(routeWithCurrentCell(activeRoutePreview, committed), geo.bridges);
     sceneStatus(travelPreview?.destination || (travelAction.bridgeId ? 'Bridge crossing' : campaignWorld?.title) || 'Explore the valley', travelPreview
       ? routeBlocked
         ? routeLimitCopy
-        : `Cost ${travelPreview.cost} · ${state.adventure.moves} moves left · ${travelAction.bridgeId ? 'Cross Bridge' : 'Confirm'} to travel.`
+        : routePlan?.isMultiTurn
+          ? `Today ${routePlan.cost}/${travelPreview.cost} · ${state.adventure.moves} left · Confirm.`
+          : `Cost ${travelPreview.cost} · ${state.adventure.moves} left · ${travelAction.bridgeId ? 'Cross Bridge' : 'Confirm'}.`
       : `${movesLabel} left.`);
     paintAdventureMinimap(geo, state.adventure, travelPreview, ground);
     paintAdventureHeroPanel($('stage-field'));
     paintAdventureQuickAccess($('stage-field'));
     paintAdventureCameraControls($('stage-field'));
+    paintAdventureCompactHudToggle($('stage-field'));
     $('selected').textContent = `${campaignWorld?.title || 'Valley journey'} · ${movesLabel}`;
     const queueStep = (dx, dy) => {
       const from = travelPreview?.cells?.at(-1) || committed;
@@ -4265,7 +5742,10 @@ function adventure() {
         const short = Object.entries(payment).filter(([key, amount]) => state.resources[key] < amount).map(([key, amount]) => `${Math.ceil(amount - state.resources[key])} ${key}`);
         const full = state.army.length >= 2 + levelOf('barracks');
         const reason = full ? 'Roster is full.' : short.length ? `Need ${short.join(', ')}.` : '';
-        $('choices').append(costButton(dwellingRecruitLabel(open.count, data.CREATURES[open.type].n), payment, () => act('CLAIM_DWELLING', {}), Boolean(reason), 'claim-dwelling', true, reason));
+        $('choices').append(costButton(dwellingRecruitLabel(open.count, data.CREATURES[open.type].n), payment, () => act('CLAIM_DWELLING', {}), Boolean(reason), 'claim-dwelling', true, reason, '', {
+          getStaticBlock: () => state.army.length >= 2 + levelOf('barracks') ? 'Roster is full.' : '',
+          getPayment: () => dwellingCost(data, open.type, open.multiplier),
+        }));
         $('choices').append(button('Back to road', () => { setPanel(false); render(); }, false, 'back-dwelling'));
       } else {
         const availableTypes = availableDwellingTypes(dwellingPool(data, state.age), state.dwellingHistory);
@@ -4280,15 +5760,17 @@ function adventure() {
       && Math.floor(point.y) === state.adventure.y);
     if (currentCache) {
       const amount = state.adventure.cacheOffers[currentCache.id];
+      const breakdown = state.adventure.cacheOfferBreakdown?.[currentCache.id];
+      const bonusNote = breakdown && breakdown.bonus > 0 ? ` (${breakdown.base} + ${breakdown.bonus} bonus)` : '';
       choiceHeading('Supplies found');
-      const collect = button(`Collect cache · +${amount} ${currentCache.id}`, () => {
+      const collect = button(`Collect cache · +${amount} ${currentCache.id}${bonusNote}`, () => {
         travelPreview = null;
         act('CLAIM_ADVENTURE_CACHE', { id: currentCache.id });
       }, false, `collect-cache:${currentCache.id}`);
       const icon = resourceIcon(currentCache.id);
       if (icon) collect.prepend(icon);
       collect.classList.add('adventure-cache-collect');
-      collect.setAttribute('aria-label', `Collect ${amount} ${currentCache.id} from the cache`);
+      collect.setAttribute('aria-label', `Collect ${amount} ${currentCache.id} from the cache${bonusNote}`);
       $('choices').append(collect);
     }
     choiceHeading('Travel');
@@ -4307,7 +5789,7 @@ function adventure() {
       control.classList.add('adventure-travel-direction');
       control.setAttribute('aria-label', `Travel ${name.toLowerCase()}`);
       control.title = `Travel ${name.toLowerCase()}`;
-      control.append(glyph(icon));
+      control.append(gameIconElement('ui-dir-arrow', `dir-${name.toLowerCase()}`) || glyph(icon));
       travelControls.append(control);
     }
     const secNav = document.createElement('details');
@@ -4317,61 +5799,34 @@ function adventure() {
     secNav.append(secSummary);
     secNav.append(travelControls);
     for (const site of geo.sites.filter(entry => discoveredSite(entry, state.adventure))) {
-      secNav.append(button(SITE_TITLES[site.id], () => {
+      const siteLabel = site.id === 'town' && currentRegion?.settlement?.name
+        ? currentRegion.settlement.name
+        : site.id === 'exit' && currentRegion?.exit?.landmark
+          ? currentRegion.exit.landmark
+          : SITE_TITLES[site.id];
+      const target = site.id === 'exit' && currentRegion?.exit?.approach ? currentRegion.exit.approach : site.approach;
+      const siteBtn = button(siteLabel, () => {
         try {
-          const route = routeTo(map, committed, site.approach);
-          travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, destination: SITE_TITLES[site.id] };
+          const route = routeTo(map, committed, target);
+          travelPreview = { path: route.cells, cells: route.cells, cost: route.cost, destination: siteLabel };
           render();
         } catch (error) { say(error.message); }
-      }, false, `travel-site:${site.id}`));
+      }, false, `travel-site:${site.id}`);
+      siteBtn.dataset.siteId = site.id;
+      siteBtn.dataset.approach = target.join(',');
+      secNav.append(siteBtn);
     }
     $('choices').append(secNav);
-    const confirmRoute = button(travelAction.label, () => {
+    const confirmRoute = button(routePlan?.isMultiTurn && routePlan?.canMove ? `March today · cost ${routePlan.cost}/${travelPreview.cost}` : travelAction.label, () => {
       if (!travelPreview) { say('Preview a route before confirming.'); return; }
-      if (travelPreview.cost > state.adventure.moves) { say(routeLimitCopy); return; }
-      const from = [state.adventure.x, state.adventure.y];
-      const path = travelPreview.path;
-      const moves = state.adventure.moves;
-      act('MOVE', { path });
-      if (state.adventure.moves < moves) {
-        adventureCameraView.followTravel = true;
-        travelMotion = adventureTravelMotion(isAdventureReducedMotion(), from, path, motionTime);
-        if (!travelMotion) adventureCameraView.center = null;
-        travelPreview = null;
-        if (adventurePanelRequested) setPanel(false);
-        render();
-      }
-    }, !travelPreview || routeBlocked, 'confirm-route', true);
+      if (!executeAdventureRouteMove() && routeBlocked) say(routeLimitCopy);
+    }, !travelPreview || routeBlocked, 'confirm-route', false);
     if (travelAction.bridgeId) confirmRoute.setAttribute('data-crossing-id', travelAction.bridgeId);
     confirmRoute.hidden = !travelPreview;
     $('choices').append(confirmRoute);
     const clearRoute = button('Clear preview', () => { travelPreview = null; render(); }, !travelPreview, 'clear-preview');
     clearRoute.hidden = !travelPreview;
     $('choices').append(clearRoute);
-    const routeControl = $('dock').querySelector('[data-choice="confirm-route"]');
-    if (routeControl) {
-      routeControl.hidden = !travelPreview;
-      routeControl.classList.add('icon-medallion');
-      routeControl.setAttribute('aria-label', travelPreview
-        ? routeBlocked
-          ? `Cannot ${travelAction.action.toLowerCase()} · ${routeLimitCopy}`
-          : `${travelAction.action} · cost ${travelPreview.cost} · ${movesLabel} available`
-        : 'Confirm route');
-      routeControl.title = travelPreview
-        ? routeBlocked ? routeLimitCopy : `${travelAction.action} · cost ${travelPreview.cost} · ${movesLabel} available`
-        : 'Preview a route before confirming';
-      if (travelAction.bridgeId) routeControl.setAttribute('data-crossing-id', travelAction.bridgeId);
-      routeControl.replaceChildren(glyph('M4 12 L9 17 L20 5 L22 7 L9 21 L2 14 Z'));
-      if (frameFit.crossingFocus && travelAction.bridgeId === frameFit.crossingFocus.bridgeId) {
-        routeControl.classList.add('crossing-confirm-action');
-        const label = document.createElement('span');
-        label.className = 'crossing-action-label';
-        label.textContent = travelAction.action;
-        routeControl.append(label);
-      } else routeControl.classList.remove('crossing-confirm-action');
-      if (travelPreview) { const badge = document.createElement('span'); badge.className = 'action-badge'; badge.textContent = String(travelPreview.cost); routeControl.append(badge); }
-    }
-    if (travelPreview && !$('panel').classList.contains('open')) dockIcon('Cancel route', 'Clear the preview without spending movement', 'M5 4 L12 10 L19 4 L21 6 L14 12 L21 18 L19 20 L12 14 L5 20 L3 18 L10 12 L3 6 Z', () => { travelPreview = null; render(); }, false, 'cancel-route');
     $('choices').append(button('Rest · spend 1 move to restore mana', () => { travelPreview = null; act('REST', {}); }, state.adventure.moves < 1, 'rest'));
     $('choices').append(button('End day · Restore daily movement', () => { travelPreview = null; act('END_DAY', {}); }, false, 'adventure-end-day'));
     const settlementDef = currentRegion?.settlement;
@@ -4381,19 +5836,27 @@ function adventure() {
       const returnReason = state.adventure.pendingEncounter ? 'Clear the guard before returning.' : atApproach ? '' : 'Reach the Citadel of Haven approach first.';
       $('choices').append(button(returnReason ? `Return to Haven — ${returnReason}` : 'Return to Citadel of Haven', () => { travelMotion = null; act('RETURN_TOWN', {}); view = 'kingdom'; render(); }, Boolean(returnReason), 'return-town', Boolean(atApproach && !state.adventure.pendingEncounter)));
       const returnControl = $('dock').querySelector('[data-choice="return-town"]');
-      if (returnControl) { returnControl.classList.add('icon-medallion'); returnControl.setAttribute('aria-label', returnReason ? `Return — ${returnReason}` : 'Return to Citadel of Haven'); returnControl.replaceChildren(glyph(navGlyphs.kingdom)); }
+      if (returnControl) { returnControl.classList.add('icon-medallion'); returnControl.setAttribute('aria-label', returnReason ? `Return — ${returnReason}` : 'Return to Citadel of Haven'); returnControl.replaceChildren(gameIconElement('nav-kingdom') || glyph(navGlyphs.kingdom)); }
+      if (atApproach && !state.adventure.pendingEncounter) {
+        $('choices').append(button(state.adventure.townResupplied ? 'Haven resupply claimed' : 'Resupply at Haven', () => act('RESUPPLY_TOWN', {}), Boolean(state.adventure.townResupplied), 'resupply-town'));
+      }
     } else if (settlementDef?.hostile) {
       const captured = state.adventure.capturedSettlements?.includes('town') ?? false;
       if (!captured) {
         choiceHeading(settlementDef.name);
         $('choices').append(sceneCopy(`A heavily fortified enemy stronghold. Assault the defenses to liberate this realm.`, 'stronghold-hostile-copy'));
         const assaultReason = state.adventure.pendingEncounter ? 'Clear the guard before assaulting.' : atApproach ? '' : `Reach ${settlementDef.name} approach first.`;
-        $('choices').append(button(assaultReason ? `Assault ${settlementDef.name} — ${assaultReason}` : `Assault ${settlementDef.name} · Siege Defense`, () => { travelMotion = null; startAdventureDefense('town'); }, Boolean(assaultReason), 'assault-stronghold', Boolean(atApproach && !state.adventure.pendingEncounter)));
+        $('choices').append(button(assaultReason ? `Assault ${settlementDef.name} — ${assaultReason}` : `Assault garrison · 5 waves (Boss)`, () => { travelMotion = null; startAdventureDefense('town', 'garrison'); }, Boolean(assaultReason), 'assault-stronghold', Boolean(atApproach && !state.adventure.pendingEncounter)));
+        if (!assaultReason) {
+          $('choices').append(button('Ambush road party · 3 waves', () => { travelMotion = null; startAdventureDefense('town', 'ambush'); }, false, 'ambush-stronghold'));
+          $('choices').append(button('Go around', () => dismissHostileCard(), false, 'go-around-stronghold'));
+        }
       } else {
         choiceHeading(`${settlementDef.name} · Liberated`);
         $('choices').append(sceneCopy('The stronghold flies your banner. Outlying defenses are secured under your command.', 'stronghold-liberated-copy'));
         if (atApproach) {
           $('choices').append(button('Rest at Stronghold · Restore mana', () => { travelPreview = null; act('REST', {}); }, state.adventure.moves < 1, 'settlement-rest'));
+          $('choices').append(button(state.adventure.townResupplied ? 'Resupply claimed' : 'Resupply at Stronghold', () => act('RESUPPLY_TOWN', {}), Boolean(state.adventure.townResupplied), 'resupply-town'));
         }
       }
     } else if (settlementDef) {
@@ -4401,10 +5864,55 @@ function adventure() {
       $('choices').append(sceneCopy(`A peaceful outpost of ${currentRegion?.realm || 'this realm'}. Rest and resupply are available here.`, 'settlement-friendly-copy'));
       if (atApproach) {
         $('choices').append(button('Rest at Settlement · Restore mana', () => { travelPreview = null; act('REST', {}); }, state.adventure.moves < 1, 'settlement-rest'));
+        $('choices').append(button(state.adventure.townResupplied ? 'Settlement resupply claimed' : 'Resupply at Settlement', () => act('RESUPPLY_TOWN', {}), Boolean(state.adventure.townResupplied), 'resupply-town'));
         $('choices').append(button('Inspect Kingdom Codex', () => { setPanel(false); view = 'army'; render(); }, false, 'inspect-army-codex'));
       }
     }
-    if (state.adventure.pendingEncounter && !state.battle) $('choices').append(button('Fight the guard', () => { travelMotion = null; act('BEGIN_ENCOUNTER', {}); if (state.battle) { view = 'tactical'; render(); } }, false, 'begin-encounter', true));
+    if ((atApproach && (!settlementDef?.hostile || state.adventure.capturedSettlements?.includes('town')) || atShrine) && state.originalSpellLearning === true && !state.adventure.pendingEncounter) {
+      const spellOffer = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+      const spellTitle = spellOffer ? (data.SPELLS[spellOffer.spellId]?.n || spellOffer.spellId) : null;
+      $('choices').append(costButton(spellTitle ? `Learn ${spellTitle}` : 'Learn spell', { gold: 200 }, () => act('LEARN_SPELL', spellOffer ? { spellId: spellOffer.spellId } : {}), state.resources.gold < 200, 'adventure-learn-spell', false, spellTitle ? `Learn ${spellTitle} for 200 gold.` : 'Consult local teacher to learn an eligible spell (200 gold).'));
+    }
+    if (reachedSite && ['ruin', 'mill', 'outpost-fort', 'shrine', 'dwelling'].includes(reachedSite.id) && !state.adventure.pendingEncounter) {
+      const siteEv = state.adventure.siteEvent || null;
+      if (!siteEv) maybePersistSiteEvent(reachedSite.id);
+      if (siteEv && !siteEv.resolved) {
+        choiceHeading('Site encounter');
+        if (siteEv.kind === 'smith') {
+          $('choices').append(costButton('Sharpen blades (+25 XP all stacks)', { gold: 150 }, () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'pay' }), state.resources.gold < 150 || !state.army.length, 'site-event:pay'));
+        } else if (siteEv.kind === 'refugees') {
+          $('choices').append(button('Feed refugees', () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'feed' }), false, 'site-event:feed'));
+          $('choices').append(button('Conscript refugees', () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'conscript' }), state.army.length >= 2 + levelOf('barracks'), 'site-event:conscript'));
+        } else if (siteEv.kind === 'battlefield') {
+          $('choices').append(button('Scavenge (+200 stone, +150 gold)', () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'scavenge' }), false, 'site-event:scavenge'));
+          $('choices').append(button(`Salvage ${slotName[siteEv.salvageSlot] || siteEv.salvageSlot}`, () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'salvage' }), false, 'site-event:salvage'));
+        } else if (siteEv.kind === 'treasure') {
+          if (Number.isSafeInteger(siteEv.treasureGold) && siteEv.treasureGold >= 1 && siteEv.treasureGear && siteEv.treasureBreakdown) {
+            const goldTotal = siteEv.treasureGold;
+            const tb = siteEv.treasureBreakdown;
+            const bonusNote = tb.bonus > 0 ? ` (${tb.base} + ${tb.bonus} bonus = ${goldTotal})` : '';
+            const gearQuality = data.QUAL[siteEv.treasureGear.quality]?.n;
+            const gearSlot = slotName[siteEv.treasureGear.slot] || siteEv.treasureGear.slot;
+            const gearLabel = gearQuality ? `${gearQuality} ${gearSlot}` : gearSlot;
+            const artLabel = siteEv.treasureArtifactId ? ` + ${data.ARTIFACTS[siteEv.treasureArtifactId]?.n || siteEv.treasureArtifactId}` : '';
+            $('choices').append(sceneCopy(`Warlord’s hoard: +${goldTotal} gold${bonusNote}, ${gearLabel}${artLabel}.`, 'site-treasure-copy'));
+            $('choices').append(button(`Claim treasure (+${goldTotal}g)`, () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'claim' }), false, 'site-event:claim'));
+          }
+        } else if (siteEv.kind === 'witch' && state.originalSpellLearning === true) {
+          const spellTitle = data.SPELLS[siteEv.spellId]?.n || 'spell';
+          $('choices').append(costButton(`Learn ${spellTitle}`, { gold: 200 }, () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'learn' }), state.resources.gold < 200, 'site-event:learn'));
+        }
+        $('choices').append(button('Decline encounter', () => act('EXPLORE_SITE_EVENT', { siteId: reachedSite.id, choice: 'decline' }), false, 'site-event:decline'));
+      }
+    }
+    if (state.adventure.pendingEncounter && !state.battle) {
+      const pCell = state.adventure.pendingEncounter.cell;
+      const pKey = Array.isArray(pCell) ? `${pCell[0]},${pCell[1]}` : '';
+      const pPack = (pKey ? state.adventure.encounterPacks?.[pKey] : null) || state.adventure.pendingEncounter.pack;
+      const pSummary = formatEncounterPackSummary(pPack, data).text;
+      if (pSummary) $('choices').append(sceneCopy(`Patrol forces: ${pSummary}`, 'encounter-pack-preview'));
+      $('choices').append(button('Fight the guard', () => { travelMotion = null; act('BEGIN_ENCOUNTER', {}); if (state.battle) { view = 'tactical'; render(); } }, false, 'begin-encounter', true));
+    }
     const preview = travelPreview ? ` Preview cost ${travelPreview.cost}. Confirm spends that cost once.` : '';
     const dwellingLine = atDwelling ? (state.dwelling && !state.dwelling.claimed ? ` The dwelling offers ${state.dwelling.count} ${data.CREATURES[state.dwelling.type].n}.` : ' A creature dwelling is here. Ask for an offer.') : '';
     const travelRule = geo.blocked.length
@@ -4418,14 +5926,22 @@ function adventure() {
     paintAdventureSiteLayer();
     const settlementDef = currentRegion?.settlement;
     if (settlementDef?.isHome) {
-      sceneStatus(campaignWorld?.title || 'Beyond the gates', 'Citadel of Haven. Leave town to explore the valley or enter your kingdom.', 'adventure-town');
+      sceneStatus(campaignWorld?.title || 'Beyond the gates', `${currentRegion?.realm ? `${currentRegion.realm} realm` : 'Home realm'} · Region ${currentRegion?.order || 1} of 12.`, 'adventure-town');
       $('selected').textContent = campaignWorld?.title || 'Adventure';
       $('choices').append(button('Leave town', () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); }, false, 'enter-adventure', true));
       $('choices').append(button('Enter Kingdom', () => { view = 'kingdom'; render(); }, false, 'enter-kingdom'));
     } else {
-      sceneStatus(settlementDef?.name || campaignWorld?.title || 'Regional Settlement', `You are at ${settlementDef?.name || 'the settlement'}. Leave to resume the realm journey.`, 'adventure-town');
+      sceneStatus(campaignWorld?.title || 'Regional Frontier', `${currentRegion?.realm ? `${currentRegion.realm} realm` : 'Frontier'} · Region ${currentRegion?.order || 1} of 12.`, 'adventure-town');
       $('selected').textContent = settlementDef?.name || campaignWorld?.title || 'Adventure';
       $('choices').append(button('Resume journey', () => { clip = 'walk'; travelPreview = null; travelMotion = null; act('ENTER_ADVENTURE', {}); }, false, 'enter-adventure', true));
+    }
+    if (state.adventure && !state.adventure.townResupplied && (!settlementDef?.hostile || state.adventure.capturedSettlements?.includes('town'))) {
+      $('choices').append(button('Resupply at settlement', () => act('RESUPPLY_TOWN', {}), false, 'resupply-town'));
+    }
+    if (state.originalSpellLearning === true && (!state.adventure || !settlementDef?.hostile || state.adventure.capturedSettlements?.includes('town'))) {
+      const spellOffer = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+      const spellTitle = spellOffer ? (data.SPELLS[spellOffer.spellId]?.n || spellOffer.spellId) : null;
+      $('choices').append(costButton(spellTitle ? `Learn ${spellTitle}` : 'Learn spell', { gold: 200 }, () => act('LEARN_SPELL', spellOffer ? { spellId: spellOffer.spellId } : {}), state.resources.gold < 200, 'adventure-learn-spell', false, spellTitle ? `Learn ${spellTitle} for 200 gold.` : 'Consult local spell teacher (200 gold).'));
     }
     const remaining = state.adventure ? state.adventure.moves : dailyMoves(state, data);
     const line = state.adventure
@@ -4472,14 +5988,19 @@ function heroSlotButton(slot) {
     img.dataset.gearIcon = icon.id;
     node.append(img);
   } else {
-    const preview = selectGearIcon(gearIcons.icons, slot, { kind: 'gear', slot, age: state.age, quality: 0 });
-    if (preview?.file) {
-      const art = document.createElement('img');
-      art.src = resolveAssetUrl(preview.file);
-      art.alt = '';
-      art.className = 'socket-ghost';
-      node.append(art);
-    } else node.append(glyph(slotMark(slot)));
+    const emptyIcon = gameIconElement(`slot-${slot}`, 'slot-placeholder-icon');
+    if (emptyIcon) {
+      node.append(emptyIcon);
+    } else {
+      const preview = selectGearIcon(gearIcons.icons, slot, { kind: 'gear', slot, age: state.age, quality: 0 });
+      if (preview?.file) {
+        const art = document.createElement('img');
+        art.src = resolveAssetUrl(preview.file);
+        art.alt = '';
+        art.className = 'socket-ghost';
+        node.append(art);
+      } else node.append(glyph(slotMark(slot)));
+    }
     const empty = document.createElement('span');
     empty.className = 'socket-empty';
     empty.setAttribute('aria-hidden', 'true');
@@ -4495,7 +6016,8 @@ function heroSlotButton(slot) {
 }
 function mountHeroChrome() {
   const host = $('scene-ui');
-  if (heroDetailTab === 'spells' && !selectedHeroSlot && state?.adventureWorldId && !classChoiceOpen()) {
+  const panelOpen = Boolean($('panel')?.classList?.contains('open'));
+  if (heroDetailTab === 'spells' && panelOpen && !selectedHeroSlot && state?.adventureWorldId && !classChoiceOpen()) {
     host.hidden = true;
     host.className = '';
     host.replaceChildren();
@@ -4535,7 +6057,7 @@ function mountHeroChrome() {
         img.alt = '';
         if (!reviewedPortrait) img.className = 'portrait-body-crop';
         node.append(img);
-      } else node.append(glyph(navGlyphs.hero));
+      } else node.append(gameIconElement('nav-hero') || glyph(navGlyphs.hero));
       const label = document.createElement('span');
       label.className = 'portrait-choice-label';
       label.setAttribute('aria-hidden', 'true');
@@ -4544,7 +6066,55 @@ function mountHeroChrome() {
       left.append(node);
     }
     const valleyLabel = valleyEntered ? 'Return to the kingdom' : 'Enter the valley';
-    right.append(button(valleyLabel, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'scene-enter-valley'));
+    const cls = data.CLASSES[classId];
+    const spell = data.SPELLS[cls.spell];
+    const statLabels = { atk: 'Attack', def: 'Defense', pow: 'Power', kno: 'Knowledge' };
+    const topGrowth = Object.entries(cls.g || {})
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([k]) => statLabels[k])
+      .join(' & ');
+    const armyPreview = (state.army || []).map(stack => {
+      const unitName = stack.kind === 'role'
+        ? (data.ROLES[stack.type]?.names?.[stack.age] || stack.type)
+        : (data.CREATURES[stack.type]?.n || stack.type);
+      return `${stack.count} ${unitName}`;
+    }).join(' · ');
+    const previewCard = document.createElement('section');
+    previewCard.className = 'class-preview-card';
+    previewCard.setAttribute('aria-label', `${cls.n} class preview`);
+    const previewTitle = document.createElement('h3');
+    previewTitle.textContent = cls.n;
+    const previewDesc = document.createElement('p');
+    previewDesc.className = 'class-archetype-desc';
+    previewDesc.textContent = `${cls.d} Focus: ${topGrowth}.`;
+    const previewStats = document.createElement('p');
+    previewStats.className = 'class-preview-meta';
+    previewStats.textContent = `Stats: ATK ${cls.start.atk} · DEF ${cls.start.def} · PWR ${cls.start.pow} · KNO ${cls.start.kno}`;
+    const previewGrowth = document.createElement('p');
+    previewGrowth.className = 'class-preview-meta';
+    previewGrowth.textContent = `Growth: ATK ${Math.round((cls.g?.atk || 0) * 100)}% · DEF ${Math.round((cls.g?.def || 0) * 100)}% · PWR ${Math.round((cls.g?.pow || 0) * 100)}% · KNO ${Math.round((cls.g?.kno || 0) * 100)}%`;
+    const previewSpell = document.createElement('p');
+    previewSpell.className = 'class-preview-meta';
+    previewSpell.textContent = `Specialty: ${spell ? `${spell.n} (Lv ${spell.lv}, ${spell.mana} MP · ${spell.d})` : 'None'}`;
+    const previewArmy = document.createElement('p');
+    previewArmy.className = 'class-preview-meta';
+    previewArmy.textContent = `Starting Army: ${armyPreview || 'None'}`;
+    const spellModeToggle = button(
+      state.originalSpellLearning ? 'Original spell learning: On' : 'Original spell learning: Off',
+      () => act('SET_ORIGINAL_SPELL_LEARNING', { enabled: !state.originalSpellLearning }),
+      false,
+      'scene-original-spell-learning',
+    );
+    spellModeToggle.setAttribute('aria-pressed', String(Boolean(state.originalSpellLearning)));
+    spellModeToggle.title = state.originalSpellLearning
+      ? 'Start with your class specialty + Magic Arrow; learn new spells for 200g at settlements, shrines, or teachers.'
+      : 'Standard Reborn: all 4 Wisdom-unlocked spell tiers are available in battle.';
+    previewCard.append(previewTitle, previewDesc, previewStats, previewGrowth, previewSpell, previewArmy, spellModeToggle);
+    right.append(previewCard);
+    const enterBtn = button(valleyLabel, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'scene-enter-valley');
+    enterBtn.classList.add('class-enter-cta');
+    right.append(enterBtn);
   } else if (inventoryMode) {
     inventorySlots = document.createElement('div');
     inventorySlots.className = 'hero-inventory-slots';
@@ -4560,9 +6130,28 @@ function mountHeroChrome() {
     GEAR_SLOTS.slice(3).forEach(slot => right.append(heroSlotButton(slot)));
   }
   const stats = heroStats(state, data);
-  heroNote.dataset.mobileSummary = `${data.CLASSES[classId].n} · Lv ${state.hero.level}\nATK ${stats.atk} · DEF ${stats.def} · PWR ${stats.pow} · KNO ${stats.kno}\nMP ${state.hero.mana}/${manaMax(state, data)} · XP ${state.hero.xp} · ${state.hero.points} pts`;
+  const xpNeeded = state.hero.level * 140;
+  const xpRatio = Math.min(1, Math.max(0, state.hero.xp / xpNeeded));
+  heroNote.dataset.mobileSummary = `${data.CLASSES[classId].n} · Lv ${state.hero.level}\nATK ${stats.atk} · DEF ${stats.def} · PWR ${stats.pow} · KNO ${stats.kno}\nMP ${state.hero.mana}/${manaMax(state, data)} · XP ${state.hero.xp}/${xpNeeded} · ${state.hero.points} pts`;
   mid.append(sceneCopy(`ATK ${stats.atk} · DEF ${stats.def} · PWR ${stats.pow} · KNO ${stats.kno}`, 'stat'));
-  mid.append(sceneCopy(`Mana ${state.hero.mana}/${manaMax(state, data)} · XP ${state.hero.xp} · ${state.hero.points} points`, 'progress'));
+  mid.append(sceneCopy(`Mana ${state.hero.mana}/${manaMax(state, data)} · XP ${state.hero.xp}/${xpNeeded} · ${state.hero.points} points`, 'progress'));
+  const xpWrap = document.createElement('div');
+  xpWrap.className = 'hero-xp-meter';
+  xpWrap.setAttribute('role', 'progressbar');
+  xpWrap.setAttribute('aria-label', `Hero experience: ${state.hero.xp} of ${xpNeeded} to level ${state.hero.level + 1}`);
+  xpWrap.setAttribute('aria-valuemin', '0');
+  xpWrap.setAttribute('aria-valuemax', String(xpNeeded));
+  xpWrap.setAttribute('aria-valuenow', String(state.hero.xp));
+  const xpLabel = document.createElement('span');
+  xpLabel.className = 'hero-xp-label';
+  xpLabel.textContent = `Lv ${state.hero.level} XP · ${state.hero.xp}/${xpNeeded}`;
+  const xpTrack = document.createElement('span');
+  xpTrack.className = 'hero-bar hero-bar-xp';
+  const xpFill = document.createElement('i');
+  xpFill.style.width = `${Math.round(xpRatio * 100)}%`;
+  xpTrack.append(xpFill);
+  xpWrap.append(xpLabel, xpTrack);
+  mid.append(xpWrap);
   if (inventoryMode) {
     const back = button('', () => {
       heroDetailTab = 'skills';
@@ -4573,17 +6162,18 @@ function mountHeroChrome() {
     back.classList.add('hero-inventory-back');
     back.setAttribute('aria-label', 'Back to Hero details');
     back.title = 'Back to Hero details';
-    back.append(glyph(headerGlyphs.back));
+    back.append(gameIconElement('ui-back') || glyph(headerGlyphs.back));
     host.replaceChildren(inventorySlots, mid, back, buildHeroInventoryPanel());
   }
   else host.replaceChildren(left, mid, right);
 }
 function paintHero() {
   const world = $('world');
+  const stageField = $('stage-field');
+  const panelOpen = Boolean($('panel')?.classList?.contains('open'));
   const campaignWorld = adventureWorlds.find(entry => entry.id === state?.adventureWorldId);
   const terrainFile = campaignMapImage(campaignWorld);
-  if (heroDetailTab === 'spells' && !selectedHeroSlot && terrainFile && !classChoiceOpen()) {
-    const stageField = $('stage-field');
+  if (heroDetailTab === 'spells' && panelOpen && !selectedHeroSlot && terrainFile && !classChoiceOpen()) {
     stageField.classList.add('hero-spellbook-context');
     stageField.style.setProperty('--spellbook-world-image', `url("${new URL(resolveAssetUrl(terrainFile), document.baseURI).href}")`);
     $('terrain').alt = `${campaignWorld.title} campaign world behind the Spellbook`;
@@ -4595,11 +6185,19 @@ function paintHero() {
     world.setAttribute('pointer-events', 'none');
     return;
   }
+  stageField?.classList?.remove('hero-spellbook-context');
+  stageField?.style?.removeProperty('--spellbook-world-image');
+  world.removeAttribute('pointer-events');
+  delete world.dataset.heroContext;
+  delete world.dataset.adventureWorldId;
+  delete world.dataset.adventureTerrainFile;
   drawHeroRoom(world, element, {
     state, data, slotName,
     cssScale: frameFit.fit.scale || 1,
     portraitCard, pendingPortrait,
     inventoryMode: heroDetailTab === 'inventory' && !classChoiceOpen(),
+    panelOpen: panelOpen && !classChoiceOpen(),
+    classOpen: classChoiceOpen(),
   });
 }
 function itemTitle(item) {
@@ -4736,7 +6334,10 @@ function buildHeroInventoryPanel() {
 function hero() {
   clearWorld();
   const stats = heroStats(state, data);
-  $('selected').textContent = data.CLASSES[state.hero.class].n;
+  const heroTitleName = state.hero?.name && state.hero.name !== 'Commander'
+    ? `${state.hero.name} · ${data.CLASSES[state.hero.class].n}`
+    : data.CLASSES[state.hero.class].n;
+  $('selected').textContent = heroTitleName;
   paintHero();
   mountHeroChrome();
   if (selectedHeroSlot && !classChoiceOpen()) {
@@ -4757,17 +6358,57 @@ function hero() {
     const ids = Object.keys(data.CLASSES);
     choiceHeading('Class');
     for (const id of ids) $('choices').append(button(data.CLASSES[id].n, () => act('SET_CLASS', { class: id }), false, `class:${id}`));
+    choiceHeading('Spell rules');
+    const spellToggle = button(
+      state.originalSpellLearning ? 'Original spell learning: On' : 'Original spell learning: Off',
+      () => act('SET_ORIGINAL_SPELL_LEARNING', { enabled: !state.originalSpellLearning }),
+      false,
+      'toggle-original-spell-learning',
+    );
+    spellToggle.setAttribute('aria-pressed', String(Boolean(state.originalSpellLearning)));
+    $('choices').append(spellToggle);
+    $('choices').append(sceneCopy(
+      state.originalSpellLearning
+        ? 'Original mode: start with class specialty + Magic Arrow; learn new spells for 200 gold at friendly settlements, shrines, or teachers.'
+        : 'Standard Reborn: all 4 Wisdom-unlocked spell tiers are ready in battle.',
+      'spell-learning-mode-note',
+    ));
     const valleyLabel = valleyEntered ? 'Return to the kingdom' : 'Enter the valley';
-    $('choices').append(button(valleyLabel, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'enter-valley'));
+    const enterCta = button(valleyLabel, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'enter-valley');
+    enterCta.classList.add('class-enter-cta');
+    $('choices').append(enterCta);
   }
   const offer = state.hero.offers.find(item => !item.chosen && !item.declined);
   if (!classOpen) {
+    const xpNeeded = state.hero.level * 140;
+    const xpRatio = Math.min(1, Math.max(0, state.hero.xp / xpNeeded));
+    const xpInspector = document.createElement('div');
+    xpInspector.className = 'hero-inspector-xp';
+    xpInspector.setAttribute('role', 'progressbar');
+    xpInspector.setAttribute('aria-label', `Hero experience: ${state.hero.xp} of ${xpNeeded} to level ${state.hero.level + 1}`);
+    xpInspector.setAttribute('aria-valuemin', '0');
+    xpInspector.setAttribute('aria-valuemax', String(xpNeeded));
+    xpInspector.setAttribute('aria-valuenow', String(state.hero.xp));
+    const xpHead = document.createElement('div');
+    xpHead.className = 'hero-inspector-xp-head';
+    const xpLevel = document.createElement('strong');
+    xpLevel.textContent = `Level ${state.hero.level}`;
+    const xpValue = document.createElement('span');
+    xpValue.textContent = `${state.hero.xp} / ${xpNeeded} XP`;
+    xpHead.append(xpLevel, xpValue);
+    const xpTrack = document.createElement('span');
+    xpTrack.className = 'hero-bar hero-bar-xp';
+    const xpFill = document.createElement('i');
+    xpFill.style.width = `${Math.round(xpRatio * 100)}%`;
+    xpTrack.append(xpFill);
+    xpInspector.append(xpHead, xpTrack);
+    $('choices').append(xpInspector);
     const tabs = document.createElement('div');
     tabs.className = 'hero-detail-tabs';
     tabs.setAttribute('role', 'group');
     tabs.setAttribute('aria-label', 'Hero details');
     for (const [id, label] of [['skills', 'Skill tree'], ['spells', 'Spellbook'], ['inventory', 'Inventory']]) {
-      const node = button(label, () => { heroDetailTab = id; setPanel(id !== 'inventory'); render(); }, false, `hero-tab:${id}`);
+      const node = button(label, () => { heroDetailTab = id; setPanel(id !== 'inventory', { keepInventoryTab: id === 'inventory' }); render(); }, false, `hero-tab:${id}`);
       node.classList.add('hero-detail-tab');
       node.setAttribute('aria-pressed', String(heroDetailTab === id));
       tabs.append(node);
@@ -4849,10 +6490,35 @@ function hero() {
       detail.append(detailTitle, detailCopy);
       $('choices').append(detail);
       if (offer) $('choices').append(button('Decline skill offer', () => act('DECLINE_SKILL', {}), false, 'decline-skill'));
+      choiceHeading('Commander identity');
+      const nameRow = document.createElement('div');
+      nameRow.className = 'commander-name-row';
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 32;
+      nameInput.value = state.hero?.name || 'Commander';
+      nameInput.setAttribute('aria-label', 'Commander name');
+      nameInput.dataset.choice = 'hero-name-input';
+      const saveNameBtn = button('Save name', () => act('SET_HERO_NAME', { name: nameInput.value }), false, 'hero-name-save');
+      nameRow.append(nameInput, saveNameBtn);
+      $('choices').append(nameRow);
+      const bannerRow = document.createElement('div');
+      bannerRow.className = 'commander-banner-row';
+      bannerRow.setAttribute('role', 'group');
+      bannerRow.setAttribute('aria-label', 'Commander banner');
+      for (const banner of HERO_BANNERS) {
+        const label = banner.replace(/^crest-/, '');
+        const bBtn = button(label[0].toUpperCase() + label.slice(1), () => act('SET_HERO_BANNER', { banner }), false, `hero-banner:${banner}`);
+        bBtn.setAttribute('aria-pressed', String((state.hero?.banner || 'crest-sun') === banner));
+        bannerRow.append(bBtn);
+      }
+      $('choices').append(bannerRow);
     } else {
       const wisdom = state.hero.skills.wisdom || 0;
       const currentMana = state.hero.mana;
       const maximumMana = manaMax(state, data);
+      const spellLearnMode = state.originalSpellLearning === true;
+      const learnedSpells = spellLearnMode && Array.isArray(state.hero.spells) ? new Set(state.hero.spells) : null;
       choiceHeading('Spellbook · Mana ' + currentMana + '/' + maximumMana);
       const spellHeading = $('choices').lastElementChild;
       spellHeading.classList.add('spellbook-heading');
@@ -4864,8 +6530,9 @@ function hero() {
       spells.dataset.spellFeedback = 'empty';
       for (const [id, spell] of Object.entries(data.SPELLS)) {
         const eligible = spell.lv <= 1 + wisdom;
+        const learned = !learnedSpells || learnedSpells.has(id);
         const hasMana = currentMana >= spell.mana;
-        const feedbackState = !eligible ? 'locked' : hasMana ? 'available' : 'low-mana';
+        const feedbackState = !eligible ? 'locked' : !learned ? 'unlearned' : hasMana ? 'available' : 'low-mana';
         const manaCopy = 'Mana ' + currentMana + '/' + maximumMana + '; spell cost ' + spell.mana;
         const effect = spellEffect(id, stats.pow);
         const node = button('', () => {
@@ -4875,23 +6542,28 @@ function hero() {
           spellHeading.dataset.spellFeedback = feedbackState;
           const availability = !eligible
             ? 'Locked · Requires Wisdom ' + (spell.lv - 1)
-            : hasMana ? 'Available in battle' : 'Unlocked · Not enough mana';
+            : !learned
+              ? 'Not yet learned · Learn at a settlement, shrine, or teacher (200g)'
+              : hasMana ? 'Available in battle' : 'Unlocked · Not enough mana';
           spellHeading.textContent = spell.n + ' · ' + availability + ' · ' + manaCopy + ' · ' + spell.d + (effect == null ? '' : ' · Effect ' + effect);
         }, false, 'spell:' + id);
         node.dataset.spellState = feedbackState;
-        if (!eligible) node.setAttribute('aria-disabled', 'true');
+        if (!eligible || !learned) node.setAttribute('aria-disabled', 'true');
         node.classList.add('sigil');
         const availability = !eligible
           ? 'Locked until Wisdom ' + (spell.lv - 1) + '.'
-          : hasMana ? 'Unlocked and mana is sufficient.' : 'Unlocked but current mana is insufficient.';
+          : !learned
+            ? 'Not yet learned in Original spell learning mode.'
+            : hasMana ? 'Unlocked and mana is sufficient.' : 'Unlocked but current mana is insufficient.';
         node.setAttribute('aria-label', spell.n + '. ' + spell.d + ' ' + availability + ' Current mana ' + currentMana + ' of ' + maximumMana + '; spell cost ' + spell.mana + '.');
         const img = document.createElement('img');
         img.src = resolveAssetUrl(`assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-${id}.png`);
         img.alt = '';
-        const stateBadge = !eligible || !hasMana ? document.createElement('span') : null;
+        const stateBadge = !eligible || !learned || !hasMana ? document.createElement('span') : null;
         if (stateBadge) {
           stateBadge.className = 'sigil-lock-badge';
           stateBadge.textContent = eligible ? 'LOW MP' : 'WIS ' + (spell.lv - 1);
+          if (eligible && !learned) stateBadge.textContent = 'UNLEARNED';
         }
         const rank = document.createElement('span');
         rank.className = 'sigil-rank';
@@ -4903,6 +6575,11 @@ function hero() {
         spells.append(node);
       }
       $('choices').append(spells);
+      if (spellLearnMode && (!state.adventure || state.adventure.atTown)) {
+        const offerSpell = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+        const offerName = offerSpell ? (data.SPELLS[offerSpell.spellId]?.n || offerSpell.spellId) : null;
+        $('choices').append(costButton(offerName ? `Learn ${offerName}` : 'Learn spell', { gold: 200 }, () => act('LEARN_SPELL', offerSpell ? { spellId: offerSpell.spellId } : {}), state.resources.gold < 200, 'hero-learn-spell', false, offerName ? `Learn ${offerName} for 200 gold.` : 'Consult the town spell teacher (200 gold).'));
+      }
     }
   }
   const equipped = GEAR_SLOTS.map(slot => `${slotName[slot]}: ${itemTitle(state.hero.equip[slot])}`).join('; ');
@@ -5014,6 +6691,12 @@ function paintArmy() {
       image.alt = '';
       image.draggable = false;
       image.dataset.musterPlate = `${reviewAge}-${role}`;
+      const metrics = showcaseSpriteMetrics(role, plate, `${reviewAge}-${role}`);
+      image.style.setProperty('--showcase-img-h', `${metrics.boxHeight.toFixed(1)}px`);
+      image.style.setProperty('--showcase-scale', String(Number(metrics.scale.toFixed(3))));
+      image.style.setProperty('--showcase-foot-y', `${metrics.footShiftY.toFixed(1)}px`);
+      image.dataset.showcaseRole = role;
+      image.dataset.visibleHeight = String(Math.round(metrics.visibleHeight));
       model.append(image);
     }
     const name = document.createElement('span');
@@ -5079,7 +6762,7 @@ function paintArmy() {
   const ageLabel = document.createElement('p');
   ageLabel.className = 'army-recruitment-kicker';
   const recruitCue = state.tutorial?.step === 4 && !state.tutorial.skipped ? cue().trim() : '';
-  ageLabel.textContent = recruitCue || `Recruitment · ${data.AGES[reviewAge].n}`;
+  ageLabel.textContent = recruitCue || `Available to recruit · ${data.AGES[reviewAge].n}`;
   if (recruitCue) ageLabel.dataset.tutorialCue = 'recruit';
   const capacity = armyRosterCapacity(state.army.length, 2 + levelOf('barracks'));
   const rosterShelf = document.createElement('section');
@@ -5153,9 +6836,10 @@ function paintArmy() {
   const subject = codexSelected
     ? { kind: 'creature', type: selectedCodexCreature, age: state.age, rank: 0, xp: 0, count: Math.max(1, ownedCodexCount) }
     : armyCatalogOpen ? { kind: 'role', type: selectedRecruitRole, age: reviewAge, rank: 0, xp: 0, count: 5 } : selectedStack;
-  const existingRecruitmentStack = subject?.kind === 'role'
-    ? state.army.find(stack => stack.kind === 'role' && stack.type === subject.type && stack.age === subject.age)
-    : null;
+  const existingRecruitmentMatches = subject?.kind === 'role'
+    ? state.army.filter(stack => stack.kind === 'role' && stack.type === subject.type && stack.age === subject.age && (stack.rank || 0) === 0)
+    : [];
+  const existingRecruitmentStack = existingRecruitmentMatches[0] || null;
   if (subject) {
     const stats = unitStats(subject, data);
     const heading = document.createElement('h2');
@@ -5165,8 +6849,9 @@ function paintArmy() {
     identity.textContent = codexSelected
       ? `Tier ${data.CREATURES[subject.type].t} · ${codexAvailable ? `Available at a ${data.AGES[state.age].n} dwelling` : `Unlocks in ${data.AGES[unlockAge].n}`} · ${ownedCodexCount ? `Army ×${ownedCodexCount}` : 'Not recruited'}`
       : armyCatalogOpen
-        ? `${data.AGES[reviewAge].n} · ${existingRecruitmentStack ? `Reinforce ${data.ROLES[subject.type].names[subject.age]}` : 'Recruit five'}`
+        ? `${data.AGES[reviewAge].n} · ${existingRecruitmentStack ? `Reinforce ${data.ROLES[subject.type].names[subject.age]} or start new` : 'Recruit 5'}`
         : `${subject.count} troops · Rank ${subject.rank} · ${subject.xp} XP`;
+    if (subject.id) identity.dataset.stackId = subject.id;
     const values = document.createElement('dl');
     for (const [name, value] of [['Attack', stats.atk], ['Defense', stats.def], ['Damage', `${stats.dmin}–${stats.dmax}`], ['Health', stats.hp], ['Speed', stats.spd], ['Movement', stats.fly ? 'Flying' : 'Ground']]) {
       const metric = document.createElement('div');
@@ -5180,15 +6865,79 @@ function paintArmy() {
     }
     detail.append(heading, identity);
     if (subject.kind === 'role' && subject.age === state.age) {
-      const payment = recruitCost(data, subject.type, state.age);
-      const full = state.army.length >= 2 + levelOf('barracks') && !state.army.some(stack => stack.kind === 'role' && stack.type === subject.type && stack.age === state.age);
-      const affordable = Object.entries(payment).every(([key, amount]) => state.resources[key] >= amount);
-      const reason = levelOf('barracks') < 1 ? 'Build a Barracks in your Kingdom.' : full ? 'Upgrade the Barracks for more formation slots.' : !affordable ? 'Not enough resources.' : '';
-      const recruit = costButton(existingRecruitmentStack ? 'Reinforce +5' : 'Recruit 5', payment, () => act('RECRUIT', { role: subject.type }), Boolean(reason), `muster-recruit:${subject.type}`, false, reason);
-      detail.append(recruit);
-      if (reason) detail.append(sceneCopy(reason, 'recruit-reason'));
-      detail.append(values);
+      if (armyCatalogOpen) {
+        const payment = recruitCost(data, subject.type, state.age);
+        const hasCapacity = state.army.length < 2 + levelOf('barracks');
+        const noBarracks = levelOf('barracks') < 1;
+        const unitLabel = data.ROLES[subject.type].names[state.age];
+        for (const match of existingRecruitmentMatches) {
+          const reinforceBtn = costButton(
+            `Reinforce ${unitLabel} ×${match.count} → ${match.count + 5}`,
+            payment,
+            () => act('RECRUIT', { role: subject.type, mode: 'reinforce', stackId: match.id }),
+            noBarracks,
+            `muster-recruit-reinforce:${subject.type}:${match.id}`,
+            false,
+            noBarracks ? 'Build a Barracks in your Kingdom.' : '',
+            '',
+            { getPayment: () => recruitCost(data, subject.type, state.age), getStaticBlock: () => levelOf('barracks') < 1 ? 'Build a Barracks in your Kingdom.' : '', baseDetail: `Reinforce ${unitLabel} from ${match.count} to ${match.count + 5}.` }
+          );
+          detail.append(reinforceBtn);
+        }
+        if (hasCapacity || existingRecruitmentMatches.length === 0) {
+          const newReason = levelOf('barracks') < 1 ? 'Build a Barracks in your Kingdom.' : state.army.length >= 2 + levelOf('barracks') ? 'Upgrade the Barracks for more formation slots.' : '';
+          const newLabel = existingRecruitmentMatches.length > 0 ? 'New formation ×5' : 'Recruit 5';
+          const recruit = costButton(
+            newLabel,
+            payment,
+            () => act('RECRUIT', { role: subject.type, mode: 'new' }),
+            Boolean(newReason),
+            `muster-recruit:${subject.type}`,
+            false,
+            newReason,
+            '',
+            { getPayment: () => recruitCost(data, subject.type, state.age), getStaticBlock: () => levelOf('barracks') < 1 ? 'Build a Barracks in your Kingdom.' : state.army.length >= 2 + levelOf('barracks') ? 'Upgrade the Barracks for more formation slots.' : '', baseDetail: `Recruit a new formation of 5 ${unitLabel}.` }
+          );
+          detail.append(recruit);
+          if (newReason) detail.append(sceneCopy(newReason, 'recruit-reason'));
+        } else {
+          detail.append(sceneCopy('Barracks formation slots full for a new formation; reinforce an existing rank-0 match or upgrade Barracks.', 'recruit-reason'));
+        }
+      }
     }
+    if (!armyCatalogOpen && !codexSelected && subject.id) {
+      const reinforceCost = stackReinforceCost(data, subject);
+      const reinforceUnitName = subject.kind === 'role'
+        ? (data.ROLES[subject.type]?.names?.[subject.age] || stackTitle(subject, data))
+        : (data.CREATURES[subject.type]?.n || stackTitle(subject, data));
+      const reinforceBtn = costButton(
+        `+5 ${reinforceUnitName}`,
+        reinforceCost,
+        () => act('REINFORCE_STACK', { stackId: subject.id }),
+        false,
+        `muster-reinforce-stack:${subject.id}`,
+        false,
+        `Add 5 troops to ${stackTitle(subject, data)}.`,
+        '',
+        { getPayment: () => stackReinforceCost(data, subject), getStaticBlock: () => '', baseDetail: `Add 5 troops to ${stackTitle(subject, data)}.` }
+      );
+      const sessionLock = (state.battle || state.defense) ? 'Cannot disband while a battle or defense session is active.' : '';
+      const disbandBtn = button('Disband', async () => {
+        if (state.battle || state.defense) { say('Cannot disband while a battle or defense session is active.'); return; }
+        const ok = await confirmInGame(
+          'Disband formation?',
+          `${stackTitle(subject, data)} · ${subject.count} troops · Rank ${subject.rank} · ${subject.xp} XP. Disbanding permanently removes this formation from your army.`,
+          'Disband',
+          'Keep'
+        );
+        if (ok) act('DISBAND_STACK', { stackId: subject.id, confirm: true });
+      }, Boolean(sessionLock), `muster-disband:${subject.id}`, false, sessionLock);
+      const actions = document.createElement('div');
+      actions.className = 'roster-actions';
+      actions.append(reinforceBtn, disbandBtn);
+      detail.append(actions);
+    }
+    detail.append(values);
   } else detail.append(sceneCopy('Your army is empty. Build a Barracks and recruit a formation.', 'empty-army'));
   board.replaceChildren(showcase, rosterShelf, codex, detail);
   const focusCard = roster.querySelector('.board-card[data-roster-focus="true"]');
@@ -5204,23 +6953,81 @@ function army() {
   $('selected').textContent = 'Army';
   paintArmy();
   const capacity = 2 + levelOf('barracks');
+  choiceHeading(`Your army · ${state.army.length}/${capacity}`);
+  if (!state.army.length) {
+    $('choices').append(sceneCopy('No formations fielded yet.', 'army-roster-empty'));
+  }
   for (const stack of state.army) {
     const label = stackTitle(stack, data);
     $('choices').append(button(label, () => {
+      selectedArmyId = stack.id;
+      armyCatalogOpen = false;
+      selectedCodexCreature = '';
       const stats = unitStats(stack, data);
-      say(`${label}. Count ${stack.count}. Rank ${stack.rank}. XP ${stack.xp}. Attack ${stats.atk}, defense ${stats.def}, damage ${stats.dmin}-${stats.dmax}, HP ${stats.hp}, speed ${stats.spd}${stats.fly ? ', flies' : ''}.`);
+      say(`${label} (${stack.id}). Count ${stack.count}. Rank ${stack.rank}. XP ${stack.xp}. Attack ${stats.atk}, defense ${stats.def}, damage ${stats.dmin}-${stats.dmax}, HP ${stats.hp}, speed ${stats.spd}${stats.fly ? ', flies' : ''}.`);
+      render();
     }, false, `stack:${stack.id}`));
+    const reinforcePayment = stackReinforceCost(data, stack);
+    $('choices').append(costButton(
+      `+5 ${label}`,
+      reinforcePayment,
+      () => act('REINFORCE_STACK', { stackId: stack.id }),
+      false,
+      `reinforce-stack:${stack.id}`,
+      false,
+      `Reinforce ${label} (${stack.id}) by +5.`,
+      '',
+      { getPayment: () => stackReinforceCost(data, stack), getStaticBlock: () => '', baseDetail: `Reinforce ${label} (${stack.id}) by +5.` }
+    ));
+    const sessionLock = (state.battle || state.defense) ? 'Cannot disband while a battle or defense session is active.' : '';
+    $('choices').append(button(`Disband ${label}`, async () => {
+      if (state.battle || state.defense) { say('Cannot disband while a battle or defense session is active.'); return; }
+      const ok = await confirmInGame(
+        'Disband formation?',
+        `ID ${stack.id} · ${label} · ${stack.count} troops · Rank ${stack.rank} · ${stack.xp} XP. Disbanding permanently removes this formation.`,
+        'Disband',
+        'Keep'
+      );
+      if (ok) act('DISBAND_STACK', { stackId: stack.id, confirm: true });
+    }, Boolean(sessionLock), `disband-stack:${stack.id}`, false, sessionLock));
   }
+  choiceHeading(`Available to recruit · ${data.AGES[state.age].n}`);
   for (const role of Object.keys(data.ROLES)) {
-    const existingRecruitmentStack = state.army.some(stack => stack.kind === 'role' && stack.type === role && stack.age === state.age);
+    const rankZeroMatches = state.army.filter(stack => stack.kind === 'role' && stack.type === role && stack.age === state.age && (stack.rank || 0) === 0);
     const payment = recruitCost(data, role, state.age);
-    const short = Object.entries(payment).filter(([key, amount]) => state.resources[key] < amount).map(([key, amount]) => `${Math.ceil(amount - state.resources[key])} ${key}`);
     const noBarracks = levelOf('barracks') < 1;
-    const full = state.army.length >= capacity && !state.army.some(stack => stack.kind === 'role' && stack.type === role && stack.age === state.age);
-    const reason = noBarracks ? 'Barracks required.' : full ? 'Roster is full.' : short.length ? `Need ${short.join(', ')}.` : '';
-    const actionLabel = existingRecruitmentStack ? `Reinforce +5 ${data.ROLES[role].n}` : `Recruit 5 ${data.ROLES[role].n}`;
-    $('choices').append(costButton(actionLabel, payment, () => act('RECRUIT', { role }), noBarracks || full || short.length > 0, `recruit:${role}`, false, reason));
+    const hasCapacity = state.army.length < capacity;
+    const unitName = data.ROLES[role].names[state.age];
+    for (const match of rankZeroMatches) {
+      $('choices').append(costButton(
+        `Reinforce ${unitName} ×${match.count} → ${match.count + 5}`,
+        payment,
+        () => act('RECRUIT', { role, mode: 'reinforce', stackId: match.id }),
+        noBarracks,
+        `recruit-reinforce:${role}:${match.id}`,
+        false,
+        noBarracks ? 'Barracks required.' : '',
+        '',
+        { getPayment: () => recruitCost(data, role, state.age), getStaticBlock: () => levelOf('barracks') < 1 ? 'Barracks required.' : '', baseDetail: `Reinforce ${unitName} (${match.id}) from ${match.count} to ${match.count + 5}.` }
+      ));
+    }
+    if (hasCapacity || rankZeroMatches.length === 0) {
+      const newReason = levelOf('barracks') < 1 ? 'Barracks required.' : state.army.length >= capacity ? 'Roster is full.' : '';
+      const actionLabel = rankZeroMatches.length > 0 ? `New formation ×5 ${unitName}` : `Recruit 5 ${unitName}`;
+      $('choices').append(costButton(
+        actionLabel,
+        payment,
+        () => act('RECRUIT', { role, mode: 'new' }),
+        Boolean(newReason),
+        `recruit:${role}`,
+        false,
+        newReason,
+        '',
+        { getPayment: () => recruitCost(data, role, state.age), getStaticBlock: () => levelOf('barracks') < 1 ? 'Barracks required.' : state.army.length >= 2 + levelOf('barracks') ? 'Roster is full.' : '', baseDetail: `Recruit a new formation of 5 ${unitName}.` }
+      ));
+    }
   }
+  choiceHeading('Creature Codex');
   for (const [type, creature] of Object.entries(data.CREATURES)) {
     $('choices').append(button(creature.n, () => {
       selectedCodexCreature = type;
@@ -5338,17 +7145,22 @@ function mountForgeChrome(offer, offerError) {
       img.dataset.gearAge = String(item.age);
       node.append(img);
     } else {
-      const preview = selectGearIcon(gearIcons.icons, slot, { kind: 'gear', slot, age: state.age, quality: 0 });
-      if (preview?.file) {
-        const img = document.createElement('img');
-        img.src = resolveAssetUrl(preview.file);
-        img.setAttribute('href', resolveAssetUrl(preview.file));
-        img.alt = '';
-        img.className = 'slot-preview-art';
-        img.dataset.slotPreview = slot;
-        node.append(img);
+      const emptyIcon = gameIconElement(`slot-${slot}`, 'slot-placeholder-icon');
+      if (emptyIcon) {
+        node.append(emptyIcon);
       } else {
-        node.append(glyph(slotMark(slot)));
+        const preview = selectGearIcon(gearIcons.icons, slot, { kind: 'gear', slot, age: state.age, quality: 0 });
+        if (preview?.file) {
+          const img = document.createElement('img');
+          img.src = resolveAssetUrl(preview.file);
+          img.setAttribute('href', resolveAssetUrl(preview.file));
+          img.alt = '';
+          img.className = 'slot-preview-art';
+          img.dataset.slotPreview = slot;
+          node.append(img);
+        } else {
+          node.append(glyph(slotMark(slot)));
+        }
       }
     }
     node.setAttribute('aria-label', `${slotName[slot]}: ${item ? itemTitle(item) : 'Empty'}`);
@@ -5507,7 +7319,11 @@ function forge() {
         const short = Object.entries(tier.cost).filter(([key, amount]) => state.resources[key] < amount).map(([key, amount]) => `${Math.ceil(amount - state.resources[key])} ${key}`);
         const detail = locked ? `Requires Armory level ${requiredArmory}.` : short.length ? `Need ${short.join(', ')}.` : `${bonusText({ kind: 'gear', slot: forgeSlot, age: state.age, quality: qualityIndex })}. The new item goes into your inventory.`;
         const choiceId = qualityIndex === offer.quality ? 'forge-confirm' : `forge-quality:${qualityIndex}`;
-        const choice = costButton(`Craft · ${tierName}`, tier.cost, () => previewAction('FORGE', { slot: forgeSlot, quality: qualityIndex }, `Craft ${named} · ${tierName}`, tier.cost, `${bonusText({ kind: 'gear', slot: forgeSlot, age: state.age, quality: qualityIndex })}. The new item goes into your inventory.`, choiceId), locked || short.length > 0, choiceId, false, detail);
+        const choice = costButton(`Craft · ${tierName}`, tier.cost, () => previewAction('FORGE', { slot: forgeSlot, quality: qualityIndex }, `Craft ${named} · ${tierName}`, tier.cost, `${bonusText({ kind: 'gear', slot: forgeSlot, age: state.age, quality: qualityIndex })}. The new item goes into your inventory.`, choiceId), locked || short.length > 0, choiceId, false, detail, '', {
+          getPayment: () => forgeOffer(state.age, Math.max(levelOf('armory'), requiredArmory), qualityIndex).cost,
+          getStaticBlock: () => levelOf('armory') < requiredArmory ? `Requires Armory level ${requiredArmory}.` : '',
+          baseDetail: `${bonusText({ kind: 'gear', slot: forgeSlot, age: state.age, quality: qualityIndex })}. The new item goes into your inventory.`,
+        });
         choice.dataset.forgeQuality = String(qualityIndex);
         choice.dataset.requiredArmory = String(requiredArmory);
         if (qualityIndex === offer.quality) choice.dataset.forgeQualityCurrent = 'true';
@@ -5529,28 +7345,39 @@ function forge() {
 }
 
 function market() {
-  kingdom();
-  setPanel(true);
+  const prevWorldOnly = worldOnly;
+  worldOnly = true;
+  try {
+    kingdom();
+  } finally {
+    worldOnly = prevWorldOnly;
+  }
   $('selected').textContent = 'Market';
-  if (!marketEditing) {
-    choiceHeading('Status');
-    $('choices').append(sceneCopy(state.age < 1 ? 'Locked · opens in the Bronze Age.' : 'Market · open', 'market-status'));
-    $('choices').append(button('Edit', () => { marketEditing = true; render(); }, false, 'market-edit'));
-    say(state.age < 1 ? 'Market opens in the Bronze Age.' : 'Market is open. Edit to trade exact batches of 100.');
+  const locked = state.age < 1;
+  if (locked) {
+    choiceHeading('Market locked');
+    $('choices').append(sceneCopy('Locked · opens in the Bronze Age. Advance to Bronze Age at the Town Hall to trade batches of 100.', 'market-status'));
+    say('The market opens in the Bronze Age.');
     return;
   }
   choiceHeading('Trade · batches of 100');
-  $('choices').append(button('Back to Market status', () => { marketEditing = false; render(); }, false, 'market-status-back'));
-  const locked = state.age < 1;
   for (const resource of ['food', 'wood', 'stone']) {
     const buy = marketQuote('buy', resource);
     const sell = marketQuote('sell', resource);
     const buyShort = state.resources.gold < buy.spend.gold;
     const sellShort = state.resources[resource] < sell.spend[resource];
-    $('choices').append(costButton('Buy 100', buy.spend, () => previewAction('MARKET', { side: 'buy', resource }, 'Buy 100 ' + resource, buy.spend, 'Receive 100 ' + resource + '. Cancel spends nothing.', 'market-buy:' + resource), locked || buyShort, 'market-buy:' + resource, false, locked ? 'Opens in the Bronze Age.' : buyShort ? 'Need more gold.' : 'Buy 100 ' + resource + ' for ' + buy.spend.gold + ' gold.'));
-    $('choices').append(costButton('Sell 100', sell.spend, () => previewAction('MARKET', { side: 'sell', resource }, 'Sell 100 ' + resource, sell.spend, 'Receive ' + sell.gain.gold + ' gold. Cancel spends nothing.', 'market-sell:' + resource), locked || sellShort, 'market-sell:' + resource, false, locked ? 'Opens in the Bronze Age.' : sellShort ? 'Need more ' + resource + '.' : 'Sell 100 ' + resource + ' for ' + sell.gain.gold + ' gold.'));
+    const buyText = `Buy 100 ${resource} for ${buy.spend.gold} gold`;
+    const sellText = `Sell 100 ${resource} for ${sell.gain.gold} gold`;
+    $('choices').append(costButton(buyText, buy.spend, () => previewAction('MARKET', { side: 'buy', resource }, `Buy 100 ${resource}`, buy.spend, `Receive 100 ${resource}. Cancel spends nothing.`, `market-buy:${resource}`), buyShort, `market-buy:${resource}`, false, buyShort ? 'Need more gold.' : buyText, '', {
+      getStaticBlock: () => state.age < 1 ? 'Opens in the Bronze Age.' : '',
+      baseDetail: buyText,
+    }));
+    $('choices').append(costButton(sellText, sell.spend, () => previewAction('MARKET', { side: 'sell', resource }, `Sell 100 ${resource}`, sell.spend, `Receive ${sell.gain.gold} gold. Cancel spends nothing.`, `market-sell:${resource}`), sellShort, `market-sell:${resource}`, false, sellShort ? `Need more ${resource}.` : sellText, '', {
+      getStaticBlock: () => state.age < 1 ? 'Opens in the Bronze Age.' : '',
+      baseDetail: sellText,
+    }));
   }
-  say(state.age < 1 ? 'The market opens in the Bronze Age.' : 'Batches are exactly 100. Gold is the price, not a traded good.');
+  say('Batches are exactly 100. Gold is the price, not a traded good.');
 }
 function board(mode) {
   const world = $('world');
@@ -5612,20 +7439,28 @@ function drawFigure(world, origin, stack, alive, scale = 1, vast = false) {
   const event = motionFor(battleEvents, battle?.id, stack.id, motionTime, reduced);
   const figureClip = event?.clip || (!alive ? 'death' : 'idle');
   const clipTime = event?.progress ?? animTime();
+  const baseX = origin[0];
+  const baseY = origin[1] + 8;
+  let drawX = baseX;
+  let drawY = baseY;
   if (event?.kind === 'move' && event.sourceId === stack.id && event.from && event.to) {
     const matrix = tacticalBoardGeometry(battle, contract.geometry.tactical).worldToSource;
     const from = project(matrix, [event.from[0] + .5, event.from[1] + .5]);
     const to = project(matrix, [event.to[0] + .5, event.to[1] + .5]);
-    origin = [origin[0] + (from[0] - to[0]) * (1 - event.progress), origin[1] + (from[1] - to[1]) * (1 - event.progress)];
+    drawX += (from[0] - to[0]) * (1 - event.progress);
+    drawY += (from[1] - to[1]) * (1 - event.progress);
   }
-  const anchorX = origin[0];
-  const anchorY = origin[1] + 8;
   const figGroup = element('g', {
+    class: 'tactical-figure',
     'data-stack-id': stack.id,
     'data-stack-side': stack.side || 'p',
     'data-clip': figureClip,
+    'data-base-x': baseX.toFixed(2),
+    'data-base-y': baseY.toFixed(2),
+    'data-figure-scale': String(scale),
+    'data-figure-alive': alive ? '1' : '0',
     'pointer-events': 'none',
-    ...(scale !== 1 ? { transform: `translate(${anchorX.toFixed(1)}, ${anchorY.toFixed(1)}) scale(${scale}) translate(${(-anchorX).toFixed(1)}, ${(-anchorY).toFixed(1)})` } : {}),
+    ...(scale !== 1 ? { transform: `translate(${drawX.toFixed(1)}, ${drawY.toFixed(1)}) scale(${scale}) translate(${(-drawX).toFixed(1)}, ${(-drawY).toFixed(1)})` } : {}),
     ...(event?.targetClip ? { 'data-target-clip': event.targetClip } : {}),
     ...(event?.role ? { 'data-spell-role': event.role } : {}),
     ...(event?.spellId ? { 'data-spell-id': event.spellId } : {}),
@@ -5633,16 +7468,17 @@ function drawFigure(world, origin, stack, alive, scale = 1, vast = false) {
     ...(event?.selfTarget ? { 'data-self-target': '1' } : {}),
   });
   world.append(figGroup);
-  const baseHeight = alive ? (vast ? 44 : 54) : (vast ? 34 : 42);
-  if (plate && drawPlate(figGroup, element, plate, origin[0], anchorY, baseHeight, {
+  const baseHeight = alive ? (vast ? 64 : 74) : (vast ? 46 : 56);
+  const flies = Boolean(stack?.fly || (stack?.kind === 'creature' && data.CREATURES[stack.type]?.fly));
+  if (plate && drawPlate(figGroup, element, plate, drawX, drawY, baseHeight, {
     opacity: alive ? 1 : 0.35,
     time: clipTime,
-    fly: false,
+    fly: flies,
     clip: figureClip,
     reduced,
   })) return;
-  if (stack?.kind === 'role' && drawJointedRole(figGroup, [origin[0], anchorY], stack.type, figureClip, { reduced: reduced || !alive, time: clipTime })) return;
-  figGroup.append(element('circle', { cx: origin[0], cy: origin[1], r: 5, fill: alive ? '#d5b573' : '#6d6458' }));
+  if (stack?.kind === 'role' && drawJointedRole(figGroup, [drawX, drawY], stack.type, figureClip, { reduced: reduced || !alive, time: clipTime })) return;
+  figGroup.append(element('circle', { cx: drawX, cy: drawY - 8, r: 5, fill: alive ? '#d5b573' : '#6d6458' }));
 }
 
 function battleTitle(stack) {
@@ -5793,7 +7629,7 @@ function drawTacticalCommittedFeedback(world, matrix, battle, feedbackEvents) {
           y: targetCentre[1] - 62,
           'text-anchor': 'middle',
           fill: palette.accent,
-          'font-size': 11,
+          'font-size': 12,
           'font-weight': 700,
           'data-spell-badge': ev.spellId || 'spell',
         });
@@ -5904,7 +7740,18 @@ function tacticalCellKey(entry) {
   return Array.isArray(coord) ? `${coord[0]},${coord[1]}` : '';
 }
 
-function drawTacticalObstacle(world, matrix, obstacle) {
+const BIOME_OBSTACLE_PALETTES = {
+  plains: { rockDark: '#5b4a3a', rockMid: '#8c765c', rockLight: '#c4ab88', accent: '#8a7c4b', accentHi: '#b39d69' },
+  hills: { rockDark: '#4f463d', rockMid: '#7d6f62', rockLight: '#b3a390', accent: '#7b6c57', accentHi: '#ad997c' },
+  ruins: { rockDark: '#4f4a41', rockMid: '#7c7364', rockLight: '#b8ac95', accent: '#4f6d47', accentHi: '#7aa06d' },
+  desert: { rockDark: '#704d2c', rockMid: '#a97a49', rockLight: '#dfb272', accent: '#c99754', accentHi: '#f2ce92' },
+  snow: { rockDark: '#3f5a72', rockMid: '#688ead', rockLight: '#c4e3f8', accent: '#dff3ff', accentHi: '#ffffff' },
+  forest: { rockDark: '#3f3023', rockMid: '#634832', rockLight: '#8c694a', accent: '#284c2e', accentHi: '#4a7a4f' },
+  swamp: { rockDark: '#32382c', rockMid: '#4f5744', rockLight: '#768265', accent: '#3d6143', accentHi: '#6b9468' },
+  waste: { rockDark: '#262122', rockMid: '#443b3c', rockLight: '#6e615e', accent: '#c94c24', accentHi: '#f58f42' },
+};
+
+function drawTacticalObstacle(world, matrix, obstacle, biome = 'plains') {
   const coord = Array.isArray(obstacle) ? obstacle : obstacle?.coord;
   if (!Array.isArray(coord)) return;
   const [x, y] = coord;
@@ -5912,56 +7759,270 @@ function drawTacticalObstacle(world, matrix, obstacle) {
   const height = Number(typeof obstacle === 'object' && !Array.isArray(obstacle) ? (obstacle.height ?? 1) : 1);
   const tall = height >= 2;
   const centre = project(matrix, [x + 0.5, y + 0.5]);
+  const pal = BIOME_OBSTACLE_PALETTES[biome] || BIOME_OBSTACLE_PALETTES.plains;
+  const tileHash = ((Math.abs(Math.floor(x)) * 73856093) ^ (Math.abs(Math.floor(y)) * 19349663)) >>> 0;
+  const variant = tileHash % 4;
+  const flip = ((tileHash >> 2) & 1) === 1 ? -1 : 1;
   const group = element('g', {
     class: 'tactical-obstacle',
     'data-obstacle-kind': kind,
+    'data-obstacle-variant': String(variant),
     'data-los-blocker': tall ? '1' : '0',
     'pointer-events': 'none',
   });
-  group.append(element('polygon', {
-    points: cellPoints(matrix, x, y),
-    fill: tall ? 'rgba(18, 22, 26, 0.45)' : 'rgba(34, 38, 32, 0.34)',
-    stroke: tall ? 'rgba(204, 174, 114, 0.55)' : 'rgba(130, 138, 120, 0.42)',
-    'stroke-width': tall ? 1.4 : 1,
-  }));
   const cx = centre[0];
   const cy = centre[1];
-  if (kind === 'tree') {
-    group.append(element('ellipse', { cx, cy: cy + 6, rx: 14, ry: 7, fill: 'rgba(0,0,0,0.42)' }));
-    group.append(element('rect', { x: cx - 3, y: cy - 12, width: 6, height: 18, rx: 2, fill: '#573d28' }));
-    group.append(element('polygon', { points: `${cx},${cy - 34} ${cx - 15},${cy - 8} ${cx + 15},${cy - 8}`, fill: '#2c4c34', stroke: '#7fa87e', 'stroke-width': 1 }));
-    if (tall) group.append(element('polygon', { points: `${cx},${cy - 44} ${cx - 11},${cy - 20} ${cx + 11},${cy - 20}`, fill: '#396142', stroke: '#9fc59d', 'stroke-width': 1 }));
-  } else if (kind === 'wall' || kind === 'ruin' || kind === 'bastion') {
-    const wallH = tall ? 26 : 14;
-    group.append(element('ellipse', { cx, cy: cy + 6, rx: 18, ry: 8, fill: 'rgba(0,0,0,0.45)' }));
-    group.append(element('rect', {
-      x: cx - 15,
-      y: cy - wallH,
-      width: 30,
-      height: wallH + 4,
-      rx: 2,
-      fill: kind === 'ruin' ? '#635d52' : '#7b7162',
-      stroke: tall ? '#d9be83' : '#9c8f78',
-      'stroke-width': tall ? 1.5 : 1,
+  const shapeHost = flip < 0
+    ? element('g', { transform: `translate(${cx} ${cy}) scale(-1 1) translate(${-cx} ${-cy})` })
+    : group;
+  // Soft feathered ground contact shadow
+  group.append(element('ellipse', { cx: cx + 2, cy: cy + 9, rx: tall ? 24 : 21, ry: 9, fill: 'rgba(6, 9, 12, 0.28)' }));
+  group.append(element('ellipse', { cx: cx + 1, cy: cy + 8, rx: tall ? 18 : 16, ry: 6.5, fill: 'rgba(6, 9, 12, 0.42)' }));
+
+  if (kind === 'tree' || kind === 'redwood-trunk') {
+    const trunkH = tall ? 28 : 20;
+    // Buttress roots & furrowed bark
+    group.append(element('path', {
+      d: `M ${cx - 10} ${cy + 8} Q ${cx - 6} ${cy + 2} ${cx - 5} ${cy - trunkH} H ${cx + 5} Q ${cx + 6} ${cy + 2} ${cx + 10} ${cy + 8} Q ${cx} ${cy + 11} ${cx - 10} ${cy + 8} Z`,
+      fill: '#4c3422',
+      stroke: '#2b1c12',
+      'stroke-width': 0.9,
     }));
-    if (tall) {
+    group.append(element('path', {
+      d: `M ${cx - 4} ${cy + 6} Q ${cx - 2} ${cy - 4} ${cx - 3} ${cy - trunkH + 2} H ${cx + 1} Q ${cx} ${cy - 4} ${cx + 2} ${cy + 6} Z`,
+      fill: '#755338',
+    }));
+    // Layered organic foliage clusters
+    group.append(element('ellipse', { cx: cx - 7, cy: cy - trunkH + 1, rx: 13, ry: 10, fill: pal.accent, stroke: '#1d3221', 'stroke-width': 0.9 }));
+    group.append(element('ellipse', { cx: cx + 7, cy: cy - trunkH + 2, rx: 12, ry: 9, fill: pal.accent, stroke: '#1d3221', 'stroke-width': 0.9 }));
+    group.append(element('ellipse', { cx, cy: cy - trunkH - 6, rx: 14, ry: 11, fill: pal.accentHi, stroke: '#2c4f31', 'stroke-width': 0.9 }));
+    group.append(element('ellipse', { cx: cx - 2, cy: cy - trunkH - 9, rx: 8, ry: 5, fill: '#94be80', opacity: 0.5 }));
+  } else if (kind === 'cypress-root') {
+    // Twisted bog roots & moss-draped stump
+    group.append(element('path', {
+      d: `M ${cx - 18} ${cy + 7} Q ${cx - 12} ${cy - 6} ${cx - 5} ${cy - 10} Q ${cx} ${cy - 15} ${cx + 7} ${cy - 8} Q ${cx + 14} ${cy - 3} ${cx + 18} ${cy + 7} Q ${cx + 6} ${cy + 10} ${cx - 1} ${cy + 5} Q ${cx - 8} ${cy + 11} ${cx - 18} ${cy + 7} Z`,
+      fill: pal.rockMid,
+      stroke: pal.rockDark,
+      'stroke-width': 1,
+    }));
+    group.append(element('path', {
+      d: `M ${cx - 11} ${cy + 3} Q ${cx - 4} ${cy - 11} ${cx + 5} ${cy - 6} Q ${cx + 10} ${cy} ${cx + 12} ${cy + 5} Q ${cx + 2} ${cy + 2} ${cx - 11} ${cy + 3} Z`,
+      fill: pal.rockLight,
+    }));
+    group.append(element('ellipse', { cx: cx - 3, cy: cy - 6, rx: 8, ry: 3.5, fill: pal.accentHi, opacity: 0.78 }));
+    group.append(element('ellipse', { cx: cx + 8, cy: cy + 1, rx: 6, ry: 2.8, fill: pal.accent, opacity: 0.8 }));
+  } else if (kind === 'wall' || kind === 'ruin' || kind === 'bastion' || kind === 'ruin-column') {
+    const colH = tall ? 28 : 16;
+    if (kind === 'ruin-column' || kind === 'ruin') {
+      // Broken fluted stone pillar on weathered plinth
       group.append(element('path', {
-        d: `M ${cx - 15} ${cy - wallH} h7 v-5 h7 v5 h6 v-5 h6 v5 h4`,
-        fill: '#8e826e',
-        stroke: '#e3cc96',
+        d: `M ${cx - 15} ${cy + 7} L ${cx - 12} ${cy + 1} H ${cx + 12} L ${cx + 15} ${cy + 7} Z`,
+        fill: pal.rockDark,
+        stroke: '#2c2924',
+        'stroke-width': 0.9,
+      }));
+      group.append(element('path', {
+        d: `M ${cx - 9} ${cy + 2} V ${cy - colH + 3} L ${cx - 3} ${cy - colH - 3} L ${cx + 4} ${cy - colH + 2} L ${cx + 9} ${cy - colH - 1} V ${cy + 2} Z`,
+        fill: pal.rockMid,
+        stroke: pal.rockDark,
         'stroke-width': 1,
       }));
+      // Sunlit left shaft highlight + flutes
+      group.append(element('path', {
+        d: `M ${cx - 8} ${cy + 1} V ${cy - colH + 3} L ${cx - 3} ${cy - colH - 2} L ${cx} ${cy - colH + 1} V ${cy + 1} Z`,
+        fill: pal.rockLight,
+        opacity: 0.85,
+      }));
+      group.append(element('path', {
+        d: `M ${cx - 2} ${cy - colH + 4} V ${cy} M ${cx + 4} ${cy - colH + 4} V ${cy}`,
+        stroke: pal.rockDark,
+        'stroke-width': 1,
+        opacity: 0.65,
+      }));
+      // Moss drape
+      group.append(element('ellipse', { cx: cx + 6, cy: cy + 2, rx: 6, ry: 3, fill: pal.accentHi, opacity: 0.72 }));
+    } else {
+      // Citadel bastion / fortified stonework
+      group.append(element('path', {
+        d: `M ${cx - 16} ${cy + 6} L ${cx - 14} ${cy - colH} H ${cx + 14} L ${cx + 16} ${cy + 6} Z`,
+        fill: pal.rockMid,
+        stroke: pal.rockDark,
+        'stroke-width': 1.1,
+      }));
+      group.append(element('rect', { x: cx - 14, y: cy - colH, width: 10, height: colH + 5, fill: pal.rockLight, opacity: 0.45 }));
+      group.append(element('path', {
+        d: `M ${cx - 15} ${cy - colH} h6 v-5 h6 v5 h6 v-5 h6 v5 h5 v4 h-30 Z`,
+        fill: pal.rockLight,
+        stroke: '#d8c28e',
+        'stroke-width': 0.9,
+      }));
     }
-  } else {
-    group.append(element('ellipse', { cx, cy: cy + 5, rx: 16, ry: 7, fill: 'rgba(0,0,0,0.4)' }));
-    const peak = tall ? 24 : 13;
-    group.append(element('polygon', {
-      points: `${cx - 14},${cy + 4} ${cx - 7},${cy - peak} ${cx + 6},${cy - peak + 3} ${cx + 15},${cy + 4}`,
-      fill: '#5c605c',
-      stroke: tall ? '#c7b898' : '#8d9086',
-      'stroke-width': tall ? 1.4 : 1,
+  } else if (kind === 'dune-ridge') {
+    // Wind-carved sandstone outcrop + sand drift (varied per tile)
+    const ridgeH = variant === 0 ? 14 : variant === 1 ? 18 : variant === 2 ? 12 : 16;
+    const pathD = variant % 2 === 0
+      ? `M ${cx - 21} ${cy + 6} L ${cx - 12} ${cy - ridgeH * 0.65} L ${cx - 3} ${cy - ridgeH} L ${cx + 9} ${cy - ridgeH * 0.55} L ${cx + 20} ${cy + 6} Q ${cx} ${cy + 9} ${cx - 21} ${cy + 6} Z`
+      : `M ${cx - 19} ${cy + 6} Q ${cx - 11} ${cy - ridgeH} ${cx + 1} ${cy - ridgeH * 0.85} L ${cx + 11} ${cy - ridgeH * 0.35} L ${cx + 20} ${cy + 6} Q ${cx} ${cy + 10} ${cx - 19} ${cy + 6} Z`;
+    shapeHost.append(element('path', {
+      d: pathD,
+      fill: pal.rockMid,
+      stroke: pal.rockDark,
+      'stroke-width': 0.95,
     }));
+    shapeHost.append(element('path', {
+      d: `M ${cx - 17} ${cy + 4} L ${cx - 9} ${cy - ridgeH * 0.6} L ${cx - 2} ${cy - ridgeH + 1} L ${cx + 1} ${cy + 4} Z`,
+      fill: pal.accentHi,
+      opacity: 0.82,
+    }));
+    shapeHost.append(element('path', {
+      d: `M ${cx + 2} ${cy + 6} Q ${cx + 8} ${cy - 4} ${cx + 18} ${cy + 5} Z`,
+      fill: pal.rockDark,
+      opacity: 0.45,
+    }));
+  } else if (kind === 'ice-spire') {
+    // Faceted translucent glacial crystal cluster
+    shapeHost.append(element('polygon', {
+      points: `${cx - 15},${cy + 5} ${cx - 8},${cy - 17} ${cx - 1},${cy - 6} ${cx + 3},${cy - 28} ${cx + 11},${cy - 11} ${cx + 16},${cy + 5} ${cx},${cy + 8}`,
+      fill: pal.rockMid,
+      stroke: '#2d4b66',
+      'stroke-width': 1,
+    }));
+    shapeHost.append(element('polygon', {
+      points: `${cx - 13},${cy + 4} ${cx - 8},${cy - 16} ${cx - 2},${cy - 5} ${cx + 3},${cy - 27} ${cx + 3},${cy + 6}`,
+      fill: pal.rockLight,
+      opacity: 0.85,
+    }));
+    shapeHost.append(element('polygon', {
+      points: `${cx + 3},${cy - 27} ${cx + 10},${cy - 10} ${cx + 3},${cy - 2}`,
+      fill: '#ffffff',
+      opacity: 0.65,
+    }));
+    shapeHost.append(element('ellipse', { cx, cy: cy + 6, rx: 16, ry: 4, fill: pal.accent, opacity: 0.72 }));
+  } else if (kind === 'basalt-pillar') {
+    // Hexagonal volcanic basalt columns with glowing fissure
+    shapeHost.append(element('path', {
+      d: `M ${cx - 14} ${cy + 5} L ${cx - 13} ${cy - 16} L ${cx - 6} ${cy - 20} L ${cx + 1} ${cy - 16} L ${cx + 1} ${cy + 6} Z`,
+      fill: pal.rockMid,
+      stroke: pal.rockDark,
+      'stroke-width': 1,
+    }));
+    shapeHost.append(element('path', {
+      d: `M ${cx - 1} ${cy + 6} L ${cx} ${cy - 26} L ${cx + 8} ${cy - 29} L ${cx + 14} ${cy - 24} L ${cx + 14} ${cy + 5} Z`,
+      fill: pal.rockLight,
+      stroke: pal.rockDark,
+      'stroke-width': 1,
+    }));
+    shapeHost.append(element('path', {
+      d: `M ${cx - 8} ${cy + 5} Q ${cx - 2} ${cy + 2} ${cx + 7} ${cy + 5}`,
+      fill: 'none',
+      stroke: pal.accentHi,
+      'stroke-width': 1.8,
+      'stroke-linecap': 'round',
+      opacity: 0.85,
+    }));
+  } else {
+    // Deterministic per-tile craggy rock / cracked boulder / weathered outcrop variants
+    const peak = tall ? 24 : 15;
+    if (variant === 0) {
+      // Angular craggy granite/sandstone outcrop with diagonal fissure
+      shapeHost.append(element('polygon', {
+        points: `${cx - 19},${cy + 5} ${cx - 15},${cy - peak * 0.55} ${cx - 6},${cy - peak} ${cx + 4},${cy - peak * 0.85} ${cx + 13},${cy - peak * 0.35} ${cx + 18},${cy + 5} ${cx + 4},${cy + 8} ${cx - 10},${cy + 7}`,
+        fill: pal.rockMid,
+        stroke: pal.rockDark,
+        'stroke-width': 1,
+        'stroke-linejoin': 'round',
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx - 16},${cy + 3} ${cx - 13},${cy - peak * 0.5} ${cx - 6},${cy - peak + 1} ${cx + 2},${cy - peak * 0.72} ${cx - 2},${cy + 2}`,
+        fill: pal.rockLight,
+        opacity: 0.84,
+      }));
+      shapeHost.append(element('path', {
+        d: `M ${cx - 1} ${cy - peak * 0.65} L ${cx + 3} ${cy - peak * 0.2} L ${cx + 1} ${cy + 5}`,
+        fill: 'none',
+        stroke: pal.rockDark,
+        'stroke-width': 1.2,
+        opacity: 0.75,
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx + 5},${cy + 6} ${cx + 11},${cy - 4} ${cx + 19},${cy + 4} ${cx + 14},${cy + 8}`,
+        fill: pal.rockDark,
+        opacity: 0.78,
+      }));
+    } else if (variant === 1) {
+      // Twin split boulders with weathered cleavage planes
+      shapeHost.append(element('polygon', {
+        points: `${cx - 18},${cy + 5} ${cx - 12},${cy - peak * 0.78} ${cx - 1},${cy - peak} ${cx + 7},${cy - peak * 0.45} ${cx + 5},${cy + 6} ${cx - 8},${cy + 8}`,
+        fill: pal.rockMid,
+        stroke: pal.rockDark,
+        'stroke-width': 1,
+        'stroke-linejoin': 'round',
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx - 16},${cy + 3} ${cx - 11},${cy - peak * 0.72} ${cx - 1},${cy - peak + 1} ${cx - 3},${cy + 1}`,
+        fill: pal.rockLight,
+        opacity: 0.86,
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx + 4},${cy + 6} ${cx + 7},${cy - peak * 0.45} ${cx + 15},${cy - peak * 0.3} ${cx + 19},${cy + 5} ${cx + 11},${cy + 8}`,
+        fill: pal.rockDark,
+        stroke: pal.rockDark,
+        'stroke-width': 0.9,
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx + 6},${cy + 2} ${cx + 8},${cy - peak * 0.4} ${cx + 14},${cy - peak * 0.25} ${cx + 10},${cy + 4}`,
+        fill: pal.rockMid,
+        opacity: 0.85,
+      }));
+    } else if (variant === 2) {
+      // Stepped shale/limestone ledges with horizontal strata
+      shapeHost.append(element('polygon', {
+        points: `${cx - 20},${cy + 6} ${cx - 16},${cy - peak * 0.42} ${cx - 9},${cy - peak * 0.55} ${cx - 4},${cy - peak * 0.95} ${cx + 9},${cy - peak * 0.75} ${cx + 14},${cy - peak * 0.3} ${cx + 19},${cy + 5} ${cx},${cy + 8}`,
+        fill: pal.rockMid,
+        stroke: pal.rockDark,
+        'stroke-width': 1,
+        'stroke-linejoin': 'round',
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx - 8},${cy - peak * 0.5} ${cx - 4},${cy - peak * 0.92} ${cx + 8},${cy - peak * 0.72} ${cx + 4},${cy - peak * 0.35}`,
+        fill: pal.rockLight,
+        opacity: 0.82,
+      }));
+      shapeHost.append(element('path', {
+        d: `M ${cx - 14} ${cy - 1} L ${cx + 12} ${cy - 3} M ${cx - 9} ${cy - peak * 0.45} L ${cx + 8} ${cy - peak * 0.52}`,
+        fill: 'none',
+        stroke: pal.rockDark,
+        'stroke-width': 1.1,
+        opacity: 0.7,
+      }));
+    } else {
+      // Weathered standing monolith + scree pebbles
+      shapeHost.append(element('polygon', {
+        points: `${cx - 14},${cy + 6} ${cx - 10},${cy - peak * 0.82} ${cx - 2},${cy - peak * 1.05} ${cx + 6},${cy - peak * 0.88} ${cx + 11},${cy + 6} ${cx - 2},${cy + 8}`,
+        fill: pal.rockMid,
+        stroke: pal.rockDark,
+        'stroke-width': 1,
+        'stroke-linejoin': 'round',
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx - 12},${cy + 4} ${cx - 9},${cy - peak * 0.78} ${cx - 2},${cy - peak * 1.0} ${cx - 1},${cy + 4}`,
+        fill: pal.rockLight,
+        opacity: 0.84,
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx - 19},${cy + 6} ${cx - 15},${cy + 1} ${cx - 10},${cy + 4} ${cx - 12},${cy + 7}`,
+        fill: pal.rockDark,
+        opacity: 0.8,
+      }));
+      shapeHost.append(element('polygon', {
+        points: `${cx + 10},${cy + 6} ${cx + 14},${cy + 1} ${cx + 19},${cy + 5} ${cx + 15},${cy + 7}`,
+        fill: pal.rockDark,
+        opacity: 0.75,
+      }));
+    }
+    shapeHost.append(element('ellipse', { cx: cx - 10, cy: cy + 5, rx: 5.5, ry: 2.2, fill: pal.accentHi, opacity: 0.68 }));
   }
+  if (shapeHost !== group) group.append(shapeHost);
   world.append(group);
 }
 
@@ -6063,6 +8124,7 @@ function closeTacticalGrimoire() {
     dialog.removeAttribute('open');
     dialog.hidden = true;
   }
+  paintTutorialBanner();
 }
 
 function populateTacticalGrimoire(battle, spellState) {
@@ -6075,6 +8137,7 @@ function populateTacticalGrimoire(battle, spellState) {
   if (statusNode) statusNode.textContent = spellState?.detail || 'Choose a battle spell';
   const offers = spellState?.offers || [];
   const wisdom = battle.wisdom || 0;
+  const power = Number.isFinite(battle.hero?.pow) ? battle.hero.pow : (state ? heroStats(state, data).pow : 0);
   grid.replaceChildren();
   for (const [id, spell] of Object.entries(data.SPELLS)) {
     const known = spell.lv <= 1 + wisdom;
@@ -6082,8 +8145,9 @@ function populateTacticalGrimoire(battle, spellState) {
     const spellOffers = offers.filter(item => item.spellId === id);
     const hasTargets = spellOffers.length > 0;
     const ready = known && affordable && !battle.castThisRound && hasTargets;
+    const effectText = spellEffectSummary(id, power);
     const note = !known
-      ? `Wisdom ${Math.max(0, spell.lv - 1)}`
+      ? `Wisdom ${Math.max(0, spell.lv - 1)} required`
       : battle.castThisRound
         ? '1/round used'
         : !affordable
@@ -6099,7 +8163,7 @@ function populateTacticalGrimoire(battle, spellState) {
     btn.dataset.spellReady = ready ? '1' : '0';
     btn.disabled = !ready;
     btn.setAttribute('aria-pressed', String(selectedSpellId === id));
-    btn.setAttribute('aria-label', `${spell.n}, level ${spell.lv}, ${spell.mana} mana. ${note}`);
+    btn.setAttribute('aria-label', `${spell.n}, level ${spell.lv}, ${spell.mana} mana. ${effectText}. ${note}`);
     const iconFile = SPELL_ICON_PATHS[id];
     if (iconFile) {
       const img = document.createElement('img');
@@ -6113,10 +8177,13 @@ function populateTacticalGrimoire(battle, spellState) {
     nameEl.textContent = spell.n;
     const metaEl = document.createElement('small');
     metaEl.textContent = `Lv ${spell.lv} · ${spell.mana} MP`;
+    const effectEl = document.createElement('span');
+    effectEl.className = 'grimoire-spell-effect';
+    effectEl.textContent = effectText;
     const noteEl = document.createElement('span');
     noteEl.className = 'grimoire-spell-note';
     noteEl.textContent = note;
-    copy.append(nameEl, metaEl, noteEl);
+    copy.append(nameEl, metaEl, ...(effectText ? [effectEl] : []), noteEl);
     btn.append(copy);
     btn.addEventListener('click', () => {
       if (!ready) return;
@@ -6141,6 +8208,7 @@ function openTacticalGrimoire(battle, spellState) {
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
   }
+  paintTutorialBanner();
 }
 
 function bindTacticalGrimoire() {
@@ -6149,7 +8217,7 @@ function bindTacticalGrimoire() {
   dialog.dataset.grimoireBound = '1';
   const handle = dialog.querySelector('.drag-handle');
   const closeBtn = $('grimoire-close');
-  dialog.addEventListener('close', () => { dialog.hidden = true; });
+  dialog.addEventListener('close', () => { dialog.hidden = true; paintTutorialBanner(); });
   closeBtn?.addEventListener('click', () => closeTacticalGrimoire());
   if (!('closedBy' in HTMLDialogElement.prototype)) {
     dialog.addEventListener('click', event => {
@@ -6228,6 +8296,244 @@ function bindTacticalGrimoire() {
   });
 }
 
+function tacticalArrowheadPoints(fromPt, toPt, size = 10) {
+  const dx = toPt[0] - fromPt[0];
+  const dy = toPt[1] - fromPt[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const tipX = toPt[0] - ux * 10;
+  const tipY = toPt[1] - uy * 10;
+  const baseX = tipX - ux * size;
+  const baseY = tipY - uy * size;
+  return `${tipX.toFixed(1)},${tipY.toFixed(1)} ${(baseX + px * size * 0.55).toFixed(1)},${(baseY + py * size * 0.55).toFixed(1)} ${(baseX - px * size * 0.55).toFixed(1)},${(baseY - py * size * 0.55).toFixed(1)}`;
+}
+
+function buildTacticalHoverInfo(battle, active, actor, stack, targetKind, spellId) {
+  const rawTitle = battleTitle(stack);
+  const title = /×\d+/.test(rawTitle) ? rawTitle.replace(/×\d+/, `×${stack.count}`) : `${rawTitle} ×${stack.count}`;
+  const health = stackHealth(stack);
+  const topHp = Math.round(stack.top ?? stack.uhp ?? 0);
+  const uhp = Math.round(stack.uhp ?? 0);
+  const hpLine = `Top ${topHp}/${uhp} HP · Total ${health.hp}/${health.maxHp} HP`;
+  const info = {
+    stackId: stack.id,
+    title,
+    hpLine,
+    actionLine: '',
+    badgeTag: '',
+    targetKind: targetKind || '',
+    approachCell: null,
+    longRange: false,
+    clearLos: true,
+  };
+  if (!actor || actor.side !== 'p') return info;
+  if (!targetKind) {
+    const maxShotRange = shootRange(battle, actor);
+    if (stack.side === 'e' && maxShotRange > 0 && (actor.shots ?? 0) > 0) {
+      const dist = chebyshev(actor, stack);
+      if (dist > maxShotRange) {
+        info.badgeTag = `Out of range (${dist}/${maxShotRange})`;
+      }
+    }
+    return info;
+  }
+  const blessAttacker = actor.blessCounter > 0 ? { ...actor, bless: true } : actor;
+  const mods = battle.arena?.modifiers ?? {};
+  if (targetKind === 'melee') {
+    const approaches = meleeApproaches(battle, active, stack.id);
+    const approach = approaches.find(cell => Array.isArray(cell)) ?? null;
+    const pred = previewStrike(blessAttacker, stack, { ranged: false, hero: battle.hero, mods });
+    info.approachCell = approach;
+    info.actionLine = `Est. ${pred.dmin}–${pred.dmax} dmg · Kills ${pred.slainMin}–${pred.slainMax}`;
+    info.badgeTag = approach ? 'Move & Melee' : 'Melee';
+  } else if (targetKind === 'shoot') {
+    const adjacent = battle.stacks.some(e => e.side === 'e' && !e.dead && e.count > 0 && chebyshev(actor, e) <= 1);
+    const longRange = isLongRangeShot(battle, actor, stack);
+    const elevated = actor.elevated === true || (mods.shootBon ?? 0) > 0;
+    const clearLos = !battle.arena || elevated || hasLineOfSight(battle, actor, stack);
+    const pred = previewStrike(blessAttacker, stack, {
+      ranged: true,
+      adjacentEnemy: adjacent,
+      longRange,
+      losBlocked: !clearLos,
+      hero: battle.hero,
+      mods,
+    });
+    const tags = [longRange ? 'Long range (-50%)' : 'Full range'];
+    if (!clearLos) tags.push('LoS cover (-25%)');
+    if (adjacent) tags.push('Point-blank (-50%)');
+    info.longRange = longRange;
+    info.clearLos = clearLos;
+    info.actionLine = `Est. ${pred.dmin}–${pred.dmax} dmg · Kills ${pred.slainMin}–${pred.slainMax}`;
+    info.badgeTag = tags.join(' · ');
+  } else if (targetKind === 'spell' && spellId) {
+    const spell = data.SPELLS[spellId];
+    const power = Number.isFinite(battle.hero?.pow) ? battle.hero.pow : 0;
+    const summary = spellEffectSummary(spellId, power);
+    const amount = spellEffect(spellId, power);
+    if (spellId === 'arrow' || spellId === 'bolt' || spellId === 'fireball') {
+      const dmg = amount ?? spell?.mana ?? 0;
+      const beforeTotal = (stack.count - 1) * stack.uhp + stack.top;
+      const afterTotal = Math.max(0, beforeTotal - dmg);
+      const afterCount = afterTotal > 0 ? Math.ceil(afterTotal / stack.uhp) : 0;
+      const killed = Math.max(0, stack.count - afterCount);
+      const aoeTargets = spellId === 'fireball'
+        ? battle.stacks.filter(s => s.side === 'e' && !s.dead && s.count > 0 && chebyshev(s, stack) <= 1).length
+        : 1;
+      info.actionLine = `${spell?.n || spellId}: ${summary} · Kills ${killed}`;
+      info.badgeTag = spellId === 'fireball' ? `Hits ${aoeTargets} stack${aoeTargets === 1 ? '' : 's'}` : `${spell?.mana ?? 0} Mana`;
+    } else {
+      info.actionLine = `${spell?.n || spellId}: ${summary}`;
+      info.badgeTag = `${spell?.mana ?? 0} Mana`;
+    }
+  }
+  return info;
+}
+
+function setTacticalHoverPreview(hoverLayer, matrix, actorCentre, stackCentre, hoverInfo) {
+  if (hoverLayer) hoverLayer.replaceChildren();
+  const stageField = $('stage-field');
+  if (!stageField) return;
+  let tip = stageField.querySelector('.tactical-hover-tip');
+  if (!hoverInfo) {
+    tip?.remove();
+    return;
+  }
+  if (hoverLayer && actorCentre && stackCentre && (hoverInfo.targetKind === 'melee' || hoverInfo.targetKind === 'shoot')) {
+    if (hoverInfo.targetKind === 'shoot') {
+      const stroke = hoverInfo.longRange ? '#f09a4e' : '#ffe07d';
+      hoverLayer.append(element('path', {
+        d: rangedTrajectoryArc([actorCentre[0], actorCentre[1] - 12], [stackCentre[0], stackCentre[1] - 12]),
+        fill: 'none',
+        stroke,
+        'stroke-width': 3,
+        'stroke-dasharray': hoverInfo.longRange ? '6 4' : 'none',
+        opacity: 0.95,
+      }));
+      hoverLayer.append(element('circle', {
+        cx: stackCentre[0],
+        cy: stackCentre[1] - 12,
+        r: 7,
+        fill: 'rgba(255, 224, 125, 0.28)',
+        stroke,
+        'stroke-width': 2.2,
+      }));
+    } else if (hoverInfo.targetKind === 'melee') {
+      const approachCentre = hoverInfo.approachCell
+        ? project(matrix, [hoverInfo.approachCell[0] + 0.5, hoverInfo.approachCell[1] + 0.5])
+        : null;
+      const pts = approachCentre
+        ? [actorCentre, approachCentre, stackCentre]
+        : [actorCentre, stackCentre];
+      const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${(p[1] - 6).toFixed(1)}`).join(' ');
+      hoverLayer.append(element('path', {
+        d,
+        fill: 'none',
+        stroke: '#ffd573',
+        'stroke-width': 3,
+        'stroke-dasharray': approachCentre ? '6 4' : 'none',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }));
+      if (approachCentre) {
+        hoverLayer.append(element('polygon', {
+          points: cellPoints(matrix, hoverInfo.approachCell[0], hoverInfo.approachCell[1]),
+          fill: 'rgba(255, 213, 115, 0.22)',
+          stroke: '#ffd573',
+          'stroke-width': 1.8,
+        }));
+      }
+      const fromSeg = approachCentre || actorCentre;
+      hoverLayer.append(element('polygon', {
+        points: tacticalArrowheadPoints([fromSeg[0], fromSeg[1] - 6], [stackCentre[0], stackCentre[1] - 6], 11),
+        fill: '#ffd573',
+        stroke: '#2a1808',
+        'stroke-width': 1,
+      }));
+    }
+  }
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.className = 'tactical-hover-tip';
+    tip.setAttribute('role', 'status');
+    stageField.append(tip);
+  }
+  const titleEl = document.createElement('strong');
+  titleEl.textContent = hoverInfo.title;
+  const hpEl = document.createElement('span');
+  hpEl.className = 'hover-hp';
+  hpEl.textContent = hoverInfo.hpLine;
+  const children = [titleEl, hpEl];
+  if (hoverInfo.actionLine) {
+    const actEl = document.createElement('span');
+    actEl.className = 'hover-action';
+    actEl.textContent = hoverInfo.actionLine;
+    children.push(actEl);
+  }
+  if (hoverInfo.badgeTag) {
+    const tagEl = document.createElement('small');
+    tagEl.className = 'hover-tag';
+    tagEl.textContent = hoverInfo.badgeTag;
+    children.push(tagEl);
+  }
+  tip.replaceChildren(...children);
+  const fit = frameFit.fit;
+  const rect = stageField.getBoundingClientRect();
+  const sx = fit ? (fit.offset[0] + stackCentre[0] * fit.scale) : rect.width / 2;
+  const sy = fit ? (fit.offset[1] + stackCentre[1] * fit.scale) : rect.height / 2;
+  const tipRect = tip.getBoundingClientRect();
+  const tipW = Math.max(170, Math.min(245, Math.round(tipRect.width || 224)));
+  const tipH = Math.max(44, Math.min(120, Math.round(tipRect.height || 64)));
+  const minLeft = 10;
+  const maxLeft = Math.max(minLeft, Math.round(rect.width - tipW - 10));
+  const minTop = 44;
+  const maxTop = Math.max(minTop, Math.round(rect.height - tipH - 72));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+  const toLocal = el => {
+    const r = el.getBoundingClientRect();
+    return [r.left - rect.left, r.top - rect.top, r.right - rect.left, r.bottom - rect.top];
+  };
+  const obstacles = [
+    ...[...stageField.querySelectorAll('.unit-count-pill')].filter(el => el.getBoundingClientRect().width > 0).map(el => ({ box: toLocal(el), weight: 100 })),
+    ...[...document.querySelectorAll('#world [data-stack-id][data-figure-alive="1"]')].filter(el => el.getBoundingClientRect().width > 0).map(el => ({ box: toLocal(el), weight: 4 })),
+    ...[...document.querySelectorAll('.tactical-hero-plaque,.tactical-round-badge,#scene-ui,#dock')].filter(el => el.getBoundingClientRect().width > 0).map(el => ({ box: toLocal(el), weight: 25 })),
+  ];
+  const candidates = [
+    [sx + 26, sy - tipH / 2],
+    [sx - tipW - 26, sy - tipH / 2],
+    [sx - tipW / 2, sy - tipH - 36],
+    [sx - tipW / 2, sy + 36],
+    [sx + 48, sy - tipH - 28],
+    [sx - tipW - 48, sy - tipH - 28],
+    [maxLeft, 58],
+    [minLeft, 58],
+    [maxLeft, clamp(rect.height * 0.45, minTop, maxTop)],
+    [minLeft, clamp(rect.height * 0.45, minTop, maxTop)],
+    [(rect.width - tipW) / 2, 58],
+  ].map(([lx, ty]) => [clamp(lx, minLeft, maxLeft), clamp(ty, minTop, maxTop)]);
+  let best = candidates[0];
+  let bestScore = Infinity;
+  for (const [lx, ty] of candidates) {
+    let overlapScore = 0;
+    for (const o of obstacles) {
+      const ix = Math.max(0, Math.min(lx + tipW, o.box[2]) - Math.max(lx, o.box[0]));
+      const iy = Math.max(0, Math.min(ty + tipH, o.box[3]) - Math.max(ty, o.box[1]));
+      if (ix > 0 && iy > 0) overlapScore += ix * iy * o.weight;
+    }
+    const dist = Math.hypot((lx + tipW / 2) - sx, (ty + tipH / 2) - sy);
+    const score = overlapScore + dist * 0.01;
+    if (score < bestScore) {
+      bestScore = score;
+      best = [lx, ty];
+    }
+  }
+  tip.style.left = `${best[0]}px`;
+  tip.style.top = `${best[1]}px`;
+}
+
 function tactical() {
   const world = $('world');
   const battle = state.battle;
@@ -6246,12 +8552,16 @@ function tactical() {
     hoveredSpellCell = null;
     closeTacticalGrimoire();
     deploymentSelection = deployment?.movableIds[0] ?? null;
+    deploymentReserveSelection = null;
     attackModeMenuOpen = false;
     battleEvents = battleEvents.filter(event => event.sessionId === battle.id);
     if (retreatArmed) retreatRestorePending = true;
     retreatArmed = false;
   }
-  if (!deployment) deploymentSelection = null;
+  if (!deployment) {
+    deploymentSelection = null;
+    deploymentReserveSelection = null;
+  }
   else if (!deployment.movableIds.includes(deploymentSelection)) deploymentSelection = deployment.movableIds[0] ?? null;
   if (!actor || actor.side !== 'p' || deployment || battle?.pendingSettlement) attackModeMenuOpen = false;
   if ((!battle || battle.status !== 'ACTIVE') && retreatArmed) {
@@ -6321,7 +8631,7 @@ function tactical() {
     if (open || fireballAim) poly.style.cursor = 'pointer';
     world.append(poly);
   }
-  for (const obstacle of obstacleMap.values()) drawTacticalObstacle(world, matrix, obstacle);
+  for (const obstacle of obstacleMap.values()) drawTacticalObstacle(world, matrix, obstacle, battle?.arena?.biome || 'plains');
   $('selected').textContent = deployment ? 'Tactical deployment' : battle ? `Battle round ${battle.round}` : 'No battle';
   if (!battle) {
     if (!worldOnly) {
@@ -6344,12 +8654,73 @@ function tactical() {
     : [];
   const selectedSpellTargets = new Set(selectedSpellOffers.map(o => o.target.id));
   const actorCentre = actor?.x != null ? project(matrix, [actor.x + 0.5, actor.y + 0.5]) : null;
+  const hoverLayer = element('g', { id: 'tactical-hover-preview', class: 'tactical-hover-preview', 'pointer-events': 'none' });
+  const cancelSpellTargeting = () => {
+    tacticalIntent = null;
+    selectedSpellId = null;
+    hoveredSpellCell = null;
+    closeTacticalGrimoire();
+    setPanel(false);
+    render();
+  };
   for (const stack of battle.stacks) {
     const activeMotion = motionFor(battleEvents, battle.id, stack.id, motionTime, state.settings.reducedMotion);
     const inFeedback = committedFeedback.some(ev => ev.sourceId === stack.id || ev.targetId === stack.id || ev.affectedTargets?.some(t => t.id === stack.id));
     if (stack.x == null || (stack.dead && !activeMotion && !inFeedback)) continue;
     const centre = project(matrix, [stack.x + 0.5, stack.y + 0.5]);
     const vast = Boolean(battle.arena);
+    if (!stack.dead) {
+      const rx = vast ? 26 : 32;
+      const ry = vast ? 10 : 13;
+      const baseY = centre[1] + 9;
+      world.append(element('ellipse', {
+        cx: centre[0] + 1,
+        cy: baseY + 2,
+        rx: rx + 3,
+        ry: ry + 2,
+        fill: 'rgba(4, 7, 10, 0.44)',
+        'pointer-events': 'none',
+      }));
+      world.append(element('ellipse', {
+        class: 'tactical-team-ellipse',
+        'data-side': stack.side,
+        cx: centre[0],
+        cy: baseY,
+        rx,
+        ry,
+        fill: stack.side === 'p' ? 'rgba(54, 124, 204, 0.24)' : 'rgba(186, 52, 48, 0.24)',
+        stroke: stack.side === 'p' ? '#7ec3ff' : '#ea6e62',
+        'stroke-width': 1.8,
+        'pointer-events': 'none',
+      }));
+      if (stack.side === 'p') {
+        world.append(element('ellipse', {
+          cx: centre[0],
+          cy: baseY,
+          rx: rx - 2.5,
+          ry: ry - 1.5,
+          fill: 'none',
+          stroke: 'rgba(235, 200, 114, 0.55)',
+          'stroke-width': 1,
+          'pointer-events': 'none',
+        }));
+      }
+      if (stack.id === active) {
+        world.append(element('ellipse', {
+          class: 'tactical-active-ring',
+          'data-active-stack': stack.id,
+          'data-reduced-motion': state.settings.reducedMotion ? '1' : '0',
+          cx: centre[0],
+          cy: baseY,
+          rx: rx + 6,
+          ry: ry + 3.5,
+          fill: 'rgba(255, 224, 122, 0.14)',
+          stroke: '#ffe07a',
+          'stroke-width': 2.6,
+          'pointer-events': 'none',
+        }));
+      }
+    }
     const offsets = vast
       ? battalionFormationOffsets(stack)
       : Array.from({ length: Math.min(6, Math.max(1, stack.maxCount || stack.count)) }, (_, figure) => [
@@ -6367,63 +8738,133 @@ function tactical() {
     const title = battleTitle(stack);
     const health = stackHealth(stack);
     const actionName = stack.id === active ? (actor?.side === 'p' ? (tacticalIntent || 'choose') : 'acting') : '';
-    queueLabel(`${title.replace(/ ×\d+$/, '')}  ${stack.count}`, centre[0], centre[1] - 48, { side: stack.side, priority: stack.id === active ? 1 : 0, health: health.maxHp ? health.hp / health.maxHp : 0, fullText: stackCaption({ title, count: stack.count, hp: health.hp, maxHp: health.maxHp, action: actionName }) });
+    const topHp = Math.round(stack.top ?? stack.uhp ?? 0);
+    const uhp = Math.round(stack.uhp ?? 0);
+    const fullLabelText = `${stackCaption({ title, count: stack.count, hp: health.hp, maxHp: health.maxHp, action: actionName })} · Top ${topHp}/${uhp} hp`;
+    queueLabel(`${stack.count}`, centre[0], centre[1] + 15, {
+      kind: 'tactical-unit',
+      count: stack.count,
+      topHp,
+      uhp,
+      side: stack.side,
+      placement: 'below',
+      priority: stack.id === active ? 1 : 0,
+      health: health.maxHp ? health.hp / health.maxHp : 0,
+      fullText: fullLabelText,
+    });
     const hit = targetSourceSize(frameFit.fit.scale || 1);
     const spellTargetable = tacticalIntent === 'spell' && selectedSpellId && selectedSpellTargets.has(stack.id);
-    const targetKind = spellTargetable
-      ? 'spell'
-      : tacticalIntent === 'melee' && legal.melee.includes(stack.id)
-        ? 'melee'
-        : tacticalIntent === 'shoot' && legal.ranged.includes(stack.id)
-          ? 'shoot'
-          : '';
+    let targetKind = '';
+    if (spellTargetable) {
+      targetKind = 'spell';
+    } else if (actor?.side === 'p' && stack.id !== active && stack.side === 'e') {
+      if (tacticalIntent === 'melee' && legal.melee.includes(stack.id)) targetKind = 'melee';
+      else if (tacticalIntent === 'shoot' && legal.ranged.includes(stack.id)) targetKind = 'shoot';
+      else if (tacticalIntent === 'move') {
+        if (chebyshev(actor, stack) === 1 && legal.melee.includes(stack.id)) targetKind = 'melee';
+        else if (legal.ranged.includes(stack.id)) targetKind = 'shoot';
+        else if (legal.melee.includes(stack.id)) targetKind = 'melee';
+      }
+    }
     const targetable = actor?.side === 'p' && (spellTargetable || (stack.id !== active && targetKind));
-    if (targetKind === 'shoot' && actorCentre && stack.side !== actor?.side) {
+    if (targetKind === 'shoot' && tacticalIntent === 'shoot' && actorCentre && stack.side !== actor?.side) {
       const losActor = battle.arena?.modifiers?.shootBon > 0 ? { ...actor, elevated: true } : actor;
       const clearLos = hasLineOfSight(battle, losActor, stack);
+      const longRange = isLongRangeShot(battle, actor, stack);
       const preview = element('g', {
         class: 'tactical-targeting-arc',
         'data-los': clearLos ? 'clear' : 'blocked',
+        'data-range': longRange ? 'half' : 'full',
         'pointer-events': 'none',
       });
       preview.append(element('path', {
         d: rangedTrajectoryArc([actorCentre[0], actorCentre[1] - 12], [centre[0], centre[1] - 12]),
         fill: 'none',
-        stroke: clearLos ? 'rgba(246, 212, 126, 0.78)' : 'rgba(232, 122, 74, 0.78)',
+        stroke: !clearLos ? 'rgba(232, 122, 74, 0.82)' : longRange ? 'rgba(240, 168, 86, 0.82)' : 'rgba(246, 212, 126, 0.85)',
         'stroke-width': 2,
-        'stroke-dasharray': clearLos ? '6 4' : '3 4',
+        'stroke-dasharray': clearLos && !longRange ? '6 4' : '3 4',
       }));
-      if (!clearLos) {
+      if (!clearLos || longRange) {
         const warn = element('text', {
           x: centre[0],
-          y: centre[1] - 28,
+          y: centre[1] - 32,
           'text-anchor': 'middle',
-          fill: '#ffb07a',
-          'font-size': 10,
+          fill: !clearLos ? '#ffb07a' : '#ffd58c',
+          'font-size': 12,
           'font-weight': 700,
           'data-los-warning': stack.id,
+          style: 'paint-order:stroke; stroke:#0b1014; stroke-width:3px;',
         });
-        warn.textContent = 'LoS blocked (-50%)';
+        warn.textContent = !clearLos && longRange ? 'Long (-50%) · Cover (-25%)' : !clearLos ? 'LoS cover (-25%)' : 'Long range (-50%)';
         preview.append(warn);
       }
       world.append(preview);
     }
-    if (targetable) {
-      const pad = element('rect', {
-        x: centre[0] - hit / 2,
-        y: centre[1] - hit / 2,
-        width: hit,
-        height: hit,
-        fill: targetKind === 'spell' ? 'rgba(245, 168, 66, 0.24)' : '#c83e3833',
-        stroke: targetKind === 'spell' ? '#ffd982' : '#f1e9d9',
+    if (targetKind === 'spell' && targetable) {
+      const reticle = element('g', {
+        class: 'tactical-spell-reticle',
+        'data-spell-reticle': stack.id,
+        'data-reduced-motion': state.settings.reducedMotion ? '1' : '0',
+        'pointer-events': 'none',
+      });
+      const r = Math.max(24, hit * 0.48);
+      reticle.append(element('circle', {
+        cx: centre[0],
+        cy: centre[1] - 4,
+        r,
+        fill: 'rgba(255, 208, 92, 0.16)',
+        stroke: 'rgba(10, 14, 18, 0.9)',
+        'stroke-width': 5.5,
+      }));
+      reticle.append(element('circle', {
+        class: 'reticle-ring',
+        cx: centre[0],
+        cy: centre[1] - 4,
+        r,
+        fill: 'none',
+        stroke: '#ffe27a',
+        'stroke-width': 2.8,
+        'stroke-dasharray': '9 5',
+      }));
+      for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const bx = centre[0] + dx * (r + 4);
+        const by = (centre[1] - 4) + dy * (r + 4);
+        reticle.append(element('path', {
+          d: `M ${bx - dx * 8} ${by} H ${bx} V ${by - dy * 8}`,
+          fill: 'none',
+          stroke: '#fff3ba',
+          'stroke-width': 2.4,
+          'stroke-linecap': 'round',
+        }));
+      }
+      world.append(reticle);
+    }
+    const hoverInfo = buildTacticalHoverInfo(battle, active, actor, stack, targetKind, selectedSpellId);
+    const deployMovableAlly = Boolean(deployment && stack.side === 'p' && deployment.movableIds.includes(stack.id));
+    const pad = element('rect', {
+      x: centre[0] - hit / 2,
+      y: centre[1] - hit / 2,
+      width: hit,
+      height: hit,
+      fill: targetable && targetKind !== 'spell' ? 'rgba(200, 62, 56, 0.14)' : 'transparent',
+      stroke: targetable && targetKind !== 'spell' ? 'rgba(248, 210, 152, 0.72)' : (deployMovableAlly && deploymentSelection === stack.id ? '#fff3ba' : 'none'),
+      'stroke-width': targetable && targetKind !== 'spell' ? 1.4 : (deployMovableAlly && deploymentSelection === stack.id ? 1.6 : 0),
+      ...(targetable ? {
         'data-target': stack.id,
         'data-kind': targetKind,
         ...(targetKind === 'spell' && selectedSpellId ? { 'data-spell-id': selectedSpellId } : {}),
-      });
-      pad.style.cursor = 'pointer';
-      world.append(pad);
-    }
+      } : {
+        'data-stack-hover': stack.id,
+        ...(deployMovableAlly ? { 'data-deploy-ally': stack.id } : {}),
+      }),
+    });
+    pad.style.cursor = (targetable || deployMovableAlly) ? (targetKind === 'spell' ? 'crosshair' : 'pointer') : 'help';
+    pad.addEventListener('pointerenter', () => setTacticalHoverPreview(hoverLayer, matrix, actorCentre, centre, hoverInfo));
+    pad.addEventListener('pointerleave', () => setTacticalHoverPreview(hoverLayer, matrix, actorCentre, centre, null));
+    world.append(pad);
   }
+  world.append(hoverLayer);
+  setTacticalHoverPreview(null, matrix, actorCentre, null, null);
   drawTacticalWeather(world, battle.arena?.weather);
   drawTacticalCommittedFeedback(world, matrix, battle, committedFeedback);
   if (worldOnly) return;
@@ -6431,11 +8872,30 @@ function tactical() {
   else $('stage-field').querySelector('.tactical-hero-plaque')?.remove();
   if (battle.status === 'ACTIVE' || deployment) paintTacticalRoundBadge($('stage-field'), battle);
   else $('stage-field').querySelector('.tactical-round-badge')?.remove();
+  if (tacticalIntent === 'spell' && selectedSpellId && battle.status === 'ACTIVE' && actor?.side === 'p') {
+    const stageField = $('stage-field');
+    let pill = stageField.querySelector('.tactical-spell-cancel-pill');
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'tactical-spell-cancel-pill';
+      pill.dataset.choice = 'cancel-spell-pill';
+      stageField.append(pill);
+    }
+    const spellName = data.SPELLS[selectedSpellId]?.n || selectedSpellId;
+    pill.textContent = `Cancel spell · ${spellName} ×`;
+    pill.setAttribute('aria-label', `Cancel spell (${spellName})`);
+    pill.onclick = cancelSpellTargeting;
+  } else {
+    $('stage-field').querySelector('.tactical-spell-cancel-pill')?.remove();
+  }
   const spellAllowanceText = actor?.side === 'p' ? ` · Spell: ${spellState.detail}` : '';
   const activeSpellCue = tacticalIntent === 'spell' && selectedSpellId
     ? `Casting ${data.SPELLS[selectedSpellId]?.n || selectedSpellId} — click a highlighted target`
     : '';
-  const status = sceneStatus(deployment ? 'Deployment' : battle.pendingSettlement ? (battle.outcome?.winner === 'p' ? 'Victory' : 'Battle ended') : `Round ${battle.round}`, deployment ? 'Arrange your force before combat.' : battle.pendingSettlement ? 'Review the outcome and return to your campaign.' : activeSpellCue || (actor ? `${battleTitle(actor)} · ${actor.side === 'p' ? 'Your turn' : 'Enemy turn'}${spellAllowanceText}` : 'Preparing the next turn'), deployment ? 'battle battle-deployment' : 'battle');
+  const isVastArena = Boolean(battle.arena && battle.arena.cols >= 12);
+  const deployClass = deployment ? (isVastArena ? 'battle battle-deployment battle-vast' : 'battle battle-deployment') : 'battle';
+  const status = sceneStatus(deployment ? 'Deployment' : battle.pendingSettlement ? (battle.outcome?.winner === 'p' ? 'Victory' : 'Battle ended') : `Round ${battle.round}`, deployment ? 'Arrange your force before combat.' : battle.pendingSettlement ? 'Review the outcome and return to your campaign.' : activeSpellCue || (actor ? `${battleTitle(actor)} · ${actor.side === 'p' ? 'Your turn' : 'Enemy turn'}${spellAllowanceText}` : 'Preparing the next turn'), deployClass);
   const statusSubtitle = status.querySelector('p') || status;
   statusSubtitle.dataset.spellAllowance = spellState.reason || (spellState.enabled ? 'available' : 'unavailable');
   const initiative = document.createElement('div');
@@ -6464,7 +8924,10 @@ function tactical() {
   status.append(initiative);
   if (deployment) {
     paintDeploymentTray(status, battle);
-    say(`Practice deployment. ${deployment.placedIds.length} of ${deployment.movableIds.length} formations placed. No campaign resources or troops are spent.`);
+    const intro = battle.practice === 'skirmish'
+      ? `Practice deployment. ${deployment.placedIds.length} of ${deployment.movableIds.length} formations placed. No campaign resources or troops are spent.`
+      : `Battle deployment. ${deployment.placedIds.length} of ${deployment.movableIds.length} formations placed. Select a formation and tap highlighted cells, or use Place all and Begin.`;
+    say(intro);
     return;
   }
   if (battle.pendingSettlement) showCombatResult('tactical');
@@ -6476,7 +8939,7 @@ function tactical() {
       return;
     }
     const spellMeta = {
-      spells: offers.length,
+      spells: spellState.readySpells ?? new Set(offers.map(o => o.spellId)).size,
       castThisRound: battle.castThisRound,
       mana: battle.mana,
       minSpellMana: spellState.minSpellMana,
@@ -6524,7 +8987,7 @@ function tactical() {
         shoot: 'M6 3.5 C15 7.5 15 16.5 6 20.5 L4.8 19 C12.5 15.6 12.5 8.4 4.8 5 Z M4 11.2 H18 L15 8.2 L16.2 7 L21.2 12 L16.2 17 L15 15.8 L18 12.8 H4 Z',
         spell: 'M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z M12 8.5 A3.5 3.5 0 1 0 12.01 8.5 Z',
         defend: 'M12 2.5 L20 6 V12.5 C20 17.5 16.5 20.5 12 22 C7.5 20.5 4 17.5 4 12.5 V6 Z M12 5.2 L6.5 7.6 V12.3 C6.5 15.8 9 18.1 12 19.3 C15 18.1 17.5 15.8 17.5 12.3 V7.6 Z',
-        wait: 'M6 3 H18 V6 L14 11 L14 13 L18 18 V21 H6 V18 L10 13 L10 11 L6 6 Z M8.5 5.5 L12 9.8 L15.5 5.5 Z',
+        wait: 'M6 2.5 H18 V5.5 L13.8 10.8 V13.2 L18 18.5 V21.5 H6 V18.5 L10.2 13.2 V10.8 L6 5.5 Z M8.5 5.5 L12 9.8 L15.5 5.5 Z M9 18.5 H15 L12 14.8 Z',
         auto: uiGlyphs.auto,
         retreat: 'M17 5 L7 12 L17 19 V14.5 H21 V9.5 H17 Z M4 6 H6 V18 H4 Z',
         'skip-bonus': 'M6 6 H9 L18 18 H15 Z M18 6 H15 L6 18 H9 Z',
@@ -6537,13 +9000,21 @@ function tactical() {
       if (row.reason) dockNode.dataset.spellReason = row.reason;
       dockNode.setAttribute('aria-label', `${row.label}. ${row.detail}`);
       dockNode.title = row.detail;
-      if (ACTION_ART[row.id]) {
+      const unitIsRanged = Boolean(actor && shootRange(battle, actor) > 0 && actor.shots > 0 && (legal.ranged.length > 0 || legal.melee.length === 0));
+      const artPath = row.id === 'attack'
+        ? (unitIsRanged ? ACTION_ART.shoot : ACTION_ART.attack)
+        : ACTION_ART[row.id];
+      if (artPath) {
         const image = document.createElement('img');
-        image.src = resolveAssetUrl(ACTION_ART[row.id]);
+        image.src = resolveAssetUrl(artPath);
         image.alt = '';
         image.className = 'action-art';
         dockNode.append(image);
-      } else dockNode.append(glyph(marks[row.id] || marks.auto));
+      } else if (row.id === 'auto') {
+        dockNode.append(gameIconElement('ui-auto'));
+      } else {
+        dockNode.append(glyph(marks[row.id] || marks.wait));
+      }
       const visibleLabel = document.createElement('span');
       visibleLabel.className = 'tactical-action-label';
       visibleLabel.textContent = row.label;
@@ -6575,7 +9046,23 @@ function tactical() {
       }
     }
     if (tacticalIntent === 'move') {
-      for (const cell of legal.moves) $('choices').append(button(moveLabel(cell), () => act('BATTLE', { action: 'move', stackId: active, to: cell }), false, `move:${cell[0]},${cell[1]}`));
+      const hint = sceneCopy(legal.melee.length + legal.ranged.length > 0
+        ? 'Click a green cell to move, or click any enemy in reach to attack directly.'
+        : 'Click a green cell on the battlefield to move.', 'tactical-move-guidance');
+      $('choices').append(hint);
+      if (legal.moves.length) {
+        const expander = document.createElement('details');
+        expander.className = 'tactical-move-expander';
+        const summary = document.createElement('summary');
+        summary.textContent = `Move cells (${legal.moves.length}) · Keyboard list`;
+        const list = document.createElement('div');
+        list.className = 'tactical-move-list';
+        for (const cell of legal.moves) {
+          list.append(button(moveLabel(cell), () => act('BATTLE', { action: 'move', stackId: active, to: cell }), false, `move:${cell[0]},${cell[1]}`));
+        }
+        expander.append(summary, list);
+        $('choices').append(expander);
+      }
     }
     if (tacticalIntent === 'melee') {
       for (const target of legal.melee) {
@@ -6644,6 +9131,140 @@ function tactical() {
   say(`${battle.practice} battle, round ${battle.round}. ${battle.stacks.filter(item => !item.dead).length} stacks remain. ${moraleLine} ${phase} ${modeLine || ''}${spellGuidance}${bonusLine}`);
 }
 
+function defenseOverlayPaused() {
+  return shouldAutoPauseDefense({
+    view,
+    suspended,
+    hidden: typeof document !== 'undefined' ? Boolean(document.hidden) : false,
+    menuSheet,
+    resourceSheet,
+    siteChoices,
+    pendingBuild,
+    retreatArmed,
+    confirmDialogOpen: typeof document !== 'undefined' ? Boolean($('confirm-dialog')?.open) : false,
+    buildConfirmVisible: typeof document !== 'undefined' ? Boolean($('build-confirm') && !$('build-confirm').hidden) : false,
+    retreatVisible: typeof document !== 'undefined' ? Boolean($('retreat') && !$('retreat').hidden) : false,
+    panelSheet: typeof document !== 'undefined' ? ($('panel')?.dataset?.sheet || '') : '',
+  });
+}
+
+function syncDefenseStatusUi(session = state?.defense) {
+  const host = $('scene-ui');
+  if (!host || view !== 'defense') return;
+  const autoPaused = Boolean(session?.status === 'ACTIVE' && !session.paused && defenseOverlayPaused());
+  if (!session?.pendingSettlement && !host.classList.contains('combat-result')) {
+    const summary = defenseSummary(session, { autoPaused });
+    if (!session) summary.title = defensePlan === 'endless' ? 'Endless preparation' : 'Siege preparation';
+    const heading = host.querySelector('h2');
+    const line = host.querySelector('p');
+    if (heading) heading.textContent = summary.title;
+    if (line) line.textContent = [summary.wave, summary.core].filter(Boolean).join(' · ');
+
+    let meters = host.querySelector('.defense-hud-meters');
+    if (!meters) {
+      meters = document.createElement('div');
+      meters.className = 'defense-hud-meters';
+
+      const waveBox = document.createElement('div');
+      waveBox.className = 'defense-meter-row';
+      waveBox.dataset.defenseWaveBar = '1';
+      const waveHead = document.createElement('div');
+      waveHead.className = 'defense-meter-head';
+      const waveTitle = document.createElement('span');
+      waveTitle.textContent = 'Wave';
+      const waveText = document.createElement('span');
+      waveText.dataset.defenseWaveText = '1';
+      waveHead.append(waveTitle, waveText);
+      const waveTrack = document.createElement('div');
+      waveTrack.className = 'defense-meter-track';
+      const waveFill = document.createElement('div');
+      waveFill.className = 'defense-meter-fill is-wave';
+      waveFill.dataset.defenseWaveFill = '1';
+      waveTrack.append(waveFill);
+      waveBox.append(waveHead, waveTrack);
+
+      const blastBox = document.createElement('div');
+      blastBox.className = 'defense-meter-row';
+      blastBox.dataset.defenseBlastIndicator = '1';
+      const blastHead = document.createElement('div');
+      blastHead.className = 'defense-meter-head';
+      const blastTitle = document.createElement('span');
+      blastTitle.textContent = 'Hero Blast';
+      const blastText = document.createElement('span');
+      blastText.dataset.defenseBlastText = '1';
+      blastHead.append(blastTitle, blastText);
+      const blastTrack = document.createElement('div');
+      blastTrack.className = 'defense-meter-track';
+      const blastFill = document.createElement('div');
+      blastFill.className = 'defense-meter-fill is-blast';
+      blastFill.dataset.defenseBlastFill = '1';
+      blastTrack.append(blastFill);
+      blastBox.append(blastHead, blastTrack);
+
+      meters.append(waveBox, blastBox);
+      host.append(meters);
+    }
+
+    const wave = defenseWaveProgress(session);
+    const waveTextEl = meters.querySelector('[data-defense-wave-text]');
+    const waveFillEl = meters.querySelector('[data-defense-wave-fill]');
+    if (waveTextEl) waveTextEl.textContent = wave.label;
+    if (waveFillEl) waveFillEl.style.width = `${Math.round(wave.waveRatio * 100)}%`;
+
+    const maxMp = session?.practice === 'skirmish'
+      ? (session.heroMaxMana ?? (state ? manaMax(state, data) : 0))
+      : (state ? manaMax(state, data) : 0);
+    const currentMana = session?.practice === 'skirmish' ? (session.heroMana ?? 0) : (state?.hero?.mana ?? 0);
+    const blast = defenseBlastStatus(session, currentMana, maxMp);
+    const blastRow = meters.querySelector('[data-defense-blast-indicator]');
+    const blastTextEl = meters.querySelector('[data-defense-blast-text]');
+    const blastFillEl = meters.querySelector('[data-defense-blast-fill]');
+    if (blastRow) {
+      blastRow.dataset.ready = blast.ready ? '1' : '0';
+      blastRow.title = blast.detail;
+    }
+    if (blastTextEl) blastTextEl.textContent = blast.label;
+    if (blastFillEl) blastFillEl.style.width = `${Math.round(blast.ratio * 100)}%`;
+  }
+
+  const phaseName = !session ? 'Preparation'
+    : session.pendingSettlement ? (session.winner === 'p' ? 'Victory pending' : session.winner === 'retreat' ? 'Retreated' : 'Defeat pending')
+    : session.status === 'PREP' || session.phase === 'place' ? 'Placement'
+    : session.paused ? 'Paused'
+    : autoPaused ? 'Auto-paused'
+    : 'Running';
+  const selectedEl = $('selected');
+  if (selectedEl && !menuSheet && !resourceSheet) {
+    selectedEl.textContent = session
+      ? `${phaseName} · ${session.practice} · ${defenseWaveLabel(session)} · core ${Math.max(0, Math.round(session.core))}`
+      : `${defensePlan === 'endless' ? 'Endless' : 'Campaign Siege'} preparation`;
+  }
+}
+
+async function requestDefenseRetreat() {
+  const session = state?.defense;
+  if (!session || !['PREP', 'ACTIVE'].includes(session.status) || session.pendingSettlement) return;
+  const endless = session.practice === 'endless';
+  const title = endless ? 'Retreat from Endless?' : session.practice === 'skirmish' ? 'Leave Defense Practice?' : 'Retreat from Siege?';
+  const body = session.adventureOrigin
+    ? 'Retreat from this siege and return to the adventure map? Victory rewards and stronghold capture will not be claimed.'
+    : endless
+      ? 'End this Endless defense run and return to War? Cleared waves are recorded and campaign gold is unchanged.'
+      : session.practice === 'skirmish'
+        ? 'End this practice defense and return to War? No campaign resources or troops are affected.'
+        : 'Retreat from this siege and return to the Kingdom? Victory rewards will not be claimed.';
+  const confirmLabel = endless ? 'Retreat from Endless' : session.practice === 'skirmish' ? 'Leave Practice' : 'Retreat from Siege';
+  const confirmed = await confirmInGame(title, body, confirmLabel);
+  if (!confirmed || !state?.defense || !['PREP', 'ACTIVE'].includes(state.defense.status)) return;
+  blastAim = false;
+  defenseSelectedPiece = null;
+  menuSheet = false;
+  setPanel(false);
+  if (act('RETREAT_DEFENSE', { confirm: true }) && state?.defense?.pendingSettlement && state.defense.winner === 'retreat') {
+    act('SETTLE_DEFENSE', {});
+  }
+}
+
 function defense() {
   board('defense');
   const session = state.defense;
@@ -6652,8 +9273,42 @@ function defense() {
   const markers = session ? defenseMarkers(session) : defensePreparationMarkers(state, data);
   const reduced = Boolean(state?.settings?.reducedMotion);
   const now = animTime();
+  const ground = modeGround('defense');
+  if (ground) {
+    const gateArt = ageBuildings.ages[ages[state.age]]?.walls;
+    if (gateArt?.file && (state.age === 0 || state.age === 7)) {
+      const plateau = state.age === 0 ? [1040, 194] : [975, 184];
+      const gateWidth = state.age === 0 ? 225 : 210;
+      const gateHeight = gateWidth * (gateArt.height / gateArt.width);
+      const foot = Array.isArray(gateArt.foot) && gateArt.foot.length === 2 ? gateArt.foot : [0.5, 0.95];
+      const gateGroup = element('g', {
+        'data-defense-gatehouse': '1',
+        'data-age': ages[state.age],
+        'pointer-events': 'none',
+      });
+      gateGroup.append(element('ellipse', {
+        cx: plateau[0], cy: plateau[1] - 4, rx: gateWidth * 0.42, ry: 18,
+        fill: '#00000044',
+      }));
+      gateGroup.append(element('image', {
+        href: gateArt.file,
+        x: plateau[0] - gateWidth * foot[0],
+        y: plateau[1] - gateHeight * foot[1],
+        width: gateWidth,
+        height: gateHeight,
+        opacity: '0.96',
+        'aria-label': `${data.AGES[state.age]?.n || 'Age'} fortress gatehouse`,
+      }));
+      world.append(gateGroup);
+    }
+  }
   for (const tower of markers.towers) {
     const at = project(matrix, tower.at);
+    const foundation = element('g', { 'data-tower-foundation': tower.id, 'pointer-events': 'none' });
+    foundation.append(element('ellipse', { cx: at[0], cy: at[1] + 10, rx: 25, ry: 11, fill: '#00000058' }));
+    foundation.append(element('ellipse', { cx: at[0], cy: at[1] + 8, rx: 22, ry: 9.5, fill: '#5b554a', stroke: '#8f8675', 'stroke-width': 1.5 }));
+    foundation.append(element('ellipse', { cx: at[0], cy: at[1] + 7, rx: 16, ry: 6.5, fill: '#3f3b33', stroke: '#71695b', 'stroke-width': 1 }));
+    world.append(foundation);
     const plate = towerPlate(state.age, tower.fam);
     const towerVisual = element('g', { 'data-tower-instance': tower.id, 'data-tower-family': tower.fam });
     if (!drawPlate(towerVisual, element, plate, at[0], at[1] + 8, 52, { opacity: tower.alive ? 1 : 0.4, time: now, clip: 'idle', reduced })) {
@@ -6661,7 +9316,7 @@ function defense() {
     }
     world.append(towerVisual);
     const name = data.TOWERS[tower.fam]?.names?.[state.age] || tower.fam;
-    queueLabel(name, at[0], at[1] - 28, { side: 'p', health: tower.maxHp ? tower.hp / tower.maxHp : 0, fullText: `${name}. ${Math.max(0, Math.round(tower.hp))} of ${tower.maxHp} HP` });
+    queueLabel(name, at[0], at[1] - 32, { side: 'p', fullText: `${name}. ${Math.max(0, Math.round(tower.hp))} of ${tower.maxHp} HP` });
     const runtime = session?.towers.find(entry => entry.id === tower.id);
     if (runtime && defenseTowerId === tower.id) {
       const points = Array.from({ length: 48 }, (_, index) => {
@@ -6670,43 +9325,103 @@ function defense() {
       });
       world.append(element('polygon', { points: points.join(' '), fill: '#e8cc7c12', stroke: '#e3ce9a', 'stroke-width': 1.5, 'stroke-dasharray': '4 5', 'pointer-events': 'none', 'data-tower-range': tower.id }));
     }
-    if (session) {
+    if (session && ['PREP', 'ACTIVE'].includes(session.status) && !session.pendingSettlement) {
       const inspect = element('circle', { cx: at[0], cy: at[1] - 12, r: targetSourceSize(frameFit.fit.scale || 1) * 2 / 3, fill: 'transparent', tabindex: 0, role: 'button', 'aria-label': `Inspect ${name}`, 'data-inspect-tower': tower.id });
-      const choose = () => { defenseTowerId = tower.id; setPanel(true); render(); };
+      const choose = () => { defenseTowerId = tower.id; defenseSelectedPiece = { kind: 'tower', id: tower.id }; setPanel(true); render(); };
       inspect.addEventListener('click', choose);
       inspect.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
       world.append(inspect);
     }
   }
-  for (const enemy of markers.enemies) {
-    const at = project(matrix, enemy.at);
-    const plate = attackerPlate(state.age, enemy.role);
-    const height = enemy.boss ? 64 : 40;
-    const walking = enemy.entered && !reduced ? 'walk' : 'idle';
-    if (drawPlate(world, element, plate, at[0], at[1] + 6, height, { opacity: enemy.entered ? 1 : 0.45, time: now, clip: 'walk', reduced })) {
-      /* The attacker plate is this age's role, not one shared class body. */
-    } else if (!drawJointedRole(world, [at[0], at[1] + 6], enemy.role, walking, { scale: enemy.boss ? 0.1 : 0.08, reduced })) {
-      world.append(element('circle', { cx: at[0], cy: at[1], r: enemy.boss ? 14 : 8, fill: '#c83e38', opacity: enemy.entered ? 1 : 0.45 }));
+  const isPlacePhase = Boolean(session && !session.pendingSettlement && (session.status === 'PREP' || (session.status === 'ACTIVE' && session.phase === 'place')));
+  const isActiveCombat = Boolean(session && session.status === 'ACTIVE' && !session.pendingSettlement);
+  const deployedArmyMap = session?.armies && typeof session.armies === 'object' ? session.armies : {};
+  const hasUndeployedArmy = Boolean(state?.army?.some(stack => stack.count > 0 && !deployedArmyMap[stack.id] && !(session?.armyDeployed && session.army?.stackId === stack.id)));
+  if (isPlacePhase || (isActiveCombat && (!session.heroDeployed || !session.armyDeployed || hasUndeployedArmy))) {
+    const occupiedPads = new Set(session.towers.filter(tower => tower.placed !== false).map(tower => tower.siteId).filter(Boolean));
+    if (session.heroDeployed && session.heroSite) occupiedPads.add(session.heroSite);
+    for (const armyEntry of Object.values(deployedArmyMap)) {
+      if (armyEntry?.siteId) occupiedPads.add(armyEntry.siteId);
     }
-    if (enemy.telegraphId) world.append(element('circle', { cx: at[0], cy: at[1], r: 18, fill: 'none', stroke: '#f1e9d9', 'stroke-width': 2 }));
-  }
-  for (const shot of markers.projectiles) {
-    const at = project(matrix, shot.at);
-    if (!drawPlate(world, element, projectilePlate(shot.fam), at[0], at[1] + 6, 18, { time: now, clip: 'walk', reduced })) {
-      world.append(element('circle', { cx: at[0], cy: at[1], r: 3, fill: '#f1e9d9' }));
+    if (session.armyDeployed && session.army?.siteId) occupiedPads.add(session.army.siteId);
+    for (const site of contract.geometry.defense.sites) {
+      if (occupiedPads.has(site.id)) continue;
+      const [x, y, w, h] = site.rect;
+      const at = project(matrix, [x + w / 2, y + h / 2]);
+      const selectedPad = defensePad === site.id;
+      const pad = element('g', {
+        'data-defense-pad': site.id,
+        'data-pad-style': 'stone-foundation',
+        'data-pad-selected': selectedPad ? '1' : '0',
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `Select stone foundation pad ${site.id}`,
+      });
+      pad.style.cursor = 'pointer';
+      pad.append(element('ellipse', { cx: at[0], cy: at[1] + 5, rx: 24, ry: 10.5, fill: '#00000058', 'pointer-events': 'none' }));
+      pad.append(element('ellipse', {
+        cx: at[0], cy: at[1] + 2, rx: 21, ry: 9,
+        fill: selectedPad ? '#2c4d57' : '#5b5449',
+        stroke: selectedPad ? '#7ad8e6' : '#8e8472',
+        'stroke-width': selectedPad ? 2.2 : 1.4,
+        'pointer-events': 'none',
+      }));
+      pad.append(element('ellipse', {
+        cx: at[0], cy: at[1] + 1, rx: 14, ry: 6,
+        fill: selectedPad ? '#1d3740' : '#3a362f',
+        stroke: selectedPad ? '#b2eef7' : '#736b5c',
+        'stroke-width': 1,
+        'pointer-events': 'none',
+      }));
+      const padCode = element('text', {
+        x: at[0], y: at[1] + 5,
+        'text-anchor': 'middle',
+        'font-size': 12,
+        'font-weight': 700,
+        fill: selectedPad ? '#eefcff' : '#ddd4c0',
+        'pointer-events': 'none',
+      });
+      padCode.textContent = site.id;
+      pad.append(padCode);
+      pad.append(element('ellipse', { cx: at[0], cy: at[1] + 2, rx: 26, ry: 13, fill: 'transparent', 'pointer-events': 'all' }));
+      const choosePad = event => {
+        event?.stopPropagation?.();
+        if (isPlacePhase && defenseSelectedPiece) {
+          const piece = defenseSelectedPiece;
+          defenseSelectedPiece = null;
+          defensePad = site.id;
+          if (piece.kind === 'tower') {
+            const tower = session.towers.find(entry => entry.id === piece.id);
+            if (tower?.placed === false) act('DEPLOY_DEFENSE_TOWER', { towerId: piece.id, siteId: site.id });
+            else act('REPOSITION_DEFENSE_PIECE', { kind: 'tower', id: piece.id, siteId: site.id });
+            return;
+          }
+          if (piece.kind === 'hero') {
+            if (session.heroDeployed) act('REPOSITION_DEFENSE_PIECE', { kind: 'hero', id: 'hero', siteId: site.id });
+            else act('DEPLOY_DEFENSE_HERO', { siteId: site.id });
+            return;
+          }
+          if (piece.kind === 'army') {
+            if (deployedArmyMap[piece.id]) act('REPOSITION_DEFENSE_PIECE', { kind: 'army', id: piece.id, siteId: site.id });
+            else act('DEPLOY_DEFENSE_STACK', { stackId: piece.id, siteId: site.id });
+            return;
+          }
+        }
+        defensePad = site.id;
+        render();
+      };
+      pad.addEventListener('click', choosePad);
+      pad.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choosePad(event); } });
+      world.append(pad);
     }
   }
-  if (markers.army) {
-    const at = project(matrix, markers.army.at);
-    const stack = state.army.find(item => item.id === markers.army.stackId);
-    const armyClip = session?.status === 'ACTIVE' && !session.paused && !reduced ? 'walk' : 'idle';
-    if (drawPlate(world, element, plateForStack(stack), at[0], at[1] + 8, 48, { time: now, clip: 'idle', reduced })) {
-      /* Deployed stack uses its own age plate. */
-    } else if (!(stack?.kind === 'role' && drawJointedRole(world, [at[0], at[1] + 8], stack.type, armyClip, { reduced }))) {
-      world.append(element('polygon', { points: `${at[0]},${at[1] - 14} ${at[0] + 12},${at[1] + 10} ${at[0] - 12},${at[1] + 10}`, fill: '#9bb7d0' }));
-    }
+  let dynamicLayer = world.querySelector('#defense-dynamic-layer');
+  if (!dynamicLayer) {
+    dynamicLayer = element('g', { id: 'defense-dynamic-layer' });
+    world.append(dynamicLayer);
   }
-  if (blastAim && session?.status === 'ACTIVE' && session.heroDeployed) {
+  paintDefenseEntities(dynamicLayer, markers, session, matrix, reduced, now);
+  if (blastAim && isActiveCombat && !isPlacePhase && session.heroDeployed && (session.heroHp ?? 1) > 0) {
     for (let y = 0; y < contract.geometry.defense.rows; y++) {
       for (let x = 0; x < contract.geometry.defense.cols; x++) {
         const cell = element('polygon', {
@@ -6722,64 +9437,140 @@ function defense() {
       }
     }
   }
-  if (session?.status === 'ACTIVE' && (!session.heroDeployed || !session.armyDeployed)) {
-    const occupiedPads = new Set(session.towers.map(tower => tower.siteId).filter(Boolean));
-    if (session.heroSite) occupiedPads.add(session.heroSite);
-    if (session.army?.siteId) occupiedPads.add(session.army.siteId);
-    for (const site of contract.geometry.defense.sites) {
-      if (occupiedPads.has(site.id)) continue;
-      const [x, y, w, h] = site.rect;
-      const pad = element('polygon', {
-        points: cellPoints(matrix, x, y, w, h),
-        fill: defensePad === site.id ? '#70b9c544' : '#d5b57322',
-        stroke: '#e6d3a1',
-        'data-defense-pad': site.id,
-      });
-      pad.style.cursor = 'pointer';
-      pad.onclick = event => {
-        event.stopPropagation();
-        defensePad = site.id;
-        render();
-      };
-      world.append(pad);
-    }
-  }
-  if (markers.hero) {
-    const at = project(matrix, markers.hero.at);
-    const heroFigure = { x: at[0], y: at[1] + 8, clip: 'idle', time: animTime(), reduced: Boolean(state.settings.reducedMotion), worn: wornKit() };
-    if (!drawActor(world, element, state.hero.class, { ...heroFigure, scale: 0.12 }) && !drawBoundActor(world, element, state.hero.class, { ...heroFigure, scale: 0.28 })) {
-      groundToken(world, at[0], at[1], state.hero.class);
-    }
-  }
+  // Hero entity is rendered inside paintDefenseEntities above.
   if (worldOnly) return;
-  const summary = defenseSummary(session);
+  const autoPaused = Boolean(isActiveCombat && !session.paused && defenseOverlayPaused());
+  const summary = defenseSummary(session, { autoPaused });
   if (!session) summary.title = defensePlan === 'endless' ? 'Endless preparation' : 'Siege preparation';
   sceneStatus(summary.title, [summary.wave, summary.core].filter(Boolean).join(' · '), 'battle defense-status');
+  syncDefenseStatusUi(session);
   if (session?.pendingSettlement) showCombatResult('defense');
-  if (session && defenseTowerId) {
+  if (session && ['PREP', 'ACTIVE'].includes(session.status) && !session.pendingSettlement && defenseTowerId) {
     const tower = session.towers.find(entry => entry.id === defenseTowerId);
     if (tower) {
       const name = data.TOWERS[tower.fam]?.names?.[state.age] || tower.fam;
       choiceHeading(name);
-      $('choices').append(sceneCopy(`HP ${Math.max(0, Math.round(tower.hp))}/${tower.maxHp} · Range ${tower.rng} · Damage ${tower.dmg}`, 'tower-detail'));
+      $('choices').append(sceneCopy(`HP ${Math.max(0, Math.round(tower.hp))}/${tower.maxHp} · Range ${tower.rng} · Damage ${tower.dmg}${tower.siteId ? ` · Pad ${tower.siteId}` : ' · In reserve'}`, 'tower-detail'));
+      if (isPlacePhase && tower.placed !== false) {
+        $('choices').append(button(`Pick up ${name}`, () => {
+          defenseTowerId = null;
+          defenseSelectedPiece = null;
+          act('PICKUP_DEFENSE_PIECE', { kind: 'tower', id: tower.id });
+        }, false, `pickup-tower:${tower.id}`));
+        if (defensePad && defensePad !== tower.siteId) {
+          $('choices').append(button(`Move ${name} to ${defensePad}`, () => {
+            act('REPOSITION_DEFENSE_PIECE', { kind: 'tower', id: tower.id, siteId: defensePad });
+          }, false, `move-tower:${tower.id}`));
+        }
+      }
       $('choices').append(button('Close range preview', () => { defenseTowerId = null; render(); }, false, 'tower-range-close'));
     }
   }
-  const phaseName = !session ? 'Preparation' : session.pendingSettlement ? (session.winner === 'p' ? 'Victory pending' : 'Defeat pending') : session.paused ? 'Paused' : 'Running';
-  $('selected').textContent = session ? `${phaseName} · ${session.practice} · ${defenseWaveLabel(session)} · core ${Math.max(0, Math.round(session.core))}` : `${defensePlan === 'endless' ? 'Endless' : 'Campaign Siege'} preparation`;
-  if (session?.status === 'ACTIVE') {
+  if (isPlacePhase) {
+    const occupied = new Set(session.towers.filter(tower => tower.placed !== false).map(tower => tower.siteId).filter(Boolean));
+    if (session.heroDeployed && session.heroSite) occupied.add(session.heroSite);
+    for (const armyEntry of Object.values(deployedArmyMap)) {
+      if (armyEntry?.siteId) occupied.add(armyEntry.siteId);
+    }
+    if (session.armyDeployed && session.army?.siteId) occupied.add(session.army.siteId);
+    dockIcon('Auto-place', 'Place towers, hero, and available formations', 'M4 12 L9 7 L14 12 L20 6 M4 18 H20', () => act('AUTO_PLACE_DEFENSE', {}), false, 'auto-place-defense');
+    dockIcon('Begin Wave', 'Start this wave with your placed defenses', 'M8 5 L18 12 L8 19 Z', () => act('BEGIN_DEFENSE_WAVE', {}), false, 'begin-defense-wave');
+    choiceHeading('Wave preparation');
+    $('choices').append(button('Begin Wave', () => { defenseSelectedPiece = null; act('BEGIN_DEFENSE_WAVE', {}); }, false, 'begin-defense-wave', true));
+    $('choices').append(button('Auto-place defenses', () => { defenseSelectedPiece = null; act('AUTO_PLACE_DEFENSE', {}); }, false, 'auto-place-defense', true));
+    if (defenseSelectedPiece) {
+      const desc = defenseSelectedPiece.kind === 'hero'
+        ? 'Hero selected — tap an unoccupied pad (D1–D8) on the field.'
+        : defenseSelectedPiece.kind === 'tower'
+          ? 'Tower selected — tap an unoccupied pad on the field.'
+          : 'Formation selected — tap an unoccupied pad on the field.';
+      $('choices').append(sceneCopy(desc, 'defense-selected-piece'));
+      $('choices').append(button('Clear piece selection', () => { defenseSelectedPiece = null; render(); }, false, 'defense-clear-piece'));
+    }
+    $('choices').append(button(defensePad ? `Placement ${defensePad}` : 'Placement: the lane', () => { defensePad = ''; render(); }, false, 'defense-pad-lane'));
+    for (const site of contract.geometry.defense.sites) {
+      if (occupied.has(site.id)) continue;
+      $('choices').append(button(defensePad === site.id ? `Selected ${site.id}` : `Place on ${site.id}`, () => { defensePad = site.id; render(); }, false, `defense-pad:${site.id}`));
+    }
+    choiceHeading('Placed on field');
+    for (const tower of session.towers.filter(entry => entry.placed !== false)) {
+      const tName = data.TOWERS[tower.fam]?.names?.[state.age] || data.TOWERS[tower.fam]?.n || tower.fam;
+      $('choices').append(button(`${tName} (${tower.siteId || 'pad'}) · Range ${tower.rng}`, () => {
+        defenseTowerId = tower.id;
+        defenseSelectedPiece = { kind: 'tower', id: tower.id };
+        render();
+      }, false, `select-placed-tower:${tower.id}`));
+      $('choices').append(button(`Pick up ${tName}`, () => act('PICKUP_DEFENSE_PIECE', { kind: 'tower', id: tower.id }), false, `pickup-tower:${tower.id}`));
+    }
+    if (session.heroDeployed) {
+      $('choices').append(button(`Hero (${session.heroSite || 'lane'})`, () => {
+        defenseSelectedPiece = { kind: 'hero', id: 'hero' };
+        render();
+      }, false, 'select-placed-hero'));
+      if (defensePad && defensePad !== session.heroSite) {
+        $('choices').append(button(`Move Hero to ${defensePad}`, () => act('REPOSITION_DEFENSE_PIECE', { kind: 'hero', id: 'hero', siteId: defensePad }), false, 'move-hero'));
+      }
+      $('choices').append(button('Pick up Hero', () => act('PICKUP_DEFENSE_PIECE', { kind: 'hero', id: 'hero' }), false, 'pickup-hero'));
+    }
+    for (const entry of Object.values(deployedArmyMap)) {
+      const title = stackTitle(entry, data);
+      $('choices').append(button(`${title} (${entry.siteId || 'lane'})`, () => {
+        defenseSelectedPiece = { kind: 'army', id: entry.stackId };
+        render();
+      }, false, `select-placed-army:${entry.stackId}`));
+      if (defensePad && defensePad !== entry.siteId) {
+        $('choices').append(button(`Move ${title} to ${defensePad}`, () => act('REPOSITION_DEFENSE_PIECE', { kind: 'army', id: entry.stackId, siteId: defensePad }), false, `move-army:${entry.stackId}`));
+      }
+      $('choices').append(button(`Pick up ${title}`, () => act('PICKUP_DEFENSE_PIECE', { kind: 'army', id: entry.stackId }), false, `pickup-army:${entry.stackId}`));
+    }
+    choiceHeading('Reserves & deploy');
+    for (const tower of session.towers.filter(entry => entry.placed === false && entry.hp > 0)) {
+      const tName = data.TOWERS[tower.fam]?.names?.[state.age] || data.TOWERS[tower.fam]?.n || tower.fam;
+      $('choices').append(button(`Select ${tName} (reserve)`, () => {
+        defenseSelectedPiece = { kind: 'tower', id: tower.id };
+        render();
+      }, false, `select-reserve-tower:${tower.id}`));
+      if (defensePad) {
+        $('choices').append(button(`Place ${tName} on ${defensePad}`, () => act('DEPLOY_DEFENSE_TOWER', { towerId: tower.id, siteId: defensePad }), false, `place-tower:${tower.id}`));
+      }
+    }
+    if (!session.heroDeployed) {
+      $('choices').append(button(defensePad ? `Deploy Hero on ${defensePad}` : 'Deploy Hero on the lane', () => act('DEPLOY_DEFENSE', defensePad ? { siteId: defensePad } : {}), false, 'deploy-hero', true));
+    }
+    if (!session.armyDeployed) {
+      for (const stack of state.army) {
+        if (stack.count <= 0) continue;
+        $('choices').append(button((defensePad ? `Deploy on ${defensePad} ` : 'Deploy ') + stackTitle(stack, data), () => act('DEPLOY_ARMY', defensePad ? { stackId: stack.id, siteId: defensePad } : { stackId: stack.id }), false, `deploy-army:${stack.id}`, true));
+      }
+    } else {
+      for (const stack of state.army) {
+        if (stack.count <= 0 || deployedArmyMap[stack.id]) continue;
+        $('choices').append(button((defensePad ? `Deploy on ${defensePad} ` : 'Deploy ') + stackTitle(stack, data), () => act('DEPLOY_DEFENSE_STACK', defensePad ? { stackId: stack.id, siteId: defensePad } : { stackId: stack.id }), false, `deploy-army:${stack.id}`, true));
+      }
+    }
+    const retreatLabel = session.practice === 'endless' ? 'Retreat from Endless' : 'Retreat from Siege';
+    $('choices').append(button(retreatLabel, () => requestDefenseRetreat(), false, 'defense-retreat', true));
+    if (session.practice === 'skirmish') $('choices').lastElementChild.textContent = 'Leave Practice';
+  } else if (isActiveCombat) {
     dockIcon(session.paused ? 'Resume' : 'Pause', session.paused ? 'Resume continues this wave' : 'Pause freezes the attackers', session.paused ? 'M8 5 L18 12 L8 19 Z' : 'M7 5 H10 V19 H7 Z M14 5 H17 V19 H14 Z', () => act('DEFENSE', { paused: !session.paused, dt: 0 }), false, 'defense-pause');
     dockIcon(session.speed === 2 ? 'Speed 1×' : 'Speed 2×', 'Changes how fast the wave advances', session.speed === 2 ? 'M8 6 L14 12 L8 18 Z' : 'M6 6 L11 12 L6 18 Z M12 6 L17 12 L12 18 Z', () => act('DEFENSE', { speed: session.speed === 2 ? 1 : 2, paused: session.paused, dt: 0 }), false, 'defense-speed');
     if (session.heroDeployed) {
-      const ready = state.hero.mana >= 40 && (session.heroHp ?? 1) > 0;
+      const heroAlive = (session.heroHp ?? 1) > 0;
+      const blastMana = session.practice === 'skirmish' ? (session.heroMana ?? 0) : (state.hero.mana ?? 0);
+      const ready = heroAlive && blastMana >= 40;
+      const blastReason = !heroAlive ? 'Hero defeated' : ready ? '40 mana. Choose a cell.' : `Mana ${Math.floor(blastMana)}/40`;
       const heroAt = markers.hero?.at;
-      dockIcon(ready ? 'Aim hero blast' : 'Hero blast', ready ? '40 mana. Choose a cell.' : 'Need 40 mana', 'M12 2 L14 9 L21 12 L14 15 L12 22 L10 15 L3 12 L10 9 Z', () => { blastAim = ready ? !blastAim : false; render(); }, !ready, 'defense-cast');
+      dockIcon(ready ? 'Aim hero blast' : 'Hero blast', blastReason, 'M12 2 L14 9 L21 12 L14 15 L12 22 L10 15 L3 12 L10 9 Z', () => { blastAim = ready ? !blastAim : false; render(); }, !ready, 'defense-cast');
       if (ready && heroAt) $('choices').append(button('Blast at the hero', () => { blastAim = false; act('DEFENSE_CAST', { x: heroAt[0], y: heroAt[1] }); }, false, 'defense-cast-hero', true));
+      else if (!ready) $('choices').append(button(`Hero blast · ${blastReason}`, () => {}, true, 'defense-cast-status'));
     }
-    const occupied = new Set(session.towers.map(tower => tower.siteId).filter(Boolean));
-    if (session.heroSite) occupied.add(session.heroSite);
-    if (session.army?.siteId) occupied.add(session.army.siteId);
-    if (!session.heroDeployed || !session.armyDeployed) {
+    const occupied = new Set(session.towers.filter(tower => tower.placed !== false).map(tower => tower.siteId).filter(Boolean));
+    if (session.heroDeployed && session.heroSite) occupied.add(session.heroSite);
+    for (const armyEntry of Object.values(deployedArmyMap)) {
+      if (armyEntry?.siteId) occupied.add(armyEntry.siteId);
+    }
+    if (session.armyDeployed && session.army?.siteId) occupied.add(session.army.siteId);
+    if (!session.heroDeployed || !session.armyDeployed || hasUndeployedArmy) {
       $('choices').append(button(defensePad ? `Placement ${defensePad}` : 'Placement: the lane', () => { defensePad = ''; render(); }, false, 'defense-pad-lane'));
       for (const site of contract.geometry.defense.sites) {
         if (occupied.has(site.id)) continue;
@@ -6787,11 +9578,16 @@ function defense() {
       }
     }
     if (!session.heroDeployed) {
-      $('choices').append(button(defensePad ? `Deploy hero on ${defensePad}` : 'Deploy hero on the lane', () => act('DEPLOY_DEFENSE', defensePad ? { siteId: defensePad } : {}), false, 'deploy-hero', true));
+      $('choices').append(button(defensePad ? `Deploy Hero on ${defensePad}` : 'Deploy Hero on the lane', () => act('DEPLOY_DEFENSE', defensePad ? { siteId: defensePad } : {}), false, 'deploy-hero', true));
     }
     if (!session.armyDeployed) {
       for (const stack of state.army) {
         $('choices').append(button((defensePad ? `Deploy on ${defensePad} ` : 'Deploy ') + stackTitle(stack, data), () => act('DEPLOY_ARMY', defensePad ? { stackId: stack.id, siteId: defensePad } : { stackId: stack.id }), false, `deploy-army:${stack.id}`, true));
+      }
+    } else if (hasUndeployedArmy) {
+      for (const stack of state.army) {
+        if (stack.count <= 0 || deployedArmyMap[stack.id]) continue;
+        $('choices').append(button((defensePad ? `Deploy on ${defensePad} ` : 'Deploy ') + stackTitle(stack, data), () => act('DEPLOY_DEFENSE_STACK', defensePad ? { stackId: stack.id, siteId: defensePad } : { stackId: stack.id }), false, `deploy-army:${stack.id}`, true));
       }
     }
     if (session.practice === 'siege') {
@@ -6799,12 +9595,15 @@ function defense() {
       const ready = wave >= 0 && !session.earlyCalls.includes(wave);
       $('choices').append(button(ready ? `Early call wave ${wave + 1}` : 'Early call — clear a wave first', () => act('EARLY_CALL', {}), !ready, 'early-call'));
     }
+    const retreatLabel = session.practice === 'endless' ? 'Retreat from Endless' : 'Retreat from Siege';
+    $('choices').append(button(retreatLabel, () => requestDefenseRetreat(), false, 'defense-retreat', true));
+    if (session.practice === 'skirmish') $('choices').lastElementChild.textContent = 'Leave Practice';
   }
   if (session?.pendingSettlement) $('choices').append(button('Apply the defense result', () => act('SETTLE_DEFENSE', {}), false, 'settle-defense'));
   if (!session) {
     choiceHeading('Choose defense');
     for (const [practice, label, detail] of [
-      ['siege', 'Campaign Siege', 'Five waves. A settled victory pays campaign rewards.'],
+      ['siege', 'Campaign Siege', 'Five+ waves with boss. A settled victory pays campaign rewards.'],
       ['endless', 'Endless', 'The assault continues until the core falls.'],
     ]) {
       const mode = button(label, () => { defensePlan = practice; render(); }, false, `defense-mode:${practice}`);
@@ -6819,35 +9618,58 @@ function defense() {
     $('choices').append(button('Return to War', () => { view = 'war'; render(); }, false, 'defense-back-war'));
     $('choices').append(sceneCopy(defensePlan === 'endless'
       ? 'Endless records each cleared wave and ends only when the core falls.'
-      : 'Campaign Siege is a five-wave campaign defense. The result settles once.', 'defense-plan-detail'));
+      : `Campaign Siege (${5 + Math.min(3, state.age)} waves, boss final wave). The result settles once.`, 'defense-plan-detail'));
     choiceHeading(`Tower roster · ${state.towers.length}/${2 + levelOf('workshop')}`);
     const room = state.towers.length < 2 + levelOf('workshop');
     for (const family of Object.keys(data.TOWERS)) {
-      const owned = state.towers.some(tower => tower.fam === family);
       const payment = towerPurchaseCost(data, family, state.age);
-      const short = Object.entries(payment).filter(([key, amount]) => state.resources[key] < amount).map(([key, amount]) => `${Math.ceil(amount - state.resources[key])} ${key}`);
-      const reason = owned ? 'That family is already built.' : !room ? 'Siege Workshop level adds a tower slot.' : short.length ? `Need ${short.join(', ')}.` : '';
-      $('choices').append(costButton(`Buy ${data.TOWERS[family].n}`, payment, () => act('BUY_TOWER', { family }), owned || !room || short.length > 0, `buy-tower:${family}`, family === 'splash', reason));
+      const reason = !room ? 'Siege Workshop level adds a tower slot.' : '';
+      const towerName = data.TOWERS[family].n;
+      const towerRole = data.TOWERS[family].role || `Build ${towerName}.`;
+      $('choices').append(costButton(`Buy ${towerName}`, payment, () => previewAction(
+        'BUY_TOWER',
+        { family },
+        `Buy ${towerName}`,
+        towerPurchaseCost(data, family, state.age),
+        `${towerRole} Resources are spent only when you confirm.`,
+        `buy-tower:${family}`,
+      ), !room, `buy-tower:${family}`, family === 'splash', reason, '', {
+        getPayment: () => towerPurchaseCost(data, family, state.age),
+        getStaticBlock: () => state.towers.length >= 2 + levelOf('workshop') ? 'Siege Workshop level adds a tower slot.' : '',
+        baseDetail: towerRole,
+      }));
     }
     for (const tower of state.towers) {
       if (tower.tier === state.age) continue;
       const multiplier = tower.tier + 1;
       const payment = { wood: 120 * multiplier, stone: 100 * multiplier, gold: 80 * multiplier };
       const short = Object.entries(payment).filter(([key, amount]) => state.resources[key] < amount).map(([key, amount]) => `${Math.ceil(amount - state.resources[key])} ${key}`);
-      const reason = short.length ? `Need ${short.join(', ')}.` : `Bring ${data.TOWERS[tower.fam].n} from ${data.AGES[tower.tier].n} to ${data.AGES[state.age].n}.`;
+      const detail = `Bring ${data.TOWERS[tower.fam].n} from ${data.AGES[tower.tier].n} to ${data.AGES[state.age].n}.`;
+      const reason = short.length ? `Need ${short.join(', ')}.` : detail;
       const name = data.TOWERS[tower.fam]?.names?.[state.age] || data.TOWERS[tower.fam]?.n || tower.fam;
-      $('choices').append(costButton(`Retrofit ${name}`, payment, () => act('RETROFIT', { towerId: tower.id }), short.length > 0, `retrofit:${tower.id}`, false, reason));
+      $('choices').append(costButton(`Retrofit ${name}`, payment, () => previewAction(
+        'RETROFIT',
+        { towerId: tower.id },
+        `Retrofit ${name}`,
+        { wood: 120 * (tower.tier + 1), stone: 100 * (tower.tier + 1), gold: 80 * (tower.tier + 1) },
+        `${detail} Keeps ID, rank and XP. Resources are spent only when you confirm.`,
+        `retrofit:${tower.id}`,
+      ), short.length > 0, `retrofit:${tower.id}`, false, reason, '', {
+        getPayment: () => ({ wood: 120 * (tower.tier + 1), stone: 100 * (tower.tier + 1), gold: 80 * (tower.tier + 1) }),
+        getStaticBlock: () => '',
+        baseDetail: detail,
+      }));
     }
   }
   const upcoming = markers.queue.slice(0, 6).map(enemy => `${enemy.role}${enemy.boss ? ' boss' : ''}`).join(', ');
   const towerLine = markers.towers.map(tower => `${tower.fam} ${Math.max(0, Math.round(tower.hp))}`).join(', ');
   let guidance = !session
-    ? 'Preparation. Buy or retrofit towers, deploy a Hero and one army stack, then resume.'
-    : 'The starter towers cover the lane. Archers and sappers punish an undefended lane. Deploy the hero and one army stack before resuming.';
+    ? 'Preparation. Buy or retrofit towers, deploy your Hero and army stacks, then resume.'
+    : 'The starter towers cover the lane. Archers and sappers punish an undefended lane. Deploy your hero and army stacks before resuming.';
   if (session?.pendingSettlement) guidance = session.winner === 'p' ? 'The lane held. Apply the result. The reward is paid once.' : 'The core fell. Apply the result. Losses are recorded once.';
   else if (session?.paused) guidance = 'Paused. Resume continues this same wave. Nothing is caught up while paused.';
   else if (blastAim) guidance = 'Choose a cell on the field. The blast spends 40 mana at that world point and does not move the wave. Pause still freezes the attackers.';
-  else if (session) guidance = `Running. Cleared ${session.clearedWaves} of ${session.waves}. Core ${Math.max(0, Math.round(session.core))}. Towers ${towerLine}. ${session.heroDeployed ? 'Hero is deployed.' : 'Deploy the hero.'} ${session.armyDeployed ? 'A stack is deployed.' : 'Deploy one stack.'} Aim the blast or cast it at the hero. Positive morale does not add a turn in Defense or Endless.`;
+  else if (session) guidance = `Running. Cleared ${session.clearedWaves} of ${session.waves}. Core ${Math.max(0, Math.round(session.core))}. Towers ${towerLine}. ${session.heroDeployed ? 'Hero is deployed.' : 'Deploy the hero.'} ${hasUndeployedArmy ? 'More stacks ready to deploy.' : session.armyDeployed ? 'Army stacks deployed.' : 'Deploy army stacks.'} Aim the blast or cast it at the hero. Positive morale does not add a turn in Defense or Endless.`;
   const preview = upcoming ? ` Next ${upcoming}.` : '';
   say(guidance + preview);
 }
@@ -6862,7 +9684,7 @@ function story() {
     if (!state.story.rival) for (const name of RIVALS) $('choices').append(button(name, () => act('CHOOSE_RIVAL', { name })));
   }
   const chapter = data.STORY[state.story.chapter];
-  const screen = storyScreen(state, data);
+  const screen = storyScreen(state, data, { commanderName: state.hero?.name });
   choiceHeading('Chapter');
   if (screen.choices.length && chapter) {
     for (const [index, choice] of chapter.ch.entries()) $('choices').append(button(choice.t, () => act('STORY_CHOICE', { index })));
@@ -6892,10 +9714,30 @@ function story() {
     }
     $('choices').append(node);
   }
-  choiceHeading('Age records');
+  choiceHeading('Age milestones');
   for (let age = 0; age <= 7; age++) {
     const claimed = Boolean(state.story.milestones[age]);
-    $('choices').append(button((claimed ? 'Recorded: ' : 'Record milestone: ') + data.AGES[age].n, () => act('CLAIM_MILESTONE', { age }), claimed || state.age < age));
+    const ready = !claimed && state.age >= age;
+    const reward = AGE_MILESTONES[age] || {};
+    const statusText = claimed ? 'Claimed' : ready ? 'Ready' : 'Locked';
+    const title = `${statusText}: ${data.AGES[age].n}`;
+    const node = button(title, () => act('CLAIM_MILESTONE', { age }), claimed || state.age < age, `claim-milestone:${age}`);
+    if (Object.keys(reward).length) {
+      node.classList.add('cost-action');
+      const costs = document.createElement('span');
+      costs.className = 'cost-icons';
+      for (const [key, amount] of Object.entries(reward)) {
+        const icon = resourceIcon(key);
+        if (icon) costs.append(icon);
+        const figure = document.createElement('span');
+        figure.className = 'cost-amount';
+        figure.textContent = String(amount);
+        costs.append(figure);
+      }
+      node.append(costs);
+      node.setAttribute('aria-label', `${title}. Payout ${Object.entries(reward).map(([key, amount]) => `${amount} ${key}`).join(', ')}.`);
+    }
+    $('choices').append(node);
   }
   const logs = state.story.choices.map((flag, index) => data.STORY[index]?.ch.find(choice => choice.flag === flag)?.log).filter(Boolean);
   say(screen.text + (logs.length ? ' Saved record: ' + logs.join(' ') : '') + ' Choices, the rival and claims stay in the save. ' + blocked.loot);
@@ -6919,27 +9761,296 @@ function startDefense(practice = defensePlan) {
   const type = practice === 'endless' ? 'START_ENDLESS' : 'START_SIEGE';
   act(type, {});
   if (!state.defense) return;
-  act('DEFENSE', { paused: true, dt: 0 });
+  if (state.defense.status === 'ACTIVE') act('DEFENSE', { paused: true, dt: 0 });
   view = 'defense';
   setPanel(false);
   render();
 }
+function drawOverheadHpBar(holder, x, y, width, height, ratio, fill = '#d9443c', border = '#f1e9d966', kind = 'hp') {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+  const left = x - width / 2;
+  const bar = element('g', { [`data-${kind}-hp-bar`]: '1', 'pointer-events': 'none' });
+  bar.append(element('rect', { x: left, y, width, height, rx: 1.5, fill: '#0b1216e0', stroke: border, 'stroke-width': 0.8 }));
+  if (clamped > 0) {
+    bar.append(element('rect', {
+      x: left + 0.6,
+      y: y + 0.6,
+      width: Math.max(1.2, (width - 1.2) * clamped),
+      height: Math.max(1, height - 1.2),
+      rx: 1,
+      fill,
+    }));
+  }
+  holder.append(bar);
+}
+
+function paintDefenseEntities(layer, markers, session, matrix, reduced, now) {
+  const activeKeys = new Set();
+  const existing = new Map();
+  for (const child of [...layer.children]) {
+    const key = child.getAttribute?.('data-defense-entity-key');
+    if (key) existing.set(key, child);
+    else child.remove();
+  }
+  const syncHolder = (key, attrs, draw) => {
+    activeKeys.add(key);
+    let holder = existing.get(key);
+    if (!holder) {
+      holder = element('g', { 'data-defense-entity-key': key, ...attrs });
+      layer.append(holder);
+    } else {
+      for (const [k, v] of Object.entries(attrs)) holder.setAttribute(k, String(v));
+      while (holder.firstChild) holder.removeChild(holder.firstChild);
+    }
+    draw(holder);
+    return holder;
+  };
+
+  for (const tower of markers.towers) {
+    if (!session) continue;
+    const at = project(matrix, tower.at);
+    const ratio = tower.maxHp > 0 ? Math.max(0, Math.min(1, tower.hp / tower.maxHp)) : 0;
+    const firing = Boolean(tower.alive && tower.rate > 0 && tower.cooldown > Math.max(0, 1 / tower.rate - 0.16));
+    const fill = ratio < 0.25 ? '#d9534f' : ratio < 0.55 ? '#e6b85c' : '#5fd48d';
+    syncHolder(`tower-hud:${tower.id}`, { 'data-tower-hud': tower.id, 'pointer-events': 'none' }, holder => {
+      if (firing) {
+        holder.append(element('ellipse', {
+          cx: at[0], cy: at[1] + 6, rx: 24, ry: 11,
+          fill: 'none', stroke: '#ffd875', 'stroke-width': 2, opacity: '0.75',
+        }));
+      }
+      drawOverheadHpBar(holder, at[0], at[1] - 48, 30, 4.5, ratio, fill, '#c9a35baa', 'tower');
+    });
+  }
+
+  if (!session?.pendingSettlement) {
+    for (const enemy of markers.enemies) {
+    const at = project(matrix, enemy.at);
+    const plate = attackerPlate(state.age, enemy.role);
+    const height = enemy.boss ? 64 : 40;
+    const walking = enemy.entered && !reduced ? 'walk' : 'idle';
+    const enemyKey = enemy.id || `${enemy.role}-${at[0].toFixed(1)}`;
+    syncHolder(`enemy:${enemyKey}`, { 'data-enemy-id': enemyKey }, holder => {
+      if (enemy.slowed) {
+        holder.append(element('ellipse', { cx: at[0], cy: at[1] + 6, rx: enemy.boss ? 20 : 14, ry: 6, fill: '#74c8f028', stroke: '#74c8f0', 'stroke-width': 1.4 }));
+      }
+      if (drawPlate(holder, element, plate, at[0], at[1] + 6, height, { opacity: enemy.entered ? 1 : 0.45, time: now, clip: 'walk', reduced })) {
+        /* The attacker plate is this age's role, not one shared class body. */
+      } else if (!drawJointedRole(holder, [at[0], at[1] + 6], enemy.role, walking, { scale: enemy.boss ? 0.1 : 0.08, reduced })) {
+        holder.append(element('circle', { cx: at[0], cy: at[1], r: enemy.boss ? 14 : 8, fill: '#c83e38', opacity: enemy.entered ? 1 : 0.45 }));
+      }
+      if (enemy.telegraphId) holder.append(element('circle', { cx: at[0], cy: at[1], r: 18, fill: 'none', stroke: '#f1e9d9', 'stroke-width': 2 }));
+      const maxHp = Math.max(enemy.maxHp || 0, enemy.hp || 1);
+      const ratio = Math.max(0, Math.min(1, (enemy.hp || 0) / maxHp));
+      drawOverheadHpBar(
+        holder,
+        at[0],
+        at[1] - height - 2,
+        enemy.boss ? 42 : 28,
+        enemy.boss ? 5 : 4,
+        ratio,
+        enemy.slowed ? '#56b5e8' : '#d9443c',
+        enemy.boss ? '#ffd875cc' : '#f1e9d988',
+        'enemy',
+      );
+    });
+    }
+  }
+
+  const shotColors = {
+    arrow: '#f6d887',
+    splash: '#ff8a3d',
+    slow: '#7bd6ff',
+    hero: '#ffd875',
+    army: '#9bb7d0',
+    archer: '#e65c4f',
+    sapper: '#f06449',
+  };
+  if (!session?.pendingSettlement) {
+    for (const shot of markers.projectiles) {
+    const at = project(matrix, shot.at);
+    const from = shot.from ? project(matrix, shot.from) : at;
+    const to = shot.to ? project(matrix, shot.to) : at;
+    const color = shotColors[shot.fam] || '#f1e9d9';
+    const shotKey = shot.id || `${shot.fam}-${at[0].toFixed(1)}`;
+    syncHolder(`shot:${shotKey}`, { 'data-shot-id': shotKey, 'data-shot-family': shot.fam, 'pointer-events': 'none' }, holder => {
+      if (from[0] !== at[0] || from[1] !== at[1]) {
+        holder.append(element('line', {
+          x1: from[0], y1: from[1] - 12, x2: at[0], y2: at[1] - 10,
+          stroke: color, 'stroke-width': shot.fam === 'splash' ? 2.4 : 1.6,
+          'stroke-dasharray': shot.fam === 'slow' ? '3 3' : '5 3', opacity: '0.68',
+        }));
+      }
+      if (!drawPlate(holder, element, projectilePlate(shot.fam), at[0], at[1] - 6, 18, { time: now, clip: 'walk', reduced })) {
+        holder.append(element('circle', { cx: at[0], cy: at[1] - 10, r: shot.fam === 'splash' ? 5.5 : 4, fill: color, stroke: '#fff6de', 'stroke-width': 1.2 }));
+      }
+      if (shot.impact) {
+        const u = Math.max(0, Math.min(1, ((shot.progress ?? 0.8) - 0.7) / 0.3));
+        const radius = 8 + u * 16;
+        const opacity = Math.max(0.15, 0.9 - u * 0.75);
+        holder.append(element('circle', {
+          cx: to[0], cy: to[1] - 4, r: radius,
+          fill: `${color}28`, stroke: color, 'stroke-width': 2.2, opacity: opacity.toFixed(2),
+          'data-projectile-impact': shot.fam,
+        }));
+      }
+    });
+    }
+  }
+
+  if (!session?.pendingSettlement && recentDefenseBlast) {
+    const ageSec = reduced ? 0 : now - recentDefenseBlast.at;
+    if (ageSec >= 0 && ageSec < 0.55) {
+      const center = project(matrix, [recentDefenseBlast.x, recentDefenseBlast.y]);
+      const u = Math.max(0, Math.min(1, ageSec / 0.55));
+      const r = 18 + u * 48;
+      const opacity = (1 - u * 0.85).toFixed(2);
+      syncHolder('blast-fx', { 'data-defense-blast-fx': '1', 'pointer-events': 'none' }, holder => {
+        holder.append(element('circle', { cx: center[0], cy: center[1], r, fill: '#f0a92e28', stroke: '#ffd875', 'stroke-width': 2.6, opacity }));
+        holder.append(element('circle', { cx: center[0], cy: center[1], r: r * 0.55, fill: 'none', stroke: '#ff8243', 'stroke-width': 2, opacity }));
+      });
+    } else if (ageSec >= 0.55) {
+      recentDefenseBlast = null;
+    }
+  }
+
+  for (const armyMarker of (markers.armies || (markers.army ? [markers.army] : []))) {
+    const at = project(matrix, armyMarker.at);
+    const stack = state.army.find(item => item.id === armyMarker.stackId);
+    const armyClip = session?.status === 'ACTIVE' && !session.paused && !reduced ? 'walk' : 'idle';
+    const armyKey = `army:${armyMarker.stackId || 'primary'}`;
+    syncHolder(armyKey, { 'data-defense-army': armyMarker.stackId || '1' }, holder => {
+      if (drawPlate(holder, element, plateForStack(stack), at[0], at[1] + 8, 48, { time: now, clip: 'idle', reduced })) {
+        /* Deployed stack uses its own age plate. */
+      } else if (!(stack?.kind === 'role' && drawJointedRole(holder, [at[0], at[1] + 8], stack.type, armyClip, { reduced }))) {
+        holder.append(element('polygon', { points: `${at[0]},${at[1] - 14} ${at[0] + 12},${at[1] + 10} ${at[0] - 12},${at[1] + 10}`, fill: '#9bb7d0' }));
+      }
+      const ratio = armyMarker.maxHp > 0 ? armyMarker.hp / armyMarker.maxHp : 1;
+      drawOverheadHpBar(holder, at[0], at[1] - 46, 32, 4.5, ratio, '#67c8f2', '#e6d3a1aa', 'army');
+    });
+  }
+
+  if (markers.hero) {
+    const at = project(matrix, markers.hero.at);
+    const body = heroBody(state.hero.class, state.age);
+    const HERO_DEFENSE_HEIGHT = 50;
+    const alive = (markers.hero.hp ?? 1) > 0;
+    syncHolder('hero', {
+      'data-defense-hero': '1',
+      'data-hero-class': state.hero.class,
+      'data-hero-age': String(state.age),
+      'data-depicted-kit': body?.depictedKitEra || 'unverified',
+      'data-hero-height': String(HERO_DEFENSE_HEIGHT),
+    }, holder => {
+      if (body?.file) {
+        const aspect = body.width > 0 && body.height > 0 ? body.width / body.height : 0.45;
+        const drawHeight = HERO_DEFENSE_HEIGHT;
+        const drawWidth = drawHeight * aspect;
+        const foot = Array.isArray(body.foot) && body.foot.length === 2 ? body.foot : [0.5, 1];
+        const bob = !reduced && session?.status === 'ACTIVE' && !session.paused
+          ? Math.sin((((now % 1) + 1) % 1) * Math.PI * 2) * 1.4
+          : 0;
+        const fx = at[0];
+        const fy = at[1] + 8 + bob;
+        holder.append(element('ellipse', {
+          cx: at[0], cy: at[1] + 10, rx: Math.max(8, drawWidth * 0.34), ry: 5,
+          fill: '#00000066', opacity: alive ? 1 : 0.4,
+        }));
+        const spriteBox = {
+          x: fx - drawWidth * foot[0],
+          y: fy - drawHeight * foot[1],
+          width: drawWidth,
+          height: drawHeight,
+        };
+        const figure = element('g', { 'data-defense-hero-figure': '1', opacity: alive ? 1 : 0.4 });
+        figure.append(element('image', {
+          href: body.file,
+          x: spriteBox.x,
+          y: spriteBox.y,
+          width: spriteBox.width,
+          height: spriteBox.height,
+          'data-defense-hero-body': body.id,
+          'data-depicted-kit': body.depictedKitEra || 'unverified',
+          'data-hero-height': String(HERO_DEFENSE_HEIGHT),
+        }));
+        paintWornSlots(figure, element, wornPayload(state), spriteBox, {
+          anchors: bodyJoints(body, state.hero.class),
+          footY: fy,
+        });
+        holder.append(figure);
+      } else {
+        const heroFigure = { x: at[0], y: at[1] + 8, clip: 'idle', time: now, reduced, worn: wornKit() };
+        if (!drawActor(holder, element, state.hero.class, { ...heroFigure, scale: 0.06 }) && !drawBoundActor(holder, element, state.hero.class, { ...heroFigure, scale: 0.14 })) {
+          groundToken(holder, at[0], at[1], state.hero.class);
+        }
+      }
+      const heroRatio = (markers.hero.maxHp ?? 400) > 0 ? (markers.hero.hp ?? 0) / (markers.hero.maxHp ?? 400) : 0;
+      drawOverheadHpBar(holder, at[0], at[1] - HERO_DEFENSE_HEIGHT - 2, 34, 4.5, heroRatio, '#74df8e', '#ffd875cc', 'hero');
+    });
+  }
+
+  for (const [key, child] of existing.entries()) {
+    if (!activeKeys.has(key)) child.remove();
+  }
+}
+
 function war() {
   clearWorld();
   paintChamber('War', 'Siege, duel, endless, skirmish and a local challenge.', 'war');
-  $('selected').textContent = 'War';
-  choiceHeading('Campaign and practice');
-  $('choices').append(button('Skirmish', () => { act('START_SKIRMISH', {}); if (state.battle) { view = 'tactical'; render(); } }));
-  $('choices').append(button('Prepare Campaign Siege', () => prepareDefense('siege'), false, 'start-siege'));
-  $('choices').append(button('Tactical Duel', () => { act('START_DUEL', {}); if (state.battle) { view = 'tactical'; render(); } }));
-  $('choices').append(button('Prepare Endless', () => prepareDefense('endless'), false, 'start-endless'));
+  $('selected').textContent = 'War & practice';
+  const busy = Boolean(state.battle || state.defense);
+  const duelOffer = state?.war?.duelOffer || null;
+  const duelPackSummary = duelOffer?.stacks?.length
+    ? duelOffer.stacks.map(s => `${s.count} ${s.kind === 'role' ? (data.ROLES[s.type]?.names?.[s.age ?? 0] || s.type) : (data.CREATURES[s.type]?.n || s.type)}`).join(', ')
+    : '';
+  const duelRewardText = duelOffer?.reward
+    ? (() => {
+        const r = duelOffer.reward;
+        const b = duelOffer.baseReward;
+        const fmt = obj => `${obj.gold || 0} gold${obj.food ? `, ${obj.food} food` : ''}`;
+        if (b && (b.gold !== r.gold || (b.food || 0) !== (r.food || 0))) {
+          const gBonus = (r.gold || 0) - (b.gold || 0);
+          const fBonus = (r.food || 0) - (b.food || 0);
+          const parts = [];
+          if (gBonus) parts.push(`${b.gold || 0}+${gBonus} bonus gold`);
+          if (fBonus) parts.push(`${b.food || 0}+${fBonus} bonus food`);
+          return `${fmt(r)} (${parts.join(', ')})`;
+        }
+        return fmt(r);
+      })()
+    : '';
+  const siegeWaves = 5 + Math.min(3, state.age);
+  choiceHeading('Campaign & practice');
+  if (duelOffer) {
+    $('choices').append(sceneCopy(`Duel scouting: ${duelPackSummary} · Payout ${duelRewardText}. Siege: ${siegeWaves} waves with boss final wave.`, 'war-duel-preview'));
+  } else {
+    $('choices').append(sceneCopy(`Scout Duel opponent to preview pack & payout. Siege: ${siegeWaves} waves with boss final wave.`, 'war-duel-preview'));
+  }
+  $('choices').append(button('Scout Duel opponent', () => act('PREVIEW_DUEL', {}), busy, 'preview-duel'));
+  $('choices').append(button('Duel', () => act('START_DUEL', {}), busy || !state.army.some(s => s.count > 0), 'start-duel'));
+  $('choices').append(button('Tactical practice', () => act('START_SKIRMISH', {}), busy, 'start-skirmish'));
+  $('choices').append(button('Defense practice (4 waves)', () => {
+    act('START_DEFENSE_SKIRMISH', {});
+    if (state.defense) { view = 'defense'; setPanel(false); render(); }
+  }, busy, 'start-defense-skirmish'));
+  $('choices').append(button(`Prepare Campaign Siege (${siegeWaves}w + boss)`, () => prepareDefense('siege'), busy, 'prepare-siege'));
+  $('choices').append(button('Prepare Endless', () => prepareDefense('endless'), busy, 'prepare-endless'));
+  choiceHeading('Challenge');
+  const clearStaleChallengeCopy = () => {
+    challengeCopyToken += 1;
+    challengeDraft.error = '';
+    challengeDraft.copy = '';
+    challengeDraft.copyStatus = '';
+    const existing = document.querySelector('[data-choice="challenge-code-output"]');
+    existing?.closest('label.challenge-field')?.remove();
+  };
   const seedInput = document.createElement('input');
   seedInput.type = 'text';
   seedInput.inputMode = 'numeric';
   seedInput.setAttribute('aria-label', 'Challenge seed');
   seedInput.dataset.choice = 'challenge-seed';
   seedInput.value = challengeDraft.seed;
-  seedInput.addEventListener('input', () => { challengeDraft.seed = seedInput.value; challengeDraft.error = ''; });
+  seedInput.addEventListener('input', () => { challengeDraft.seed = seedInput.value; clearStaleChallengeCopy(); });
   const seedField = document.createElement('label');
   seedField.className = 'challenge-field';
   const seedLabel = document.createElement('span');
@@ -6947,15 +10058,14 @@ function war() {
   seedField.append(seedLabel, seedInput);
   const codeInput = document.createElement('input');
   codeInput.type = 'text';
-  codeInput.maxLength = 64;
-  codeInput.setAttribute('aria-label', 'Scenario code');
+  codeInput.setAttribute('aria-label', 'Challenge label');
   codeInput.dataset.choice = 'challenge-code';
   codeInput.value = challengeDraft.code;
-  codeInput.addEventListener('input', () => { challengeDraft.code = codeInput.value; challengeDraft.error = ''; });
+  codeInput.addEventListener('input', () => { challengeDraft.code = codeInput.value; clearStaleChallengeCopy(); });
   const codeField = document.createElement('label');
   codeField.className = 'challenge-field';
   const codeLabel = document.createElement('span');
-  codeLabel.textContent = 'Scenario code';
+  codeLabel.textContent = 'Label';
   codeField.append(codeLabel, codeInput);
   $('choices').append(seedField, codeField);
   $('choices').append(button('Start challenge', () => {
@@ -6976,13 +10086,86 @@ function war() {
   }, false, 'challenge-export'));
   $('choices').append(button('Copy challenge code', () => {
     const parsed = draftDescriptor();
-    if (parsed.error) { challengeDraft.error = parsed.error; render(); return; }
-    challengeDraft.copy = encodeChallengeCode(parsed.descriptor);
+    if (parsed.error) { challengeDraft.error = parsed.error; challengeDraft.copyStatus = ''; render(); return; }
+    let encoded;
+    try { encoded = encodeChallengeCode(parsed.descriptor); }
+    catch (error) { challengeDraft.error = error.message; challengeDraft.copyStatus = ''; render(); return; }
+    challengeDraft.copy = encoded;
     challengeDraft.error = '';
-    say('Local code: ' + challengeDraft.copy);
+    const token = ++challengeCopyToken;
+    const isCurrent = () => view === 'war' && challengeCopyToken === token && challengeDraft.copy === encoded;
+    const selectFallback = () => {
+      if (!isCurrent()) return;
+      challengeDraft.copyStatus = 'Clipboard unavailable. Code selected — press Ctrl+C to copy manually.';
+      const box = document.querySelector('[data-choice="challenge-code-output"]');
+      if (box) { box.scrollIntoView?.({ block: 'nearest' }); box.focus(); box.select(); }
+      say(challengeDraft.copyStatus);
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      challengeDraft.copyStatus = 'Copying challenge code…';
+      render();
+      navigator.clipboard.writeText(encoded).then(() => {
+        if (!isCurrent()) return;
+        challengeDraft.copyStatus = 'Challenge code copied to clipboard.';
+        say(challengeDraft.copyStatus);
+      }).catch(selectFallback);
+    } else {
+      challengeDraft.copyStatus = 'Clipboard unavailable. Code selected — press Ctrl+C to copy manually.';
+      render();
+      selectFallback();
+    }
   }, false, 'challenge-copy'));
+  if (challengeDraft.copy) {
+    const copyOut = document.createElement('textarea');
+    copyOut.readOnly = true;
+    copyOut.rows = 4;
+    copyOut.spellcheck = false;
+    copyOut.className = 'challenge-code-box';
+    copyOut.setAttribute('aria-label', 'Generated challenge code');
+    copyOut.dataset.choice = 'challenge-code-output';
+    copyOut.value = challengeDraft.copy;
+    copyOut.addEventListener('focus', () => copyOut.select());
+    const copyField = document.createElement('label');
+    copyField.className = 'challenge-field challenge-field-stacked';
+    const copyLabel = document.createElement('span');
+    copyLabel.textContent = 'Local code';
+    copyField.append(copyLabel, copyOut);
+    $('choices').append(copyField);
+  }
+  const importCodeInput = document.createElement('textarea');
+  importCodeInput.rows = 3;
+  importCodeInput.spellcheck = false;
+  importCodeInput.className = 'challenge-code-box';
+  importCodeInput.placeholder = 'Paste challenge code';
+  importCodeInput.setAttribute('aria-label', 'Encoded challenge code');
+  importCodeInput.dataset.choice = 'challenge-encoded-code';
+  importCodeInput.value = challengeDraft.importCode;
+  importCodeInput.addEventListener('input', () => { challengeDraft.importCode = importCodeInput.value; challengeDraft.error = ''; challengeDraft.copyStatus = ''; });
+  const importCodeField = document.createElement('label');
+  importCodeField.className = 'challenge-field challenge-field-stacked';
+  const importCodeLabel = document.createElement('span');
+  importCodeLabel.textContent = 'Encoded code';
+  importCodeField.append(importCodeLabel, importCodeInput);
+  $('choices').append(importCodeField);
+  $('choices').append(button('Import challenge code', () => {
+    const raw = String(challengeDraft.importCode ?? '').trim();
+    if (!raw) { challengeDraft.error = 'Paste a challenge code first.'; render(); return; }
+    const decoded = decodeChallengeCode(raw);
+    if (decoded.error) { challengeDraft.error = decoded.error; render(); return; }
+    challengeDraft = {
+      seed: String(decoded.descriptor.seed),
+      code: decoded.descriptor.label,
+      importCode: '',
+      error: '',
+      copy: '',
+      copyStatus: 'Challenge code imported. Start runs this seed and label locally.',
+    };
+    challengeCopyToken += 1;
+    render();
+  }, false, 'challenge-code-import'));
   $('choices').append(button('Import challenge file', () => $('challenge-file').click(), false, 'challenge-import'));
   if (challengeDraft.error) say(challengeDraft.error);
+  else if (challengeDraft.copyStatus) say(challengeDraft.copyStatus);
   else say('Skirmish and Challenge do not pay campaign gold. Prepare Siege or Endless before starting so you can buy towers first. A challenge uses the seed and label you enter. Siege and Duel settle campaign rewards once.');
 }
 
@@ -7011,6 +10194,7 @@ function settings() {
   $('choices').append(button(`Music up · ${music}`, () => act('SETTINGS', { ...state.settings, music: Math.min(1, Math.round((state.settings.music + 0.2) * 10) / 10) })));
   $('choices').append(button(`Sound down · ${sound}`, () => act('SETTINGS', { ...state.settings, sfx: Math.max(0, Math.round((state.settings.sfx - 0.2) * 10) / 10) })));
   $('choices').append(button(`Sound up · ${sound}`, () => act('SETTINGS', { ...state.settings, sfx: Math.min(1, Math.round((state.settings.sfx + 0.2) * 10) / 10) })));
+  $('choices').append(button(state.tutorial.skipped ? 'Review tutorial' : 'Skip tutorial', () => act(state.tutorial.skipped ? 'TUTORIAL_REVIEW' : 'TUTORIAL_SKIP', {}), false, 'tutorial-toggle'));
   $('choices').append(button('Arm local audio', () => { arm(state.settings); blip(); say('Local tones use separate music and sound gains. Nothing is downloaded.'); }));
   say(`Music ${state.settings.music}, sound ${state.settings.sfx}. Local music is a generated motif on its own bus; the click is only the sound bus. Haptics are unavailable. No account or network setting is present.`);
 }
@@ -7020,9 +10204,39 @@ function resumeDestination() {
   if (state?.defense) return 'defense';
   return isResumableView(lastSavedView) ? lastSavedView : 'kingdom';
 }
+function confirmInGame(titleText, bodyText, confirmLabel = 'Confirm', cancelLabel = 'Cancel') {
+  const dialog = $('confirm-dialog');
+  if (!dialog || typeof dialog.showModal !== 'function') {
+    return Promise.resolve(typeof globalThis.confirm === 'function' ? globalThis.confirm(bodyText) : false);
+  }
+  const titleEl = $('confirm-title');
+  const bodyEl = $('confirm-body');
+  const confirmBtn = $('confirm-accept');
+  const cancelBtn = $('confirm-cancel');
+  if (titleEl) titleEl.textContent = titleText;
+  if (bodyEl) bodyEl.textContent = bodyText;
+  if (confirmBtn) confirmBtn.textContent = confirmLabel;
+  if (cancelBtn) cancelBtn.textContent = cancelLabel;
+  dialog.returnValue = '';
+  return new Promise(resolve => {
+    const onClose = () => {
+      const accepted = dialog.returnValue === 'confirm';
+      dialog.returnValue = '';
+      if (cancelBtn) cancelBtn.textContent = 'Cancel';
+      if (view === 'defense' && state?.defense) syncDefenseStatusUi(state.defense);
+      paintTutorialBanner();
+      resolve(accepted);
+    };
+    dialog.addEventListener('close', onClose, { once: true });
+    dialog.showModal();
+    paintTutorialBanner();
+    if (view === 'defense' && state?.defense) syncDefenseStatusUi(state.defense);
+    cancelBtn?.focus();
+  });
+}
 async function startNormalNewCampaign() {
   if (replacementPending || initial.status === 'UNAVAILABLE') return;
-  if (state && !confirm('Replace the current campaign on this device?')) return;
+  if (state && !(await confirmInGame('Replace campaign?', 'Replace the current campaign on this device?', 'Replace campaign'))) return;
   setPanel(false);
   const replaced = await replaceLive(freshCampaign(DEFAULT_ADVENTURE_WORLD_ID), 'hero', 'New campaign started. Choose a class, then enter the valley.');
   if (!replaced) {
@@ -7044,7 +10258,7 @@ function openCampaignWorldSelect() {
 async function startSelectedCampaignWorld() {
   if (replacementPending || initial.status === 'UNAVAILABLE') return;
   const world = adventureWorlds.find(entry => entry.id === campaignWorldSelection) || adventureWorlds[0];
-  if (state && !confirm('Replace the current campaign on this device?')) return;
+  if (state && !(await confirmInGame('Replace campaign?', 'Replace the current campaign on this device?', 'Replace campaign'))) return;
   setPanel(false);
   const replaced = await replaceLive(freshCampaign(world.id), 'hero', `${world.title} chosen. Choose a class, then enter the valley.`);
   if (!replaced) {
@@ -7105,7 +10319,7 @@ function paintGate() {
     ? recoveryCopy
     : state
       ? `${adventureWorlds.find(world => world.id === state.adventureWorldId)?.title || 'Campaign'} · ${data.AGES[state.age].n}, day ${state.day}. Continue keeps this save.`
-      : 'No campaign is stored on this device.';
+      : 'Your valley awaits. Forge a new campaign or import a saved realm to begin.';
   $('gate-kicker').textContent = 'Campaign I: The Shattered Kingdom';
   $('gate-line').textContent = line;
   const report = $('gate-report');
@@ -7121,7 +10335,13 @@ function paintGate() {
     node.dataset.choice = choiceId;
     node.setAttribute('aria-label', label);
     node.addEventListener('click', onClick);
-    node.append(glyph(mark));
+    const homeIcon = choiceId === 'continue' ? 'ui-play'
+      : choiceId === 'new-campaign' ? 'nav-hero'
+      : choiceId === 'open-world-preview' ? 'nav-adventure'
+      : choiceId === 'open-load' ? 'ui-save'
+      : choiceId === 'open-settings' ? 'ui-settings'
+      : null;
+    node.append(gameIconElement(homeIcon) || glyph(mark));
     const text = document.createElement('span');
     text.textContent = label;
     node.append(text);
@@ -7201,7 +10421,7 @@ function home() {
   $('choices').append(button('World preview / Scenario select', openCampaignWorldSelect, initial.status === 'UNAVAILABLE', 'campaign-world-select-panel'));
   if (saveFault) say(saveFault);
   else if (!state && initial.status === 'DAMAGED') say(initial.error + ' ' + damagedSaveRecoveryCopy({ hasBackup: Boolean(initial.backup), hasDamagedBytes: damagedRaw != null }));
-  else if (!state) say('Ages of Dominion. No campaign is stored on this device. Start a new one and choose a class, or import a local file.');
+  else if (!state) say('Ages of Dominion. Your valley awaits — start a new campaign and choose a hero class, or import a saved file.');
 }
 
 function help() {
@@ -7218,10 +10438,18 @@ function download(name, text) {
 }
 const draw = { home, campaignMapSelect, kingdom, adventure, hero, army, forge, market, tactical, defense, story, war, settings, help };
 
-function setPanel(open) {
+function setPanel(open, { keepInventoryTab = false } = {}) {
   const panel = $('panel');
   const wasOpen = panel.classList.contains('open');
-  if (!open) { adventurePanelRequested = false; menuSheet = false; resourceSheet = false; siteChoices = null; kingdomBuildSite = ''; kingdomActionSheet = false; }
+  if (!open) {
+    adventurePanelRequested = false;
+    menuSheet = false;
+    resourceSheet = false;
+    siteChoices = null;
+    kingdomBuildSite = '';
+    kingdomActionSheet = false;
+    if (!keepInventoryTab) heroDetailTab = 'skills';
+  }
   if (open && !wasOpen) panel.scrollTop = 0;
   panel.classList.toggle('open', open);
   $('stage-field')?.classList.toggle('panel-open', open);
@@ -7230,13 +10458,13 @@ function setPanel(open) {
 function render() {
   if (view !== 'adventure') $('stage-field').querySelectorAll('.adventure-camera-controls').forEach(node => node.remove());
   const battleLive = ['PENDING', 'ACTIVE'].includes(state?.battle?.status);
-  const defenseLive = state?.defense?.status === 'ACTIVE';
+  const defenseLive = ['PREP', 'ACTIVE'].includes(state?.defense?.status);
   const sessionOverlay = ['home', 'settings', 'help', 'campaignMapSelect'].includes(view);
   if ((battleLive || state?.battle?.pendingSettlement) && !sessionOverlay) view = 'tactical';
   else if ((defenseLive || state?.defense?.pendingSettlement) && !sessionOverlay) view = 'defense';
   if (battleLive) view = viewDuringRetreat(view, { retreatArmed, battleActive: true });
   if (view !== 'tactical') {
-    $('stage-field')?.querySelectorAll('.tactical-hero-plaque, .tactical-round-badge').forEach(node => node.remove());
+    $('stage-field')?.querySelectorAll('.tactical-hero-plaque, .tactical-round-badge, .tactical-spell-cancel-pill, .tactical-hover-tip').forEach(node => node.remove());
     closeTacticalGrimoire();
   }
   if (view && view !== 'home' && view !== 'hero' && view !== 'campaignMapSelect') {
@@ -7254,12 +10482,24 @@ function render() {
     resourceSheet,
     explicitNavigation: adventurePanelRequested,
   })) setPanel(false);
+  if (!panel.classList.contains('open') && heroDetailTab === 'spellbook') heroDetailTab = 'skills';
   $('app').dataset.bridgeFocus = frameFit.fit?.crossing ? (crossingFocus?.bridgeId || '') : '';
   $('stage-field')?.classList.toggle('panel-open', panel.classList.contains('open'));
   panel.dataset.sheet = menuSheet ? 'menu' : resourceSheet ? 'resources' : siteChoices ? 'sites' : kingdomActionSheet ? 'kingdom-actions' : kingdomBuildSite ? 'kingdom-build' : view === 'market' ? 'market-inspector' : view === 'kingdom' && state?.plots.some(plot => plot.id === selected) ? 'kingdom-building' : view === 'defense' ? (state?.defense ? 'defense-session' : 'defense-preparation') : 'content';
   if (view !== 'market') marketEditing = false;
   const viewChanged = lastRenderedView !== view;
   lastRenderedView = view;
+  if (viewChanged && view === 'market') {
+    selected = '';
+    kingdomBuildSite = '';
+    kingdomActionSheet = false;
+    siteChoices = null;
+  }
+  if (kingdomBuildSite && state) {
+    const buildPlot = state.plots?.find(item => item.id === kingdomBuildSite);
+    const buildBusy = state.buildJobs?.some(job => job.plotId === kingdomBuildSite);
+    if (!buildPlot || buildPlot.level > 0 || Boolean(buildPlot.type) || buildBusy) kingdomBuildSite = '';
+  }
   const panelContentKey = JSON.stringify([
     view, panel.classList.contains('open'), menuSheet, resourceSheet, siteChoices, kingdomBuildSite, kingdomActionSheet, marketEditing,
     selected, selectedHeroSlot, forgeSlot, forgePreview, tacticalIntent, defenseTowerId, defensePlan,
@@ -7282,16 +10522,30 @@ function render() {
     nav.replaceChildren();
     navNodes = primaryNav.map(name => {
       const label = name[0].toUpperCase() + name.slice(1);
-      const node = button('', () => { view = name; menuSheet = false; setPanel(false); if (state && name !== 'hero') { state.story.flags.enteredValley = true; persist(); } render(); }, false, `nav:${name}`);
+      const node = button('', () => {
+        view = name;
+        menuSheet = false;
+        if (name === 'hero') heroDetailTab = 'skills';
+        if (name === 'market') { marketEditing = false; selected = ''; kingdomBuildSite = ''; kingdomActionSheet = false; siteChoices = null; }
+        setPanel(false);
+        if (state && name !== 'hero') { state.story.flags.enteredValley = true; persist(); }
+        render();
+      }, false, `nav:${name}`);
       node.classList.add('icon-medallion');
       node.setAttribute('aria-label', label);
+      node.title = label;
       nav.append(node);
       return node;
     });
   }
   navNodes.forEach((node, index) => {
     const name = primaryNav[index];
-    if (!node.querySelector('svg')) node.replaceChildren(glyph(navGlyphs[name]));
+    if (!node.querySelector('.game-ui-icon')) {
+      const iconEl = primaryNavIcons[name]
+        ? gameIconElement(primaryNavIcons[name], 'nav-rail-icon')
+        : gameIconElement(`nav-${name}`, 'nav-rail-icon');
+      node.replaceChildren(iconEl || glyph(navGlyphs[name] || uiGlyphs[name]));
+    }
     if (name === view) node.setAttribute('aria-current', 'true');
     else node.removeAttribute('aria-current');
   });
@@ -7299,23 +10553,49 @@ function render() {
   $('app').dataset.view = view;
   $('app').dataset.reducedMotion = isAdventureReducedMotion() ? 'on' : 'off';
   $('app').dataset.combat = state?.battle || state?.defense ? '1' : '0';
+  $('app').dataset.classChoice = view === 'hero' && classChoiceOpen() ? '1' : '0';
+  $('app').dataset.adventureTown = view === 'adventure' && (!state?.adventure || state?.adventure?.atTown) ? '1' : '0';
+  if (view !== 'adventure') hideAdventureFx();
+  else if ($('adventure-fx')) $('adventure-fx').hidden = false;
   if (view !== 'home') $('gate').hidden = true;
   if (state && isResumableView(view)) lastSavedView = view;
   if (view === 'forge' && (forgePreview || viewChanged)) setPanel(true);
+  if (view === 'market' && viewChanged && !menuSheet && !resourceSheet) setPanel(true);
+  if (view === 'tactical' && state?.battle?.status === 'PENDING' && state?.battle?.deployment && !menuSheet && !resourceSheet) setPanel(false);
   measureFrame();
   if (view !== 'adventure' || !state?.adventure || state.adventure.atTown) {
-    $('stage-field')?.querySelectorAll('.adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls').forEach(node => node.remove());
+    $('stage-field')?.querySelectorAll('.adventure-radial-hud, .adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls, .adventure-compact-hud-toggle').forEach(node => node.remove());
+    if ($('stage-field')) delete $('stage-field').dataset.adventureCompactHud;
     adventureCampOpen = false;
     adventurePlacesOpen = false;
+    adventureCompactHudOpen = false;
   }
   if (view !== 'adventure') {
-    $('stage-field')?.querySelectorAll('.adventure-edge-card, .adventure-route-pill, .adventure-edge-pill').forEach(node => node.remove());
+    $('stage-field')?.querySelectorAll('.adventure-edge-stack, .adventure-edge-card, .adventure-route-pill, .adventure-edge-pill').forEach(node => node.remove());
   }
   $('adventure-minimap')?.remove();
   $('status').textContent = saveFault && saveFault !== 'saving' ? 'Save failed' : state ? `${data.AGES[state.age].n} · day ${state.day} · ${state.weather}` : initial.status === 'DAMAGED' ? 'Damaged save' : initial.status === 'EMPTY' ? 'No campaign stored' : 'No campaign';
   draw[view]();
+  const screenWorldLabels = {
+    home: 'Stone valley campaign gate',
+    kingdom: state ? `${data.AGES[state.age].n} kingdom` : 'Kingdom scene',
+    hero: state ? `${data.CLASSES[state.hero.class].n} hero chamber` : 'Hero chamber',
+    army: state ? `${data.AGES[state.age].n} army muster` : 'Army muster',
+    forge: 'Forge smithy',
+    market: 'Market hall',
+    tactical: 'Tactical battlefield',
+    defense: 'Defense stronghold',
+    story: 'Story chronicle',
+    war: 'War council',
+    settings: 'Settings',
+    help: 'Help and credits',
+  };
+  if (screenWorldLabels[view] && $('world').dataset.screen !== 'hero-spellbook') {
+    $('world').setAttribute('aria-label', screenWorldLabels[view]);
+  }
   const detailActions = {
     kingdom: ['Manage Kingdom', navGlyphs.kingdom, () => { kingdomActionSheet = true; setPanel(true); render(); }],
+    war: ['Challenge setup', navGlyphs.war, () => { setPanel(true); render(); }],
     tactical: ['More battle actions and targets', navGlyphs.war],
     defense: [state?.defense ? 'Defense actions' : 'Defense preparation', uiGlyphs.defense],
     adventure: ['Places', uiGlyphs.places, () => {
@@ -7335,9 +10615,13 @@ function render() {
     market: ['Trade resources', uiGlyphs.market],
     settings: ['Adjust settings', uiGlyphs.settings],
   };
-  if (detailActions[view] && !(view === 'hero' && classChoiceOpen()) && !menuSheet && !resourceSheet && !panel.classList.contains('open')) {
-    const [label, mark, customAction] = detailActions[view];
-    dockIcon(label, '', mark, customAction || (() => { if (view === 'hero') selectedHeroSlot = null; setPanel(true); render(); }), false, view === 'kingdom' ? 'kingdom-actions-open' : `inspect:${view}`);
+  const tacticalDeploying = view === 'tactical' && state?.battle?.status === 'PENDING' && Boolean(state?.battle?.deployment);
+  if (detailActions[view] && !(view === 'hero' && classChoiceOpen()) && !tacticalDeploying && !menuSheet && !resourceSheet && !panel.classList.contains('open')) {
+    const isAdventureRoad = view === 'adventure' && state?.adventure && !state.adventure.atTown;
+    if (!isAdventureRoad) {
+      const [label, mark, customAction] = detailActions[view];
+      dockIcon(label, '', mark, customAction || (() => { if (view === 'hero') selectedHeroSlot = null; setPanel(true); render(); }), false, view === 'kingdom' ? 'kingdom-actions-open' : `inspect:${view}`);
+    }
   }
   if (sessionOverlay && view !== 'home' && view !== 'campaignMapSelect' && (state?.battle || state?.defense)) {
     dockIcon('Resume session', '', navGlyphs.war, () => { view = state.defense ? 'defense' : 'tactical'; setPanel(false); render(); }, false, 'resume-session');
@@ -7361,10 +10645,18 @@ function render() {
     for (const [name, label] of menuDestinations) {
       if ((state?.battle || state?.defense) && !['home', 'settings', 'help'].includes(name)) continue;
       const visibleLabel = name === 'home' && resumeNote && !state?.battle && !state?.defense ? 'Away-time report & saves' : label;
-      const node = button('', () => { if (name === 'settings') openSettings(view); else { view = name; menuSheet = false; if (name === 'market') { marketEditing = false; selected = ''; } setPanel(name === 'market'); render(); } }, false, `menu:${name}`);
+      const node = button('', () => { if (name === 'settings') openSettings(view); else { view = name; menuSheet = false; if (name === 'hero') heroDetailTab = 'skills'; if (name === 'market') { marketEditing = false; selected = ''; kingdomBuildSite = ''; kingdomActionSheet = false; siteChoices = null; } setPanel(name === 'market'); render(); } }, false, `menu:${name}`);
       node.classList.add('menu-row');
       node.setAttribute('aria-label', visibleLabel);
-      node.append(glyph(menuMarks[name]));
+      const menuIconMap = {
+        forge: 'ui-forge',
+        market: 'ui-market',
+        story: 'ui-story',
+        settings: 'ui-settings',
+        help: 'ui-help',
+        home: 'ui-save',
+      };
+      node.append(gameIconElement(menuIconMap[name]) || glyph(menuMarks[name]));
       const text = document.createElement('span');
       text.textContent = visibleLabel;
       node.append(text);
@@ -7372,8 +10664,19 @@ function render() {
     }
     $('choices').append(button('Resource details', () => { resourceSheet = true; menuSheet = false; kingdomBuildSite = ''; kingdomActionSheet = false; render(); }, false, 'resource-details'));
     if (view === 'kingdom') $('choices').append(button('Choose a site', () => { siteChoices = state.plots.map(plot=>plot.id); menuSheet = false; render(); }, false, 'site-list'));
-    if (state?.defense) $('choices').append(button('Resume Defense', () => { view = 'defense'; setPanel(false); render(); }, false, 'resume-defense'));
-    else if (state?.battle) $('choices').append(button('Resume Tactical', () => { view = 'tactical'; setPanel(false); render(); }, false, 'resume-tactical'));
+    if (state?.defense) {
+      $('choices').append(button('Resume Defense', () => { view = 'defense'; setPanel(false); render(); }, false, 'resume-defense'));
+      if (['PREP', 'ACTIVE'].includes(state.defense.status) && !state.defense.pendingSettlement) {
+        const retreatLabel = state.defense.practice === 'endless' ? 'Retreat from Endless' : state.defense.practice === 'skirmish' ? 'Leave Practice' : 'Retreat from Siege';
+        $('choices').append(button(retreatLabel, () => requestDefenseRetreat(), false, 'defense-retreat-menu'));
+      }
+    }
+    else if (state?.battle) {
+      $('choices').append(button('Resume Tactical', () => { view = 'tactical'; setPanel(false); render(); }, false, 'resume-tactical'));
+      if (state.battle.status === 'ACTIVE' && !state.battle.pendingSettlement) {
+        $('choices').append(button('Retreat from Battle', () => { menuSheet = false; attackModeMenuOpen = false; retreatArmed = true; focusChoice = 'retreat-cancel'; setPanel(false); render(); }, false, 'tactical-retreat-menu'));
+      }
+    }
   }
   if (resourceSheet && state) {
     $('selected').textContent = 'Resources';
@@ -7396,12 +10699,12 @@ function render() {
     $('choices').replaceChildren();
     for (const id of siteChoices) {
       const plot = state.plots.find(item=>item.id===id);
-      $('choices').append(button(`${id}: ${plot.type ? kingdomBuildingName(plot.type) : 'Empty site'} · level ${plot.level}`, () => { selected = id; siteChoices = null; render(); }, false, `choose-site:${id}`));
+      const isEmptyIdle = !plot.type && plot.level === 0 && !state.buildJobs.some(job => job.plotId === id);
+      $('choices').append(button(`${kingdomSiteLabel(id)}: ${plot.type ? kingdomBuildingName(plot.type) : 'Empty site'} · level ${plot.level}`, () => { selected = id; siteChoices = null; kingdomBuildSite = isEmptyIdle ? id : ''; render(); }, false, `choose-site:${id}`));
     }
     $('choices').append(button(`Walls and gate · level ${state.walls.level}`, () => { selected = ''; siteChoices = null; render(); }, false, 'choose-walls'));
   }
   if (state && view !== 'home' && !menuSheet && !resourceSheet && !siteChoices) {
-    $('choices').append(button(state.tutorial.skipped ? 'Review tutorial' : 'Skip tutorial', () => act(state.tutorial.skipped ? 'TUTORIAL_REVIEW' : 'TUTORIAL_SKIP', {}), false, 'tutorial-toggle'));
     const buildSiteSelected = Boolean(selected && state.plots?.some(plot => plot.id === selected && plot.level === 0 && plot.type == null));
     const mark = tutorialAnchorChoice(state.tutorial.step, { pickerOpen: Boolean(kingdomBuildSite), siteSelected: buildSiteSelected });
     if (mark && !state.tutorial.skipped) {
@@ -7418,6 +10721,7 @@ function render() {
       }
     }
   }
+  paintTutorialBanner();
   fitScene();
   flushLabels();
   paintRetreat();
@@ -7455,12 +10759,24 @@ function render() {
     restoreTrigger: retreatRestorePending && !retreatOpen,
     activeChoice: focusId,
   });
+  const retreatWasRestoring = retreatRestorePending && !retreatOpen;
   if (!retreatOpen) retreatRestorePending = false;
   if (focusTarget === 'retreat-cancel') {
     if (document.activeElement !== $('retreat-cancel') && document.activeElement !== $('retreat-confirm')) $('retreat-cancel').focus();
   } else if (focusTarget) {
     const escaped = CSS.escape(focusTarget);
-    (panel.querySelector(`[data-choice="${escaped}"]`) || $('dock').querySelector(`[data-choice="${escaped}"]`) || $('scene-ui')?.querySelector(`[data-choice="${escaped}"]`))?.focus();
+    const matched = (panel.classList.contains('open') ? panel.querySelector(`[data-choice="${escaped}"]`) : null)
+      || $('dock').querySelector(`[data-choice="${escaped}"]`)
+      || $('scene-ui')?.querySelector(`[data-choice="${escaped}"]`);
+    if (matched) {
+      matched.focus();
+    } else if (retreatWasRestoring) {
+      const fallback = $('dock')?.querySelector('[data-choice="inspect:tactical"]:not([disabled])')
+        || $('dock')?.querySelector('button:not([disabled])')
+        || $('context')
+        || $('stage-field');
+      fallback?.focus?.();
+    }
   }
   const board = $('board');
   if (board) {
@@ -7469,6 +10785,7 @@ function render() {
     $('frame').hidden = showBoard;
     if (!showBoard) board.replaceChildren();
   }
+  if (globalThis.__aodLifecycle) globalThis.__aodLifecycle.dirty = false;
   const canBack = Boolean(retreatArmed || $('panel')?.classList.contains('open') || (view !== 'home'));
   window.rebornNativeBridge?.setBackActive(canBack);
 }
@@ -7528,6 +10845,7 @@ function rememberAdventureStatic() {
   staticPreviewY = last ? last[1] : 0;
 }
 function bindLiveHero(node, x, y, matrix) {
+  liveHeroNode = node;
   liveHeroX = x;
   liveHeroY = y;
   liveHeroMatrix = matrix;
@@ -7642,6 +10960,49 @@ function stepAdventureMotion() {
   const tx = m[0] * x + m[2] * y + m[4];
   const ty = m[1] * x + m[3] * y + m[5];
   liveHeroTranslate.setTranslate(tx - liveHeroX, ty - liveHeroY);
+  if (typeof liveHeroNode !== 'undefined' && liveHeroNode && points.length > 1) {
+    const hx = x - 0.5;
+    const hy = y - 0.5;
+    let best = 0;
+    let bestD = 1e9;
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const ax = points[i][0];
+      const ay = points[i][1];
+      const bx = points[i + 1][0];
+      const by = points[i + 1][1];
+      const sdx = bx - ax;
+      const sdy = by - ay;
+      const len2 = sdx * sdx + sdy * sdy || 1;
+      let t = ((hx - ax) * sdx + (hy - ay) * sdy) / len2;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = ax + sdx * t;
+      const py = ay + sdy * t;
+      const dist = (hx - px) * (hx - px) + (hy - py) * (hy - py);
+      if (dist < bestD) {
+        bestD = dist;
+        best = i;
+      }
+    }
+    const fdx = points[best + 1][0] - points[best][0];
+    const fdy = points[best + 1][1] - points[best][1];
+    const east = !(fdx < 0);
+    const south = !(fdy < 0);
+    const compass = east && south ? 'se' : !east && south ? 'sw' : east ? 'ne' : 'nw';
+    liveHeroNode.setAttribute('data-adventure-facing', compass);
+    const sprite = liveHeroNode.querySelector('[data-adventure-sprite]');
+    const mirror = liveHeroNode.querySelector('[data-adventure-mirror]');
+    if (sprite) {
+      const back = compass === 'ne' || compass === 'nw';
+      const href = back ? sprite.getAttribute('data-href-back') : sprite.getAttribute('data-href-front');
+      if (href) sprite.setAttribute('href', href);
+      sprite.setAttribute('data-adventure-sprite', back ? 'ne' : 'se');
+    }
+    if (mirror) mirror.setAttribute('transform', compass === 'sw' || compass === 'nw' ? 'scale(-1 1)' : 'scale(1 1)');
+    if (typeof setTravelSurface === 'function' && typeof travelSurfaceFor === 'function' && typeof adventureGeometryForCampaign === 'function') {
+      setTravelSurface(travelSurfaceFor(state?.adventureWorldId, adventureGeometryForCampaign(), x, y));
+    }
+  }
   if (typeof liveHoofRot0 !== 'undefined' && liveHoofRot0) {
     const u = ((motionTime % 1) + 1) % 1;
     const tau = 6.283185307179586;
@@ -7655,6 +11016,243 @@ function stepAdventureMotion() {
   }
   if (typeof setTravelTrail === 'function') setTravelTrail(tx, ty, true);
 }
+function paintTutorialBanner() {
+  const host = $('tutorial-banner');
+  if (!host) return;
+  const hiddenView = ['home', 'campaignMapSelect', 'settings', 'help'].includes(view);
+  const step = state?.tutorial?.step ?? 0;
+  const shortMobileViewport = typeof window !== 'undefined' && (window.innerWidth <= 959 || window.innerHeight <= 500);
+  const combatView = view === 'tactical' || view === 'defense';
+  const overlayOpen = Boolean(
+    menuSheet
+    || resourceSheet
+    || $('panel')?.classList.contains('open')
+    || state?.battleResult
+    || state?.battle?.pendingSettlement
+    || state?.defense?.pendingSettlement
+    || $('scene-ui')?.classList.contains('combat-result')
+    || $('confirm-dialog')?.open
+    || $('tactical-grimoire')?.open
+  );
+  const show = Boolean(
+    state
+    && !state.tutorial?.skipped
+    && !hiddenView
+    && !overlayOpen
+    && !(combatView && (step <= 3 || step > 7 || (view === 'tactical' && step === 7) || (view === 'defense' && step === 6) || shortMobileViewport))
+    && !(view === 'hero' && classChoiceOpen())
+    && !retreatArmed
+    && !frameFit.fit?.crossing
+  );
+  if (!show) {
+    host.hidden = true;
+    return;
+  }
+  let kickerText = '';
+  let bodyText = '';
+  if (step <= 7) {
+    const onRoad = Boolean(state.adventure && !state.adventure.atTown);
+    const buildSiteSelected = Boolean(selected && state.plots?.some(plot => plot.id === selected && plot.level === 0 && plot.type == null));
+    const text = tutorialCueText(step, {
+      view,
+      onRoad,
+      pendingEncounter: Boolean(state.adventure?.pendingEncounter && !state.battle),
+      buildPickerOpen: Boolean(kingdomBuildSite),
+      buildSiteSelected,
+    });
+    kickerText = `Step ${step + 1}/8`;
+    bodyText = text;
+  } else {
+    const readyQuest = data.QUEST_TEMPLATES.find(q => !state.quests?.[q.id]?.claimed && questReady(state, data, q.id));
+    const openQuest = readyQuest || data.QUEST_TEMPLATES.find(q => !state.quests?.[q.id]?.claimed);
+    if (openQuest) {
+      kickerText = readyQuest ? 'Quest Ready' : 'Objective';
+      bodyText = openQuest.n;
+    } else if (state.age < 7) {
+      kickerText = 'Objective';
+      bodyText = `Advance to ${data.AGES[state.age + 1].n}`;
+    } else {
+      kickerText = 'Chronicle';
+      bodyText = data.STORY[state.story?.chapter]?.t || 'The Valley We Keep';
+    }
+  }
+  if (!bodyText) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+  let kicker = host.querySelector('.tutorial-banner-kicker');
+  let copy = host.querySelector('.tutorial-banner-text');
+  let dismiss = host.querySelector('[data-choice="tutorial-dismiss"]');
+  if (!kicker || !copy || !dismiss) {
+    kicker = document.createElement('span');
+    kicker.className = 'tutorial-banner-kicker';
+    copy = document.createElement('span');
+    copy.className = 'tutorial-banner-text';
+    dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.className = 'tutorial-banner-dismiss';
+    dismiss.dataset.choice = 'tutorial-dismiss';
+    dismiss.setAttribute('aria-label', 'Skip tutorial');
+    dismiss.title = 'Skip tutorial';
+    dismiss.textContent = '×';
+    dismiss.addEventListener('click', () => act('TUTORIAL_SKIP', {}));
+    host.replaceChildren(kicker, copy, dismiss);
+  }
+  kicker.textContent = kickerText;
+  copy.textContent = bodyText;
+}
+
+let tacticalHadActiveMotion = false;
+function updateBuildTimersInPlace() {
+  if (!state || view !== 'kingdom') return;
+  const now = effectiveClockNow(Date.now(), state);
+  const host = $('choices');
+  if (host?.querySelectorAll) {
+    for (const box of host.querySelectorAll('[data-build-timer]')) {
+      const plotId = box.dataset.buildTimer;
+      const job = state.buildJobs?.find(item => item.plotId === plotId);
+      if (!job) continue;
+      const remainingMs = Math.max(0, (job.completesAt || 0) - now);
+      const jobBaseLevel = Math.max(0, (job.targetLevel || 1) - 1);
+      const totalMs = Math.max(1, constructionDurationMs(job.type, jobBaseLevel, cost(data, job.type, jobBaseLevel)));
+      const pct = Math.min(100, Math.max(0, Math.round((1 - remainingMs / totalMs) * 100)));
+      const label = box.querySelector('[data-build-timer-text]');
+      if (label) label.textContent = remainingMs > 0 ? `Completes in ${formatConstructionDuration(remainingMs)}` : 'Completing…';
+      const fill = box.querySelector('[data-build-progress]');
+      if (fill) fill.style.width = `${pct}%`;
+    }
+  }
+  const world = $('world');
+  if (world?.querySelectorAll) {
+    for (const box of world.querySelectorAll('[data-map-build-timer]')) {
+      const plotId = box.getAttribute('data-map-build-timer');
+      const job = state.buildJobs?.find(item => item.plotId === plotId);
+      if (!job) continue;
+      const remainingMs = Math.max(0, (job.completesAt || 0) - now);
+      const jobBaseLevel = Math.max(0, (job.targetLevel || 1) - 1);
+      const totalMs = Math.max(1, constructionDurationMs(job.type, jobBaseLevel, cost(data, job.type, jobBaseLevel)));
+      const ratio = Math.min(1, Math.max(0, 1 - remainingMs / totalMs));
+      const label = box.querySelector('[data-map-build-timer-text]');
+      if (label) label.textContent = remainingMs > 0 ? `${(Math.ceil(remainingMs / 100) / 10).toFixed(1).replace(/\.0$/, '')}s` : 'Done';
+      const fill = box.querySelector('[data-map-build-progress]');
+      if (fill) fill.setAttribute('width', (54 * ratio).toFixed(1));
+    }
+  }
+}
+function stepKingdomFloatTicksInPlace() {
+  if (!state || view !== 'kingdom') return;
+  const world = $('world');
+  if (!world?.querySelectorAll) return;
+  const reduced = Boolean(state.settings?.reducedMotion) || prefersReducedMotion();
+  const nodes = world.querySelectorAll('[data-float-plot]');
+  if (!nodes.length) return;
+  const t = animTime();
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (reduced) {
+      node.setAttribute('opacity', '0.75');
+      node.removeAttribute('transform');
+      continue;
+    }
+    const phase = ((t * 0.35 + i * 0.27) % 1 + 1) % 1;
+    const dy = -phase * 10;
+    const alpha = 0.72 + 0.28 * Math.sin(phase * Math.PI);
+    node.setAttribute('transform', `translate(0 ${dy.toFixed(1)})`);
+    node.setAttribute('opacity', Math.max(0.72, Math.min(1, alpha)).toFixed(2));
+  }
+}
+function stepKingdomWorkersInPlace() {
+  if (!state || !state.buildJobs?.length || state.settings?.reducedMotion || prefersReducedMotion()) return;
+  const world = $('world');
+  if (!world?.querySelectorAll) return;
+  const angles = clipAngles('work', animTime(), false);
+  for (const worker of world.querySelectorAll('[data-live-worker="work"]')) {
+    for (const jointName of ['arm', 'forearm', 'weapon']) {
+      const joint = worker.querySelector(`[data-joint="${jointName}"]`);
+      if (!joint) continue;
+      const prev = joint.getAttribute('transform') || '';
+      const nextAngle = angles[jointName] || 0;
+      if (/rotate\([^)]*\)/.test(prev)) {
+        joint.setAttribute('transform', prev.replace(/rotate\([^)]*\)/, `rotate(${nextAngle.toFixed(1)})`));
+      } else {
+        joint.setAttribute('transform', `${prev} rotate(${nextAngle.toFixed(1)})`.trim());
+      }
+    }
+  }
+}
+function stepTacticalMotionInPlace() {
+  const battle = state?.battle;
+  if (!battle || battle.status !== 'ACTIVE') {
+    if (tacticalHadActiveMotion || battleEvents.length) {
+      tacticalHadActiveMotion = false;
+      battleEvents = [];
+      const world = $('world');
+      if (world?.querySelectorAll) {
+        for (const figGroup of world.querySelectorAll('[data-stack-id]')) {
+          const baseX = Number(figGroup.getAttribute('data-base-x'));
+          const baseY = Number(figGroup.getAttribute('data-base-y'));
+          const plateGroup = figGroup.querySelector('[data-plate-motion]');
+          if (plateGroup && Number.isFinite(baseX) && Number.isFinite(baseY)) {
+            plateGroup.setAttribute('transform', `translate(${baseX.toFixed(2)} ${baseY.toFixed(2)})`);
+          }
+          figGroup.setAttribute('data-clip', figGroup.getAttribute('data-figure-alive') === '0' ? 'death' : 'idle');
+        }
+      }
+    }
+    return;
+  }
+  if (state?.settings?.reducedMotion || prefersReducedMotion()) return;
+  const active = battleEvents.some(ev => ev.sessionId === battle.id && motionTime >= ev.start && motionTime < ev.start + ev.duration);
+  if (!active) {
+    if (tacticalHadActiveMotion) {
+      tacticalHadActiveMotion = false;
+      render();
+    }
+    return;
+  }
+  tacticalHadActiveMotion = true;
+  const world = $('world');
+  if (!world?.querySelectorAll) return;
+  const matrix = tacticalBoardGeometry(battle, contract.geometry.tactical).worldToSource;
+  for (const figGroup of world.querySelectorAll('[data-stack-id]')) {
+    const stackId = figGroup.getAttribute('data-stack-id');
+    const event = motionFor(battleEvents, battle.id, stackId, motionTime, false);
+    if (!event) continue;
+    const baseX = Number(figGroup.getAttribute('data-base-x'));
+    const baseY = Number(figGroup.getAttribute('data-base-y'));
+    if (!Number.isFinite(baseX) || !Number.isFinite(baseY)) continue;
+    let drawX = baseX;
+    let drawY = baseY;
+    if (event.kind === 'move' && event.sourceId === stackId && event.from && event.to) {
+      const from = project(matrix, [event.from[0] + 0.5, event.from[1] + 0.5]);
+      const to = project(matrix, [event.to[0] + 0.5, event.to[1] + 0.5]);
+      drawX += (from[0] - to[0]) * (1 - event.progress);
+      drawY += (from[1] - to[1]) * (1 - event.progress);
+    }
+    const stack = battle.stacks?.find(item => item.id === stackId);
+    const flies = Boolean(stack?.fly || (stack?.kind === 'creature' && data.CREATURES[stack.type]?.fly));
+    const off = plateOffset(event.progress, { fly: flies, clip: event.clip, reduced: false });
+    const plateGroup = figGroup.querySelector('[data-plate-motion]');
+    if (plateGroup) {
+      plateGroup.setAttribute('transform', `translate(${drawX.toFixed(2)} ${(drawY + off.y).toFixed(2)}) rotate(${off.rot.toFixed(2)})`);
+    }
+  }
+}
+function stepDefenseInPlace({ animate = true } = {}) {
+  const session = state?.defense;
+  if (!session || session.status !== 'ACTIVE') return;
+  syncDefenseStatusUi(session);
+  if (session.paused || defenseOverlayPaused()) return;
+  const reduced = !animate || Boolean(state?.settings?.reducedMotion) || prefersReducedMotion();
+  const world = $('world');
+  const layer = world?.querySelector?.('#defense-dynamic-layer');
+  if (!layer) return;
+  const matrix = contract.geometry.defense.worldToSource;
+  const markers = defenseMarkers(session);
+  beginActorFrame();
+  paintDefenseEntities(layer, markers, session, matrix, reduced, animTime());
+}
 function paintLiveWorld() {
   if (!state || armed || mapArm || worldOnly || retreatArmed) return;
   if (view === 'hero' || view === 'army') return; // Static room/roster: redraw on state or layout changes.
@@ -7667,27 +11265,28 @@ function paintLiveWorld() {
     return;
   }
   if ($('world').contains(document.activeElement)) return;
-  if (!['hero', 'army', 'adventure', 'tactical', 'defense', 'kingdom'].includes(view)) return;
-  if (view === 'kingdom' && state.buildJobs.length === 0) return;
-  worldOnly = true;
-  labelQueue = [];
-  try {
-    beginActorFrame();
-    $('world').replaceChildren();
-    if (view === 'hero') paintHero();
-    else if (view === 'army') paintArmy();
-    else draw[view]();
-    flushLabels();
-  } finally { worldOnly = false; }
+  if (view === 'kingdom') {
+    if (state.buildJobs.length > 0 && typeof stepKingdomWorkersInPlace === 'function') stepKingdomWorkersInPlace();
+    if (typeof updateBuildTimersInPlace === 'function') updateBuildTimersInPlace();
+    if (typeof stepKingdomFloatTicksInPlace === 'function') stepKingdomFloatTicksInPlace();
+    return;
+  }
+  if (view === 'tactical') {
+    if (typeof stepTacticalMotionInPlace === 'function') stepTacticalMotionInPlace();
+    return;
+  }
+  if (view === 'defense') {
+    if (typeof stepDefenseInPlace === 'function') stepDefenseInPlace();
+  }
 }
 function installLifecycle() {
   if (!frameClock) {
     frameClock = createFrameClock({
-      paused: () => suspended || document.hidden || menuSheet || Boolean(state?.settings?.reducedMotion) || prefersReducedMotion() || (view === 'defense' && Boolean(state?.defense?.paused)),
+      paused: () => suspended || document.hidden || menuSheet || resourceSheet || Boolean(siteChoices) || Boolean(pendingBuild) || retreatArmed || Boolean($('confirm-dialog')?.open) || Boolean(state?.settings?.reducedMotion) || prefersReducedMotion() || (view === 'defense' && (Boolean(state?.defense?.paused) || defenseOverlayPaused())),
       onFrame: sample => {
         motionTime = sample.render;
         if (!adventureMotionPaused()) {
-          renderAdventureFx(sample.dt);
+          if (view === 'adventure') renderAdventureFx(sample.dt);
         }
         if (!sample.paused) paintLiveWorld();
       },
@@ -7695,14 +11294,22 @@ function installLifecycle() {
     frameClock.start();
   }
   if (timer) return;
-  let durableAt = 0;
-  let uiAt = 0;
+  durableAt = 0;
+  uiAt = 0;
   timer = setInterval(() => {
     if (!state || suspended || replacementPending) return;
-    const now = Date.now();
-    try { state = advanceReported(state, now, data).state; }
-    catch (error) { saveFault = error.message; }
-    if (view === 'defense' && state.defense?.status === 'ACTIVE' && !state.defense.paused && !menuSheet) {
+    const wallNow = Date.now();
+    const now = state && Number.isFinite(state.clock) && wallNow < state.clock ? state.clock : wallNow;
+    if (wallNow < durableAt) durableAt = 0;
+    if (wallNow < uiAt) uiAt = 0;
+    const prevState = state;
+    let completedJobs = 0;
+    try {
+      const reported = advanceReported(state, now, data);
+      state = reported.state;
+      completedJobs = reported.report?.completed?.length || 0;
+    } catch (error) { saveFault = error.message; }
+    if (view === 'defense' && state.defense?.status === 'ACTIVE' && !state.defense.paused && !defenseOverlayPaused()) {
       try { state = advanceActiveDefense(state, 0.25); } catch { /* A rejected step does not invent a later attack. */ }
     }
     if (view === 'tactical' && state.battle?.status === 'ACTIVE' && !retreatArmed && !pendingBuild && !menuSheet) {
@@ -7711,17 +11318,49 @@ function installLifecycle() {
       if (actor?.side === 'e' && !playing) act('BATTLE', { action: 'opponent' });
     }
     // Durable copy of the current campaign. Internal ticks do not add a transaction id.
-    if (now - durableAt >= 2000 && saveQueue.status.kind !== 'failed') {
-      durableAt = now;
+    if (wallNow - durableAt >= 2000 && saveQueue.status.kind !== 'failed') {
+      durableAt = wallNow;
       persist();
     }
     const editingText = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-    if (!armed && !editingText && now - uiAt >= 1000) {
-      uiAt = now;
-      // Home, tactical, and defense keep their buttons. Adventure still rebuilds only when the map changed.
-      if (view === 'home' || view === 'tactical' || view === 'defense') resources();
-      else if (view !== 'adventure' || adventureStaticDirty()) render();
-      else resources();
+    if (view === 'kingdom' && state.buildJobs?.length > 0 && typeof updateBuildTimersInPlace === 'function') {
+      updateBuildTimersInPlace();
+    }
+    const lifecycleLatch = (globalThis.__aodLifecycle ??= { dirty: false });
+    const liveTransition = completedJobs > 0
+      || (prevState && state && (
+        prevState.day !== state.day
+        || prevState.age !== state.age
+        || (prevState.buildJobs?.length || 0) !== (state.buildJobs?.length || 0)
+        || prevState.battle?.status !== state.battle?.status
+        || Boolean(prevState.battle?.pendingSettlement) !== Boolean(state.battle?.pendingSettlement)
+        || prevState.defense?.status !== state.defense?.status
+        || Boolean(prevState.defense?.pendingSettlement) !== Boolean(state.defense?.pendingSettlement)
+        || prevState.defense?.phase !== state.defense?.phase
+        || prevState.defense?.resolvedWaves !== state.defense?.resolvedWaves
+      ));
+    if (liveTransition) {
+      lifecycleLatch.dirty = true;
+      uiAt = 0;
+    } else if (lifecycleLatch.dirty) {
+      uiAt = 0;
+    }
+    if (!armed && !editingText && wallNow - uiAt >= 1000 && now - uiAt >= 1000) {
+      uiAt = wallNow;
+      const stateTransition = liveTransition || lifecycleLatch.dirty;
+      lifecycleLatch.dirty = false;
+      if (view === 'adventure') {
+        if (adventureStaticDirty()) render();
+        else resources();
+        if (typeof refreshLiveAffordabilityInPlace === 'function') refreshLiveAffordabilityInPlace();
+      } else if (stateTransition) {
+        render();
+      } else {
+        resources();
+        if (typeof refreshLiveAffordabilityInPlace === 'function') refreshLiveAffordabilityInPlace();
+        if (view === 'kingdom' && typeof updateBuildTimersInPlace === 'function') updateBuildTimersInPlace();
+        if (view === 'defense' && typeof stepDefenseInPlace === 'function') stepDefenseInPlace({ animate: !Boolean(state?.settings?.reducedMotion) && !prefersReducedMotion() });
+      }
     }
   }, 250);
 }
@@ -7744,8 +11383,8 @@ $('save').onclick = () => {
     else say(saveFault || 'Save failed.');
   });
 };
-$('context').replaceChildren(glyph(headerGlyphs.menu));
-$('save').replaceChildren(glyph(headerGlyphs.save));
+$('context').replaceChildren(gameIconElement('ui-menu', 'header-icon') || glyph(headerGlyphs.menu));
+$('save').replaceChildren(gameIconElement('ui-save', 'header-icon') || glyph(headerGlyphs.save));
 $('context').onclick = () => {
   if (retreatBlocksBackground({ retreatArmed, inDialog: false })) return;
   if (view === 'home') {
@@ -7760,16 +11399,102 @@ $('context').onclick = () => {
 };
 $('panel-close').onclick = () => {
   if (view === 'campaignMapSelect') { view = 'home'; setPanel(false); render(); return; }
+  heroDetailTab = 'skills';
   setPanel(false); render(); $('context').focus();
 };
 $('notification-close').onclick = () => { $('notification').hidden = true; };
 $('build-cancel').onclick = closeBuild;
 $('build-commit').onclick = () => {
-  if (!pendingBuild) return;
+  if (!pendingBuild || !state) return;
   const payload = pendingBuild;
+  if (!payload.command) {
+    const plot = payload.plotId === 'walls' ? state.walls : state.plots.find(p => p.id === payload.plotId);
+    const busy = state.buildJobs.some(job => job.plotId === payload.plotId);
+    if (!plot || busy) {
+      pendingBuild = null;
+      render();
+      say('That construction site is no longer available.');
+      return;
+    }
+    const livePayment = cost(data, payload.building, plot.level);
+    const prevKey = JSON.stringify(payload.quotedPayment || {});
+    const liveKey = JSON.stringify(livePayment);
+    if (payload.quotedPayment && prevKey !== liveKey) {
+      payload.quotedPayment = livePayment;
+      payload.notice = 'Cost updated — review the new amount before confirming.';
+      paintBuildPreview();
+      say('Construction cost updated. Review the new quote and confirm again.');
+      return;
+    }
+    const short = Object.entries(livePayment).filter(([k, a]) => (state.resources[k] ?? 0) < a).map(([k, a]) => `${Math.ceil(a - (state.resources[k] ?? 0))} ${k}`);
+    if (short.length) {
+      payload.notice = `Need ${short.join(', ')}.`;
+      paintBuildPreview();
+      say(`Need ${short.join(', ')}.`);
+      return;
+    }
+    pendingBuild = null;
+    act('BUILD', payload);
+    return;
+  }
+  let livePayment = payload.payment || {};
+  if (payload.command === 'FORGE') {
+    const armoryLevel = levelOf('armory');
+    const q = payload.payload?.quality ?? null;
+    const req = q == null ? armoryLevel : q * 2 + 1;
+    if (armoryLevel < req) {
+      pendingBuild = null;
+      render();
+      say(`Requires Armory level ${req}.`);
+      return;
+    }
+    livePayment = forgeOffer(state.age, Math.max(armoryLevel, req), q).cost;
+  } else if (payload.command === 'AGE_UP') {
+    livePayment = agePrice(state.age);
+  } else if (payload.command === 'MARKET') {
+    if (state.age < 1) {
+      pendingBuild = null;
+      render();
+      say('Market opens in the Bronze Age.');
+      return;
+    }
+    livePayment = marketQuote(payload.payload.side, payload.payload.resource).spend;
+  } else if (payload.command === 'BUY_TOWER') {
+    if (state.towers.length >= 2 + levelOf('workshop')) {
+      pendingBuild = null;
+      render();
+      say('Siege Workshop level adds a tower slot.');
+      return;
+    }
+    livePayment = towerPurchaseCost(data, payload.payload.family, state.age);
+  } else if (payload.command === 'RETROFIT') {
+    const tower = state.towers.find(t => t.id === payload.payload.towerId);
+    if (!tower || tower.tier === state.age) {
+      pendingBuild = null;
+      render();
+      say('That tower no longer needs a retrofit.');
+      return;
+    }
+    const mult = tower.tier + 1;
+    livePayment = { wood: 120 * mult, stone: 100 * mult, gold: 80 * mult };
+  }
+  if (payload.quotedPayment && JSON.stringify(payload.quotedPayment) !== JSON.stringify(livePayment)) {
+    payload.payment = livePayment;
+    payload.quotedPayment = { ...livePayment };
+    payload.notice = 'Quote updated — review the new amount before confirming.';
+    paintBuildPreview();
+    say('Quote updated. Review the new amount and confirm again.');
+    return;
+  }
+  const short = Object.entries(livePayment).filter(([k, a]) => (state.resources[k] ?? 0) < a).map(([k, a]) => `${Math.ceil(a - (state.resources[k] ?? 0))} ${k}`);
+  if (short.length) {
+    payload.notice = `Need ${short.join(', ')}.`;
+    paintBuildPreview();
+    say(`Need ${short.join(', ')}.`);
+    return;
+  }
   pendingBuild = null;
-  if (payload.command) act(payload.command, payload.payload);
-  else act('BUILD', payload);
+  act(payload.command, payload.payload);
 };
 document.addEventListener('pointerup', event => {
   if (!armed) return;
@@ -7801,6 +11526,10 @@ document.addEventListener('click', event => {
 }, true);
 function mapHit(node) {
   if (!node?.closest) return null;
+  const deployAlly = node.closest('[data-deploy-ally]');
+  if (deployAlly?.dataset?.deployAlly && view === 'tactical' && state?.battle?.status === 'PENDING' && state?.battle?.deployment) {
+    return { key: `deploy-ally:${deployAlly.dataset.deployAlly}`, kind: 'deploy-ally', id: deployAlly.dataset.deployAlly };
+  }
   const target = node.closest('[data-target]');
   if (target?.dataset.target && target.dataset.kind) return { key: `${target.dataset.kind}:${target.dataset.target}`, kind: target.dataset.kind, id: target.dataset.target };
   const cell = node.closest('[data-cell]');
@@ -7823,7 +11552,7 @@ function releaseMap(clientX, clientY) {
   mapArm = null;
   if (!armed || retreatArmed) return;
   if (view === 'defense') {
-    if (!blastAim || !state?.defense || state.defense.status !== 'ACTIVE') return;
+    if (!blastAim || !state?.defense || state.defense.status !== 'ACTIVE' || state.defense.pendingSettlement || state.defense.phase === 'place') return;
     const released = mapHit(document.elementFromPoint(clientX, clientY));
     if (!released || released.kind !== 'blast' || released.key !== armed.key) return;
     blastAim = false;
@@ -7834,6 +11563,12 @@ function releaseMap(clientX, clientY) {
   if (view !== 'tactical' || !state?.battle) return;
   const released = mapHit(document.elementFromPoint(clientX, clientY));
   if (state.battle.status === 'PENDING' && state.battle.deployment) {
+    if (released?.kind === 'deploy-ally' && armed && released.key === armed.key) {
+      deploymentSelection = released.id;
+      swallowMapClick = true;
+      render();
+      return;
+    }
     if (released?.kind !== 'deployment' || !armed || released.key !== armed.key || !deploymentSelection) return;
     act('DEPLOY_BATTLE_STACK', { stackId: deploymentSelection, cell: released.cell });
     return;
@@ -7925,7 +11660,7 @@ document.addEventListener('pointerup', finishAdventureGesture, true);
 document.addEventListener('pointercancel', finishAdventureGesture, true);
 $('stage-field').addEventListener('wheel', event => {
   if (view !== 'adventure' || !state?.adventure || state.adventure.atTown || retreatArmed || pendingBuild) return;
-  if (event.target?.closest?.('#panel, .adventure-edge-card, .adventure-route-pill, .adventure-edge-pill, .adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls, #dock')) return;
+  if (event.target?.closest?.('#panel, .adventure-radial-hud, #adventure-minimap, .adventure-edge-card, .adventure-route-pill, .adventure-edge-pill, .adventure-hero-panel, .adventure-quick-access, .adventure-camera-controls, .adventure-compact-hud-toggle, #dock')) return;
   event.preventDefault();
   measureFrame();
   const rect = frameFit.rect;
@@ -7951,10 +11686,17 @@ $('stage-field').addEventListener('wheel', event => {
   scheduleAdventureCameraFlush();
 }, { passive: false });
 
+$('stage-field').addEventListener('contextmenu', event => {
+  if (view === 'adventure' && travelPreview) {
+    event.preventDefault();
+    travelPreview = null;
+    render();
+  }
+});
 $('world').addEventListener('pointerdown', event => {
   if (retreatArmed) { mapArm = null; return; }
   if (view === 'defense') {
-    if (!blastAim) { mapArm = null; return; }
+    if (!blastAim || state?.defense?.status !== 'ACTIVE' || state?.defense?.pendingSettlement || state?.defense?.phase === 'place') { mapArm = null; return; }
     const hit = mapHit(event.target);
     mapArm = hit?.kind === 'blast' ? { ...hit, pointerId: event.pointerId } : null;
     return;
@@ -7998,6 +11740,7 @@ $('world').addEventListener('click', event => {
 $('retreat-cancel').addEventListener('click', () => { retreatArmed = false; retreatRestorePending = true; render(); });
 $('retreat-confirm').addEventListener('click', () => confirmRetreat());
 window.rebornHandleBack = () => {
+  if ($('confirm-dialog')?.open) { $('confirm-dialog').close(''); return true; }
   if ($('tactical-grimoire')?.open) { closeTacticalGrimoire(); return true; }
   if (view === 'tactical' && tacticalIntent === 'spell' && selectedSpellId) {
     selectedSpellId = null;
@@ -8021,7 +11764,15 @@ window.rebornHandleBack = () => {
   }
   const panel = $('panel');
   if (panel && panel.classList.contains('open')) {
+    const wasHostilePanel = Boolean(view === 'adventure' && panel.querySelector('[data-choice="go-around-stronghold"]'));
+    heroDetailTab = 'skills';
     setPanel(false);
+    render();
+    if (wasHostilePanel) focusAfterHostileDismiss();
+    return true;
+  }
+  if (view === 'adventure' && travelPreview) {
+    travelPreview = null;
     render();
     return true;
   }
@@ -8039,6 +11790,12 @@ window.rebornHandleBack = () => {
 };
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
+    const activeHostileCard = document.activeElement?.closest?.('.adventure-edge-card--hostile');
+    if (activeHostileCard && view === 'adventure' && state?.adventure && !state.adventure.atTown && !$('confirm-dialog')?.open && !$('tactical-grimoire')?.open && !pendingBuild && !retreatArmed) {
+      event.preventDefault();
+      dismissHostileCard();
+      return;
+    }
     if (window.rebornHandleBack && window.rebornHandleBack()) {
       event.preventDefault();
       return;
@@ -8115,18 +11872,36 @@ $('challenge-file').addEventListener('change', event => {
     let parsed;
     try { parsed = JSON.parse(text); }
     catch { challengeDraft.error = 'Challenge file is not JSON.'; render(); return; }
-    const described = parsed && (parsed.schema != null || parsed.scenarioId || parsed.label)
-      ? validateDescriptor({ schema: parsed.schema, scenarioId: parsed.scenarioId, seed: parsed.seed, label: parsed.label ?? parsed.code })
-      : null;
-    const next = described || parseChallenge(parsed?.seed, parsed?.code);
+    const hasDescriptorShape = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      && (parsed.schema != null || parsed.scenarioId != null || parsed.label != null || Object.hasOwn(parsed, 'integrity'));
+    let next;
+    if (hasDescriptorShape) {
+      next = validateDescriptor(parsed);
+    } else if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+      || Object.keys(parsed).some(key => key !== 'seed' && key !== 'code')) {
+      next = { error: 'Unsupported challenge.' };
+    } else {
+      next = parseChallenge(parsed.seed, parsed.code);
+    }
     if (next.error) { challengeDraft.error = next.error; render(); return; }
     const descriptor = next.descriptor || challengeDescriptor(next.seed, next.code);
-    challengeDraft = { seed: String(descriptor.seed), code: descriptor.label, error: '', copy: '' };
+    challengeDraft = { seed: String(descriptor.seed), code: descriptor.label, importCode: '', error: '', copy: '', copyStatus: 'Challenge file loaded. Start runs this seed and label locally.' };
+    challengeCopyToken += 1;
     view = 'war';
+    setPanel(true);
     render();
-    say('Challenge file loaded. Start runs this seed and code locally.');
   });
 });
+function formatClockSkew(ms) {
+  const totalSec = Math.max(1, Math.round(ms / 1000));
+  if (totalSec >= 3600) {
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    return m ? `${h}h ${m}m` : `${h}h`;
+  }
+  if (totalSec >= 60) return `${Math.floor(totalSec / 60)}m`;
+  return `${totalSec}s`;
+}
 $('import-file').addEventListener('change', event => {
   const file = event.target.files?.[0];
   event.target.value = '';
@@ -8135,7 +11910,11 @@ $('import-file').addEventListener('change', event => {
     let next;
     try { next = decode(text, data); }
     catch (error) { saveFault = error.message; render(); return; }
-    replaceLive(next, 'kingdom', 'Imported campaign loaded.');
+    const skewMs = next.clock - Date.now();
+    const notice = skewMs > 1000
+      ? `Imported campaign loaded. Note: this save clock is ${formatClockSkew(skewMs)} ahead of your device clock. Actions remain enabled on the monotonic save clock; offline income and timed jobs pause until your clock catches up.`
+      : 'Imported campaign loaded.';
+    replaceLive(next, 'kingdom', notice);
   });
 });
 window.rebornSnapshot = () => state ? JSON.parse(JSON.parse(encode(state, data)).payload) : null;

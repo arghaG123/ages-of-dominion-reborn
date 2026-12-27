@@ -2,7 +2,7 @@
 // Pools and preset rows are allocated once; hot frame steps allocate nothing.
 
 const POOL = 96;
-const AMBIENT_MAX = 24;
+const AMBIENT_MAX = 36;
 const HOOF_POOL = 16;
 const SPARK_POOL = 12;
 const FADE_PUFF_MAX = 24;
@@ -41,6 +41,8 @@ let hoofCursor = 0;
 let trailActive = false;
 let trailX = 0;
 let trailY = 0;
+let trailSurface = 0;
+const SURFACE_TINT = ['#c4b48a', '#f7fbff', '#9fd4ea', '#ff8a3d'];
 let lastTrailX = -9999;
 let lastTrailY = -9999;
 
@@ -95,6 +97,7 @@ const SECOND = new Float64Array(PRESET_N);
 const RISE = new Float64Array(PRESET_N);
 const SIZE = new Float64Array(PRESET_N);
 const ALPHA = new Float64Array([0.55, 0.8, 0.48, 0.45, 0.52, 0.7, 0.72, 0.44, 0.3, 0.55]);
+const OUTDOOR_CLOUD_PRESETS = new Uint8Array([1, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
 const FILL = ['#fff1b8', '#f7fbff', '#d5e2ee', '#d9b178', '#8cf5df', '#f5b4d0', '#d9f6ff', '#e0c07a', '#d7e7ea', '#e8f7c4'];
 const HOOF_TINT = ['#cbb894', '#e8f3ff', '#7d9286', '#e0a96d', '#9288b8', '#d2c29d', '#cce8f4', '#d8ba88', '#b8cbd0', '#96ad7c'];
 
@@ -195,7 +198,10 @@ export function syncCanvasSize(width, height) {
     fx.width = w;
     fx.height = h;
     fx.ctx = canvas.getContext('2d');
-    if (shroudCount > 0 || exploredCount > 0) bakeCloudShroudOffscreen();
+    if (shroudCount > 0 || exploredCount > 0) {
+      bakeCloudShroudOffscreen();
+      presentVisitedShroud();
+    }
   }
 }
 
@@ -384,7 +390,61 @@ function paintGlints(ctx) {
   ctx.restore();
 }
 
+function paintCloudShadows(ctx, preset) {
+  if (!OUTDOOR_CLOUD_PRESETS[preset]) return;
+  const w = fx.width;
+  const h = fx.height;
+  if (w < 1 || h < 1) return;
+  ctx.save();
+  let i = 0;
+  while (i < 3) {
+    const spanW = w * 1.5;
+    const cx = ((w * (0.18 + i * 0.36) + fx.phase * (11 + i * 2.5)) % spanW) - w * 0.25;
+    const cy = h * (0.24 + i * 0.26) + Math.sin(fx.phase * 0.14 + i * 1.7) * h * 0.03;
+    const rx = w * (0.22 + (i % 2) * 0.07);
+    const ry = h * (0.09 + (i % 2) * 0.03);
+    const grad = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1) : null;
+    if (grad) {
+      grad.addColorStop(0, 'rgba(8, 16, 18, 0.14)');
+      grad.addColorStop(0.55, 'rgba(8, 16, 18, 0.07)');
+      grad.addColorStop(1, 'rgba(8, 16, 18, 0)');
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(rx, ry);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    i += 1;
+  }
+  ctx.restore();
+}
+
+function paintMarshLightning(ctx) {
+  const w = fx.width;
+  const h = fx.height;
+  if (w < 1 || h < 1) return;
+  const cycle = fx.phase % 9.2;
+  if (cycle > 0.16) return;
+  const pulse = cycle < 0.07 ? cycle / 0.07 : (0.16 - cycle) / 0.09;
+  const alpha = pulse * 0.22;
+  if (alpha <= 0.01) return;
+  const grad = typeof ctx.createLinearGradient === 'function' ? ctx.createLinearGradient(0, 0, w * 0.2, h * 0.45) : null;
+  if (!grad) return;
+  ctx.save();
+  grad.addColorStop(0, 'rgba(195, 224, 255, 0.9)');
+  grad.addColorStop(0.45, 'rgba(165, 200, 245, 0.35)');
+  grad.addColorStop(1, 'rgba(140, 180, 230, 0)');
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h * 0.5);
+  ctx.restore();
+}
+
 function paintSecondary(ctx, preset) {
+  paintCloudShadows(ctx, preset);
   const kind = SECOND[preset];
   if (kind === 5) {
     paintBeams(ctx);
@@ -393,10 +453,11 @@ function paintSecondary(ctx, preset) {
     paintAurora(ctx);
   } else if (kind === 2) {
     paintBand(ctx, 0.22, 0.64, 0.34, '#8ea4a0');
+    paintMarshLightning(ctx);
   } else if (kind === 3) {
     paintShafts(ctx);
   } else if (kind === 4) {
-    paintGlints(ctx);
+    paintBand(ctx, 0.12, 0.56, 0.22, '#cceeff');
   } else if (kind === 6) {
     paintBand(ctx, 0.16, 0.22, 0.56, '#d5e4ea');
   } else if (kind === 7) {
@@ -409,10 +470,15 @@ function paintParticle(ctx, preset, i, x, y) {
   const size = SIZE[preset];
   const motion = MOTION[preset];
   if (motion === 3 && (i & 1) === 1) {
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = '#ff7a32';
+    ctx.globalAlpha = 0.28 + 0.16 * Math.sin(fx.phase * 4 + i);
+    ctx.fillStyle = '#ff6d24';
     ctx.beginPath();
-    ctx.arc(x, y, size * 0.72, 0, TAU);
+    ctx.arc(x, y, size * 1.45, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#ffba52';
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.68, 0, TAU);
     ctx.fill();
     return;
   }
@@ -421,6 +487,20 @@ function paintParticle(ctx, preset, i, x, y) {
     ctx.fillStyle = (i & 1) === 0 ? '#6ef2d6' : '#b794f4';
     ctx.beginPath();
     ctx.arc(x, y, size * 0.85, 0, TAU);
+    ctx.fill();
+    return;
+  }
+  if (motion === 9) {
+    const pulse = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(fx.phase * 2.8 + i * 1.3));
+    ctx.globalAlpha = pulse * 0.35;
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath();
+    ctx.arc(x, y, size * 1.9, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = '#f4ffd6';
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.72, 0, TAU);
     ctx.fill();
     return;
   }
@@ -465,13 +545,41 @@ function paintAmbientHooks(ctx) {
         ctx.fill();
         s += 1;
       }
-    } else if (kind === 1 || kind === 5) {
-      const cycle = (fx.phase * (kind === 5 ? 0.9 : 1.2) + i * 0.73) % 2;
+    } else if (kind === 1 || kind === 6 || kind === 7 || kind === 8) {
+      const moteColor = kind === 6 ? '#60a5fa' : kind === 7 ? '#c084fc' : kind === 8 ? '#fbbf24' : '#d6c4a1';
+      let m = 0;
+      while (m < 4) {
+        const life = (fx.phase * 0.42 + m * 0.25 + i * 0.13) % 1;
+        const mx = x + Math.sin(fx.phase * 1.8 + m * 1.6) * 8;
+        const my = y + 6 - life * 34;
+        ctx.globalAlpha = (1 - life) * 0.82;
+        ctx.fillStyle = moteColor;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.6 + (1 - life) * 1.5, 0, TAU);
+        ctx.fill();
+        m += 1;
+      }
+      const cycle = (fx.phase * 1.15 + i * 0.73) % 2;
       const glint = cycle < 0.7 ? Math.sin((cycle / 0.7) * 3.14159265) : 0;
       if (glint > 0.05) {
-        const arm = (kind === 5 ? 7 : 9) * glint;
+        const arm = 8.5 * glint;
+        ctx.globalAlpha = glint * 0.88;
+        ctx.strokeStyle = moteColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x - arm, y);
+        ctx.lineTo(x + arm, y);
+        ctx.moveTo(x, y - arm);
+        ctx.lineTo(x, y + arm);
+        ctx.stroke();
+      }
+    } else if (kind === 5) {
+      const cycle = (fx.phase * 0.9 + i * 0.73) % 2;
+      const glint = cycle < 0.7 ? Math.sin((cycle / 0.7) * 3.14159265) : 0;
+      if (glint > 0.05) {
+        const arm = 7 * glint;
         ctx.globalAlpha = glint * 0.92;
-        ctx.strokeStyle = kind === 5 ? '#ffe792' : '#9cf8df';
+        ctx.strokeStyle = '#ffe792';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(x - arm, y);
@@ -485,20 +593,25 @@ function paintAmbientHooks(ctx) {
         ctx.fill();
       }
     } else if (kind === 2) {
-      const shimmer = 0.15 + 0.35 * Math.abs(Math.sin(fx.phase * 1.5 + i * 0.9));
+      const shimmer = 0.16 + 0.34 * Math.abs(Math.sin(fx.phase * 1.5 + i * 0.9));
       ctx.globalAlpha = shimmer;
       ctx.strokeStyle = '#dff6ff';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(x - 8, y);
-      ctx.lineTo(x + 8, y);
+      ctx.moveTo(x - 9, y);
+      ctx.lineTo(x + 9, y);
       ctx.stroke();
     } else if (kind === 3) {
-      const glow = 0.22 + 0.28 * Math.abs(Math.sin(fx.phase * 1.9 + i));
-      ctx.globalAlpha = glow;
+      const flicker = 0.5 + 0.5 * Math.sin(fx.phase * 5.2 + i * 1.9);
+      ctx.globalAlpha = 0.24 + 0.22 * flicker;
       ctx.fillStyle = '#ff6d2e';
       ctx.beginPath();
-      ctx.arc(x, y, 6, 0, TAU);
+      ctx.arc(x, y, 7.5 + flicker * 2, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.55 + 0.35 * flicker;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(x, y - 1, 2.6 + flicker * 0.8, 0, TAU);
       ctx.fill();
     } else if (kind === 4) {
       let b = 0;
@@ -516,6 +629,19 @@ function paintAmbientHooks(ctx) {
         ctx.lineTo(bx + 6, by + flap);
         ctx.stroke();
         b += 1;
+      }
+    } else if (kind === 9) {
+      let f = 0;
+      while (f < 4) {
+        const life = (fx.phase * 0.55 + f * 0.25 + i * 0.11) % 1;
+        const fxPt = x + Math.sin(fx.phase * 2.1 + f * 1.4) * 10;
+        const fyPt = y - life * 14;
+        ctx.globalAlpha = (1 - life) * 0.38;
+        ctx.fillStyle = '#ebf8ff';
+        ctx.beginPath();
+        ctx.arc(fxPt, fyPt, 4 + life * 7, 0, TAU);
+        ctx.fill();
+        f += 1;
       }
     }
     i += 1;
@@ -538,7 +664,7 @@ function stepHoofTrail(ctx, dt) {
       lastTrailY = trailY;
     }
   }
-  const color = HOOF_TINT[fx.preset >= 0 ? fx.preset : 0];
+  const color = trailSurface >= 0 ? SURFACE_TINT[trailSurface] : HOOF_TINT[fx.preset >= 0 ? fx.preset : 0];
   let i = 0;
   while (i < HOOF_POOL) {
     const life = hoofLife[i];
@@ -608,34 +734,36 @@ let shroudCtx = null;
 let fadePuffCanvas = null;
 
 const CLOUD_BASES = [
-  'rgba(224, 212, 186, 0.68)',
-  'rgba(180, 202, 224, 0.68)',
-  'rgba(68, 56, 82, 0.72)',
-  'rgba(182, 138, 92, 0.68)',
-  'rgba(28, 34, 56, 0.74)',
-  'rgba(218, 192, 210, 0.68)',
-  'rgba(158, 202, 220, 0.68)',
-  'rgba(198, 166, 120, 0.68)',
-  'rgba(176, 206, 192, 0.68)',
-  'rgba(148, 182, 140, 0.68)',
+  'rgba(220, 210, 188, 0.44)',
+  'rgba(176, 200, 224, 0.46)',
+  'rgba(62, 52, 78, 0.50)',
+  'rgba(176, 134, 92, 0.46)',
+  'rgba(26, 32, 54, 0.52)',
+  'rgba(216, 190, 210, 0.44)',
+  'rgba(154, 198, 216, 0.45)',
+  'rgba(196, 166, 122, 0.45)',
+  'rgba(174, 204, 190, 0.44)',
+  'rgba(144, 180, 138, 0.46)',
 ];
 
 const CLOUD_PALETTES = [
-  ['rgba(242, 232, 210, 0.45)', 'rgba(215, 198, 168, 0.38)', 'rgba(250, 244, 226, 0.32)', 'rgba(200, 182, 150, 0.42)'],
-  ['rgba(220, 234, 248, 0.48)', 'rgba(168, 192, 218, 0.38)', 'rgba(240, 246, 255, 0.35)', 'rgba(152, 178, 206, 0.42)'],
-  ['rgba(92, 78, 110, 0.45)', 'rgba(54, 44, 68, 0.42)', 'rgba(112, 96, 132, 0.32)', 'rgba(48, 38, 60, 0.48)'],
-  ['rgba(212, 168, 118, 0.46)', 'rgba(164, 118, 74, 0.40)', 'rgba(230, 188, 138, 0.32)', 'rgba(150, 104, 62, 0.44)'],
-  ['rgba(42, 52, 82, 0.45)', 'rgba(20, 26, 44, 0.45)', 'rgba(56, 70, 104, 0.32)', 'rgba(18, 22, 38, 0.50)'],
-  ['rgba(240, 216, 230, 0.48)', 'rgba(204, 172, 194, 0.40)', 'rgba(248, 228, 240, 0.35)', 'rgba(192, 158, 182, 0.42)'],
-  ['rgba(190, 228, 242, 0.48)', 'rgba(140, 186, 204, 0.40)', 'rgba(216, 240, 250, 0.35)', 'rgba(126, 172, 192, 0.42)'],
-  ['rgba(226, 196, 150, 0.46)', 'rgba(180, 146, 102, 0.40)', 'rgba(240, 214, 172, 0.32)', 'rgba(164, 130, 88, 0.44)'],
-  ['rgba(204, 230, 218, 0.48)', 'rgba(156, 188, 174, 0.40)', 'rgba(224, 242, 234, 0.35)', 'rgba(142, 174, 160, 0.42)'],
-  ['rgba(178, 210, 168, 0.48)', 'rgba(132, 166, 124, 0.40)', 'rgba(198, 226, 190, 0.35)', 'rgba(118, 152, 110, 0.42)'],
+  ['rgba(242, 232, 210, 0.24)', 'rgba(215, 198, 168, 0.20)', 'rgba(250, 244, 226, 0.18)', 'rgba(200, 182, 150, 0.22)'],
+  ['rgba(220, 234, 248, 0.26)', 'rgba(168, 192, 218, 0.20)', 'rgba(240, 246, 255, 0.18)', 'rgba(152, 178, 206, 0.22)'],
+  ['rgba(92, 78, 110, 0.24)', 'rgba(54, 44, 68, 0.22)', 'rgba(112, 96, 132, 0.18)', 'rgba(48, 38, 60, 0.24)'],
+  ['rgba(212, 168, 118, 0.24)', 'rgba(164, 118, 74, 0.22)', 'rgba(230, 188, 138, 0.18)', 'rgba(150, 104, 62, 0.22)'],
+  ['rgba(42, 52, 82, 0.24)', 'rgba(20, 26, 44, 0.24)', 'rgba(56, 70, 104, 0.18)', 'rgba(18, 22, 38, 0.26)'],
+  ['rgba(240, 216, 230, 0.26)', 'rgba(204, 172, 194, 0.20)', 'rgba(248, 228, 240, 0.18)', 'rgba(192, 158, 182, 0.22)'],
+  ['rgba(190, 228, 242, 0.26)', 'rgba(140, 186, 204, 0.20)', 'rgba(216, 240, 250, 0.18)', 'rgba(126, 172, 192, 0.22)'],
+  ['rgba(226, 196, 150, 0.24)', 'rgba(180, 146, 102, 0.22)', 'rgba(240, 214, 172, 0.18)', 'rgba(164, 130, 88, 0.22)'],
+  ['rgba(204, 230, 218, 0.26)', 'rgba(156, 188, 174, 0.20)', 'rgba(224, 242, 234, 0.18)', 'rgba(142, 174, 160, 0.22)'],
+  ['rgba(178, 210, 168, 0.26)', 'rgba(132, 166, 124, 0.20)', 'rgba(198, 226, 190, 0.18)', 'rgba(118, 152, 110, 0.22)'],
 ];
 
 let sparkX = 0;
 let sparkY = 0;
 let sparkLife = 0;
+let sparkColor = '#fde68a';
+let sparkKind = 0;
 const RESOURCE_KEYS = ['food', 'wood', 'stone', 'gold'];
 
 export function shroudCovers(visited, x, y) {
@@ -720,24 +848,35 @@ function bakeCloudBase(sw, sh, worldId) {
   c.fillStyle = baseColor;
   c.fillRect(0, 0, sw, sh);
   let seed = hashSeed(worldId);
-  for (let i = 0; i < 48; i += 1) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const r1 = seed / 4294967296;
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const r2 = seed / 4294967296;
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const r3 = seed / 4294967296;
-    const cx = r1 * sw;
-    const cy = r2 * sh;
-    const r = Math.min(sw, sh) * (0.16 + r3 * 0.24);
-    const grad = c.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
-    grad.addColorStop(0, colors[i % colors.length]);
-    grad.addColorStop(0.6, colors[(i + 1) % colors.length]);
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    c.fillStyle = grad;
-    c.beginPath();
-    c.arc(cx, cy, r, 0, TAU);
-    c.fill();
+  // Multi-octave overlapping wispy horizontal cloud bands (zero polka-dot circles).
+  for (let octave = 0; octave < 2; octave += 1) {
+    const bandCount = octave === 0 ? 18 : 26;
+    for (let i = 0; i < bandCount; i += 1) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const r1 = seed / 4294967296;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const r2 = seed / 4294967296;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const r3 = seed / 4294967296;
+      const cx = r1 * sw;
+      const cy = r2 * sh;
+      const rx = sw * (octave === 0 ? (0.28 + r3 * 0.22) : (0.14 + r3 * 0.14));
+      const ry = sh * (octave === 0 ? (0.09 + r3 * 0.08) : (0.04 + r3 * 0.05));
+      const tilt = (r3 - 0.5) * 0.16;
+      c.save();
+      c.translate(cx, cy);
+      c.rotate(tilt);
+      c.scale(rx, ry);
+      const grad = c.createRadialGradient(0, 0, 0.06, 0, 0, 1);
+      grad.addColorStop(0, colors[(i + octave) % colors.length]);
+      grad.addColorStop(0.52, colors[(i + octave + 1) % colors.length]);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(0, 0, 1, 0, TAU);
+      c.fill();
+      c.restore();
+    }
   }
 }
 
@@ -761,14 +900,14 @@ function bakeCloudShroudOffscreen() {
   const scaleY = sh / fx.height;
   c.globalCompositeOperation = 'destination-out';
   if (exploredCount > 0) {
-    const r = Math.max(24, exploredRadius * scaleX);
+    const r = Math.max(36, exploredRadius * scaleX * 1.15);
     for (let i = 0; i < exploredCount; i += 1) {
       const cx = exploredX[i] * scaleX;
       const cy = exploredY[i] * scaleY;
-      const grad = c.createRadialGradient(cx, cy, r * 0.16, cx, cy, r);
+      const grad = c.createRadialGradient(cx, cy, r * 0.18, cx, cy, r);
       grad.addColorStop(0, 'rgba(0,0,0,1)');
-      grad.addColorStop(0.52, 'rgba(0,0,0,0.92)');
-      grad.addColorStop(0.8, 'rgba(0,0,0,0.42)');
+      grad.addColorStop(0.45, 'rgba(0,0,0,0.95)');
+      grad.addColorStop(0.76, 'rgba(0,0,0,0.52)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = grad;
       c.beginPath();
@@ -857,6 +996,10 @@ export function syncAmbientEffects(xs, ys, kinds, count) {
   }
 }
 
+export function setTravelSurface(kind) {
+  trailSurface = kind === 'snow' ? 1 : kind === 'water' ? 2 : kind === 'embers' ? 3 : 0;
+}
+
 export function setTravelTrail(x, y, active) {
   trailActive = Boolean(active);
   if (trailActive) {
@@ -868,18 +1011,20 @@ export function setTravelTrail(x, y, active) {
   }
 }
 
-export function syncRewardSpark(x, y) {
+export function syncRewardSpark(x, y, color = '#fde68a', kind = 0) {
   sparkX = x;
   sparkY = y;
   sparkLife = 1;
+  sparkColor = color || '#fde68a';
+  sparkKind = kind | 0;
   let i = 0;
   while (i < SPARK_POOL) {
     const ang = (i / SPARK_POOL) * TAU;
-    const speed = 26 + (i % 3) * 14;
-    rsx[i] = x;
+    const speed = sparkKind === 1 ? (10 + (i % 3) * 8) : (26 + (i % 3) * 14);
+    rsx[i] = x + (sparkKind === 1 ? ((i % 5) - 2) * 5 : 0);
     rsy[i] = y - 16;
-    rvx[i] = Math.cos(ang) * speed;
-    rvy[i] = Math.sin(ang) * speed - 18;
+    rvx[i] = sparkKind === 1 ? Math.cos(ang) * 8 : Math.cos(ang) * speed;
+    rvy[i] = sparkKind === 1 ? (-34 - (i % 4) * 12) : (Math.sin(ang) * speed - 18);
     i += 1;
   }
 }
@@ -948,7 +1093,9 @@ function traceShroud(ctx) {
 
 function paintShroud(ctx, dt) {
   if (shroudCanvas && shroudCount > 0) {
+    ctx.globalAlpha = dt > 0 ? (0.93 + 0.07 * Math.sin(fx.phase * 0.42)) : 1;
     ctx.drawImage(shroudCanvas, 0, 0, fx.width, fx.height);
+    ctx.globalAlpha = 1;
     const step = dt > 0 ? dt * 2.4 : 0;
     let i = 0;
     while (i < FADE_PUFF_MAX) {
@@ -958,7 +1105,7 @@ function paintShroud(ctx, dt) {
         fadeLife[i] = nextLife > 0 ? nextLife : 0;
         if (fadeLife[i] > 0 && fadePuffCanvas) {
           const rad = fadeR[i] * (0.45 + 0.55 * fadeLife[i]);
-          ctx.globalAlpha = fadeLife[i] * 0.65;
+          ctx.globalAlpha = fadeLife[i] * 0.55;
           ctx.drawImage(fadePuffCanvas, fadeX[i] - rad, fadeY[i] - rad, rad * 2, rad * 2);
         }
       }
@@ -972,7 +1119,7 @@ function paintShroud(ctx, dt) {
   ctx.save();
   ctx.clip();
   ctx.fillStyle = '#0a121b';
-  ctx.globalAlpha = 0.78;
+  ctx.globalAlpha = 0.5;
   ctx.fillRect(0, 0, fx.width, fx.height);
   ctx.restore();
   ctx.globalCompositeOperation = 'destination-out';
@@ -988,26 +1135,90 @@ function paintShroud(ctx, dt) {
 function paintReward(ctx, dt) {
   if (sparkLife <= 0) return;
   const step = dt > 0 ? dt : 0.016;
-  sparkLife -= step * 1.35;
+  sparkLife -= step * 1.25;
   if (sparkLife < 0) sparkLife = 0;
-  ctx.globalAlpha = sparkLife * 0.6;
-  ctx.fillStyle = '#fde68a';
-  ctx.beginPath();
-  ctx.arc(sparkX, sparkY - 16 - (1 - sparkLife) * 18, 4 + sparkLife * 9, 0, TAU);
-  ctx.fill();
+  if (sparkKind === 1) {
+    const beamH = 92 * (1.15 - sparkLife * 0.45);
+    const beamGrad = typeof ctx.createLinearGradient === 'function'
+      ? ctx.createLinearGradient(sparkX, sparkY, sparkX, sparkY - beamH)
+      : null;
+    if (beamGrad) {
+      ctx.save();
+      beamGrad.addColorStop(0, sparkColor);
+      beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = sparkLife * 0.55;
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(sparkX - 14, sparkY - beamH, 28, beamH);
+      ctx.restore();
+    }
+  } else {
+    ctx.globalAlpha = sparkLife * 0.6;
+    ctx.fillStyle = sparkColor;
+    ctx.beginPath();
+    ctx.arc(sparkX, sparkY - 16 - (1 - sparkLife) * 18, 4 + sparkLife * 9, 0, TAU);
+    ctx.fill();
+  }
   let i = 0;
   while (i < SPARK_POOL) {
     rsx[i] += rvx[i] * step;
     rsy[i] += rvy[i] * step;
-    rvy[i] += 24 * step;
+    if (sparkKind === 0) rvy[i] += 24 * step;
     ctx.globalAlpha = sparkLife;
-    ctx.fillStyle = (i & 1) === 0 ? '#fff5c0' : '#f5c451';
+    ctx.fillStyle = (i & 1) === 0 ? '#fff5d6' : sparkColor;
     ctx.beginPath();
     ctx.arc(rsx[i], rsy[i], 1.6 + sparkLife * 2.4, 0, TAU);
     ctx.fill();
     i += 1;
   }
   ctx.globalAlpha = 1;
+}
+
+export function clearAdventureFx() {
+  fx.phase = 0;
+  fx.preset = -1;
+  fx.worldId = '';
+  shroudCount = 0;
+  exploredCount = 0;
+  shroudWorldId = '';
+  shroudSig = '';
+  cloudBaseSig = '';
+  ambCount = 0;
+  trailActive = false;
+  lastTrailX = -9999;
+  lastTrailY = -9999;
+  sparkLife = 0;
+  let i = 0;
+  while (i < HOOF_POOL) {
+    hoofLife[i] = 0;
+    i += 1;
+  }
+  i = 0;
+  while (i < FADE_PUFF_MAX) {
+    fadeLife[i] = 0;
+    i += 1;
+  }
+  if (shroudCtx && shroudCanvas) {
+    shroudCtx.setTransform(1, 0, 0, 1, 0, 0);
+    shroudCtx.clearRect(0, 0, shroudCanvas.width, shroudCanvas.height);
+  }
+  if (!fx.canvas && typeof document !== 'undefined' && document.getElementById) {
+    fx.canvas = document.getElementById('adventure-fx');
+  }
+  const ctx = fx.ctx || (fx.canvas && typeof fx.canvas.getContext === 'function' ? fx.canvas.getContext('2d') : null);
+  if (ctx && fx.canvas) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, fx.width || fx.canvas.width || 0, fx.height || fx.canvas.height || 0);
+  }
+}
+
+export function hideAdventureFx() {
+  clearAdventureFx();
+  if (!fx.canvas && typeof document !== 'undefined' && document.getElementById) {
+    fx.canvas = document.getElementById('adventure-fx');
+  }
+  if (fx.canvas) {
+    fx.canvas.hidden = true;
+  }
 }
 
 export function render(dt) {

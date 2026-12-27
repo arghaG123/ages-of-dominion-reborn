@@ -35,8 +35,8 @@ test('the frame clock freezes while paused and advances while running', () => {
 test('travel samples the route and a reload has no second charge', () => {
   const mid = travelSample([[0, 0], [2, 0]], 0.5);
   assert.equal(mid.x, 1.5);
-  assert.equal(mid.facing, 1);
-  assert.equal(travelSample([[2, 0], [1, 0]], 0.5).facing, -1);
+  assert.equal(mid.facing, 'se');
+  assert.equal(travelSample([[2, 0], [1, 0]], 0.5).facing, 'sw');
   assert.equal(travelProgress(0, 0.45, 0.9), 0.5);
   const planted = mountGait(0, true);
   assert.ok(planted.every(angle => angle > 0));
@@ -82,6 +82,9 @@ test('duel-v1 roundtrips and reproduces across two campaigns', () => {
   assert.equal(challenge.battle.challenge.scenarioId, 'duel-v1');
   assert.throws(() => act(rich, 'bad', 'START_CHALLENGE', { schema: 9, seed: 1, code: 'valley' }), /schema/);
   let duel = act(fresh(), 'duel', 'START_DUEL');
+  // F04 restoration: START_DUEL enters PENDING deployment; auto-deploy and start before BATTLE commands.
+  duel = act(duel, 'duel-deploy', 'AUTO_DEPLOY_BATTLE');
+  duel = act(duel, 'duel-start', 'START_DEPLOYED_BATTLE');
   const actor = activeStackId(duel.battle);
   assert.throws(() => act(duel, 'illegal', 'BATTLE', { action: 'move', stackId: actor, to: [-1, -1] }), /Illegal|bounds|Not this/);
   assert.throws(() => act(fresh(), 'spend', 'SPEND_POINT', { stat: 'atk' }), /No spendable point/);

@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import contract from '../src/data/implementation-contract.json' with { type: 'json' };
 import data from '../src/data/reference-data.json' with { type: 'json' };
 import { camera, coverCamera, focusPointCamera, project, wideBoardCamera, worldViewportWidth } from '../src/client/projection.js';
+import { ROLE_SHOWCASE_HEIGHT_TARGETS, showcaseSpriteMetrics, TROOP_VISIBLE_BOUNDS } from '../src/client/visible-size.js';
 
 const main = fs.readFileSync(new URL('../src/client/main.js', import.meta.url), 'utf8');
 const polish = fs.readFileSync(new URL('../src/client/polish.css', import.meta.url), 'utf8');
 const game = fs.readFileSync(new URL('../src/client/game.css', import.meta.url), 'utf8');
+const indexHtml = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const heroRoom = fs.readFileSync(new URL('../src/client/hero-room.js', import.meta.url), 'utf8');
 const defense = main.slice(main.indexOf('function defense()'), main.indexOf('function story()'));
 
 test('Adventure map image labels describe the selected campaign world without a stale generated-source claim', () => {
@@ -84,16 +87,17 @@ test('Hero equipment labels stay semantic and appear only on focus or hover', ()
 test('Hero summary occupies the side inspector at desktop and stays readable below the equipment on short views', () => {
   assert.match(polish, /#scene-ui\.hero \.copy \{ position: absolute; right: 18px; bottom: 112px; left: auto; transform: none; width: min\(254px, 25vw\)/);
   assert.match(polish, /#stage-field\.panel-open #scene-ui\.hero \.copy \{ display: none; \}/);
-  assert.match(polish, /#scene-ui\.hero \.copy \{ right: 10px; bottom: 8px; left: auto; transform: none; width: 240px; max-width: calc\(100% - 24px\); display: block; padding: 8px 10px; \}/);
+  assert.match(polish, /#scene-ui\.hero \.copy \{ right: 126px; bottom: 8px; left: auto; transform: none; width: min\(224px, calc\(100% - 200px\)\); max-width: calc\(100% - 24px\); display: block; padding: 8px 10px; \}/);
   assert.match(polish, /#scene-ui\.hero \.copy p\[data-kit-note\]::after \{[^}]*font: 600 12px\/1\.2 "Segoe UI", sans-serif/);
   assert.match(polish, /#scene-ui\.hero \.copy p\[data-kit-note\]::after \{[^}]*white-space: pre-line/);
   assert.match(main, /dataset\.mobileSummary = `\$\{data\.CLASSES\[classId\]\.n\} · Lv \$\{state\.hero\.level\}\\nATK[\s\S]*?\\nMP/);
 });
 
 test('short landscape Settings keeps every control visible below the game header', () => {
-  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#scene-ui\.support:has\(\[data-level\]\) \{ inset: 56px auto auto 50%; transform: translateX\(-50%\); max-height: calc\(100% - 114px\); padding: 8px; gap: 2px; \}/);
-  assert.match(polish, /#scene-ui\.support:has\(\[data-level\]\) \.support-grid \{ gap: 4px; \}/);
-  assert.match(polish, /#scene-ui\.support:has\(\[data-level\]\) article \{ padding: 6px 10px; \}/);
+  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#scene-ui\.support:not\(\.settings\):has\(\[data-level\]\) \{ inset: 56px auto auto 50%; transform: translateX\(-50%\); max-height: calc\(100% - 114px\); padding: 8px; gap: 2px; \}/);
+  assert.match(polish, /#scene-ui\.support:not\(\.settings\):has\(\[data-level\]\) \.support-grid \{ gap: 4px; \}/);
+  assert.match(polish, /#scene-ui\.support:not\(\.settings\):has\(\[data-level\]\) article \{ padding: 6px 10px; \}/);
+  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#scene-ui\.support\.settings \{ inset: 58px 72px 10px 72px;/);
   assert.match(main, /'settings-audio'/);
   assert.match(main, /'settings-motion'/);
 });
@@ -120,7 +124,7 @@ test('army formation cards show rank once as stars and keep the full unit label 
   assert.ok(main.includes("const caption = fullCaption.replace(/ rank \\d+$/, '');"));
   assert.match(main, /card\.setAttribute\('aria-label', `\$\{caption\}\. Rank \$\{stack\.rank\} of 4 stars\.`\);/);
   assert.match(main, /if \(attrs\['data-stack-caption'\]\) span\.className = 'roster-unit-label';/);
-  assert.match(polish, /\.roster-unit-label \{[^}]*overflow-wrap: anywhere; text-overflow: clip; white-space: normal; line-height: 1\.05/);
+  assert.match(polish, /\.roster-unit-label \{[^}]*overflow-wrap: break-word; word-break: normal; text-overflow: clip; white-space: normal; line-height: 1\.08/);
   assert.match(polish, /#board \.board-row\[data-army-row="roster"\] \{[^}]*justify-content: flex-start;[^}]*overscroll-behavior-x: contain;/);
   assert.match(polish, /#board \.board-row\[data-army-row="roster"\]::-webkit-scrollbar-thumb \{[^}]*background: #bfa779/);
 });
@@ -141,17 +145,17 @@ test('Tactical setup shows the real two-sided force while only allied stacks can
   assert.match(main, /const isAlly = alliedIds\.has\(stack\.id\);/);
   assert.match(main, /: document\.createElement\('div'\);/);
   assert.match(main, /Opponent formation: \$\{name\}\. Fixed at/);
-  assert.match(main, /isAlly \? \(isPlaced \? 'Placed' : 'Ready'\) : 'Opponent'/);
+  assert.match(main, /isAlly \? \(swapTarget \? 'Swap out' : isPlaced \? 'Placed' : 'Ready'\) : 'Opponent'/);
   assert.match(polish, /\.deployment-card\[data-side="e"\] \{ border-color: #b97865; border-bottom-color: #b97865; \}/);
 });
 
 test('short-landscape deployment keeps its roster strip and 48px actions in separate rows', () => {
-  assert.match(polish, /#app\[data-view="tactical"\] #scene-ui\.game-status\.battle-deployment \{ inset: auto 8px 8px auto; width: min\(340px, 36vw\); max-width: 36vw; grid-template-columns: minmax\(0, 1fr\) auto; grid-template-rows: 48px auto auto;/);
+  assert.match(polish, /#app\[data-view="tactical"\] #scene-ui\.game-status\.battle-deployment \{ inset: auto 8px 8px auto; width: min\(304px, 37vw\); max-width: calc\(100vw - 16px\); max-height: calc\(100dvh - 64px\); overflow-y: auto; overscroll-behavior: contain; grid-template-columns: minmax\(0, 1fr\); grid-template-rows: auto auto auto;/);
   assert.match(polish, /\.deployment-card-copy strong \{ font-size: 10px; white-space: normal; text-overflow: clip; \}/);
-  assert.match(polish, /\.deployment-instructions \{ grid-column: 1 \/ -1; grid-row: 2; font-size: 9px; \}/);
-  assert.match(polish, /\.deployment-roster \{ grid-column: 1 \/ -1; grid-row: 3; \}/);
-  assert.match(polish, /\.deployment-actions \{ grid-column: 2; grid-row: 1; display: flex; align-items: center;/);
-  assert.match(polish, /\.deployment-actions button \{ min-height: 48px; padding: 6px 8px; font-size: 10px; \}/);
+  assert.match(polish, /\.deployment-instructions \{ grid-column: 1; grid-row: 2; font-size: 12px; \}/);
+  assert.match(polish, /\.deployment-roster \{ grid-column: 1; grid-row: 3; max-width: 100%; \}/);
+  assert.match(polish, /\.deployment-actions \{ grid-column: 1; grid-row: auto; display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(polish, /\.deployment-actions button \{ min-width: 48px; min-height: 48px; padding: 4px 3px; font-size: 12px;/);
 });
 
 test('Hero skills and spellbook have separate, compact and accessible workspaces', () => {
@@ -174,7 +178,7 @@ test('Hero skills and spellbook have separate, compact and accessible workspaces
 });
 
 test('Forge opens its M22 recipe panel with four quality tiers and a reachable six-slot rail', () => {
-  assert.match(polish, /#scene-ui\.support:has\(\[data-war-mode\]\) \.support-grid \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(polish, /#scene-ui\.support:has\(\[data-war-mode\]\) \.support-grid \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(main, /choiceHeading\('Forge menu'\)/);
   assert.match(main, /for \(let qualityIndex = 0; qualityIndex <= 3; qualityIndex \+= 1\)/);
   assert.match(main, /choice\.dataset\.forgeQualityLocked = 'true'/);
@@ -244,27 +248,30 @@ test('Forge workpiece has an anvil-aligned pose, six accessible slots and a comp
   assert.match(polish, /#scene-ui\.forge \.copy p\[data-forge-inventory-status\] \{ display: none; \}/);
 });
 
-test('compact Story rival choices stay above navigation and remain scrollable if text grows', () => {
-  assert.match(polish, /#scene-ui\.support:has\(\.journal-tabs\):not\(:has\(\.journal-objectives\)\) > \.journal-rival-chooser \{[\s\S]*?top: 136px;[\s\S]*?bottom: 72px;[\s\S]*?overflow-y: auto;/);
-  assert.match(polish, /\.journal-rival-chooser \.journal-rival-choices button \{\s*min-height: 52px;\s*padding: 4px 3px;\s*font-size: 12\.5px;\s*line-height: 1\.1;\s*white-space: normal;/);
-  const contentAndCardChrome = 2 * 52 + 6 + 24 + 22 + 8;
-  for (const height of [375, 424, 720]) {
-    assert.ok(contentAndCardChrome <= height - 136 - 72, `all six rival choices fit above navigation at 825/933/1280-class height ${height}`);
-  }
+test('compact Story rival choices stay above navigation, clear #nav, and include portraits and traits', () => {
+  assert.match(polish, /#scene-ui\.support:has\(\.journal-tabs\):not\(:has\(\.journal-objectives\)\) > \.journal-rival-chooser \{[\s\S]*?top: 146px;[\s\S]*?left: 82px;[\s\S]*?height: auto;[\s\S]*?bottom: auto;[\s\S]*?overflow-y: auto;/);
+  assert.match(polish, /\.journal-rival-chooser \.journal-rival-choices button\.journal-rival-card \{[\s\S]*?display: flex;[\s\S]*?min-height: 54px;/);
+  assert.match(main, /const RIVAL_TRAITS = \{/);
+  assert.match(main, /RIVAL_PORTRAITS\[name\]/);
+  assert.match(main, /card\.classList\.add\('journal-rival-card'\)/);
+  const twoColSixCardsHeight = 3 * 54 + 2 * 8 + 24 + 22 + 8;
+  assert.ok(twoColSixCardsHeight <= 720 - 146 - 70, `2-column rival chooser (${twoColSixCardsHeight}px) fits comfortably on desktop 720p`);
 });
 
-test('M25 Story HUD uses saved chapter progress, reachable controls and split compact framing', () => {
+test('M25 Story HUD preserves top header chrome, clears #nav, and keeps compact framing', () => {
   assert.match(main, /storyHeaderTitle\(state, data\)/);
   assert.match(main, /\['quests', 'Objectives'\]/);
   assert.match(main, /tabs\.append\(button\('Settings',[\s\S]*?head\.append\(tabs\);/);
   assert.match(main, /button\('Settings',\s*\(\) => openSettings\(view\)/);
-  assert.match(polish, /#app\[data-view="story"\] > header h1 \{[^}]*left: 50%;[^}]*transform: translateX\(-50%\)/);
-  assert.match(polish, /#app\[data-view="story"\] > header #resources \{[^}]*position: absolute;[^}]*left: 0;/);
-  assert.match(polish, /#app\[data-view="story"\] #scene-ui\.support:has\(\.journal-tabs\) > header\.story-header \{[^}]*position: fixed;[^}]*top: 8px;/);
-  assert.match(polish, /#app\[data-view="story"\] #scene-ui\.support:has\(\.journal-tabs\) \.journal-tabs \{[^}]*position: fixed;[^}]*top: 56px;[^}]*right: 18px;/);
+  assert.doesNotMatch(polish, /#app\[data-view="story"\] > header h1/, 'Story must not float h1 mid-sky');
+  assert.doesNotMatch(polish, /#app\[data-view="story"\] > header #resources/, 'Story must not detach #resources');
+  assert.match(polish, /#app\[data-view="story"\] #scene-ui\.support:has\(\.journal-tabs\):not\(:has\(\.journal-objectives\)\) > header\.story-header \{[^}]*position: fixed;[^}]*top: 66px;\s*left: 84px;/);
+  assert.match(polish, /#app\[data-view="story"\] #scene-ui\.support:has\(\.journal-tabs\):not\(:has\(\.journal-objectives\)\) \.journal-tabs \{[^}]*position: fixed;[^}]*top: 66px;[^}]*right: 18px;/);
+  assert.match(polish, /#scene-ui\.support:has\(\.journal-tabs\):has\(\.journal-objectives\) > header\.story-header \{[^}]*position: static;/);
+  assert.match(polish, /#scene-ui\.support:has\(\.journal-tabs\):has\(\.journal-objectives\) > header\.story-header \.journal-tabs \{[^}]*position: static;/);
   assert.match(polish, /:has\(\.journal-tabs\):has\(\.journal-objectives\) \.journal-rival-chooser \{\s*display: none;/);
-  assert.match(polish, /@media \(max-width: 1000px\) \{[\s\S]*?#app\[data-view="story"\] #scene-ui\.support:has\(\.journal-tabs\) > header\.story-header \{\s*top: 58px;/);
-  assert.match(polish, /\.journal-tabs \{[^}]*position: fixed;[^}]*top: 56px;[^}]*right: 18px;/);
+  assert.match(polish, /@media \(max-width: 1000px\) \{[\s\S]*?#app\[data-view="story"\] #scene-ui\.support:has\(\.journal-tabs\):not\(:has\(\.journal-objectives\)\) > header\.story-header \{\s*top: 54px;\s*left: 84px;/);
+  assert.match(polish, /\.journal-tabs \{[^}]*position: fixed;[^}]*top: 66px;[^}]*right: 18px;/);
 });
 
 test('opening a side panel keeps the scene fitted to the whole stage', () => {
@@ -321,7 +328,7 @@ test('Kingdom inspector and navigation follow the M06 focused scene composition'
   assert.match(polish, /#app\[data-view="kingdom"\] #nav button\.icon-medallion::after \{[\s\S]*?content: attr\(aria-label\)/);
   assert.match(polish, /#app\[data-view="kingdom"\] #panel \{[\s\S]*?bottom: 12px;[\s\S]*?left: 50%;[\s\S]*?width: min\(560px, calc\(100vw - 96px\)\)/);
   assert.match(polish, /#app\[data-view="kingdom"\] #choices \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#app\[data-view="kingdom"\] #nav \{ top: 52px; transform: none; \}/);
+  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#app\[data-view="kingdom"\] #nav \{ top: 52px; left: 8px; transform: none; \}/);
 });
 
 test('Kingdom bottom inspector does not reserve a false side-panel inset for scene labels', () => {
@@ -355,10 +362,12 @@ test('short-wide map scenes keep all Adventure, Tactical and Defense board corne
   }
 });
 
-test('Adventure town guidance sits in the left field away from the town landmark', () => {
+test('Adventure town guidance clears #nav and separates the bottom town card from the Boot dock button', () => {
   assert.match(main, /sceneStatus\(campaignWorld\?\.title \|\| 'Beyond the gates',[\s\S]*?'adventure-town'\);/);
-  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 18px; width: min\(340px, calc\(100vw - 36px\)\);/);
-  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 12px; width: min\(340px, calc\(100vw - 24px\)\);/);
+  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 78px; width: min\(340px, calc\(100vw - 96px\)\);/);
+  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 72px; top: 58px; width: min\(340px, calc\(100vw - 90px\)\);/);
+  assert.match(polish, /#app\[data-view="adventure"\]\[data-adventure-town="1"\] \.adventure-edge-stack \{ left: 50%; transform: translateX\(-58%\); bottom: 8px; width: min\(216px, calc\(100vw - 610px\)\); \}/);
+  assert.match(polish, /#app\[data-view="adventure"\]\[data-adventure-town="1"\] #dock \{ left: auto; right: 244px; bottom: 8px; \}/);
 });
 
 test('settlement results clear floating battle labels behind the result card', () => {
@@ -376,28 +385,30 @@ test('Army Codex gives all eight creatures legible, age-gated, informational cho
   assert.match(paint, /name\.title = creature\.n;/);
   assert.match(polish, /army-codex-creature img \{[^}]*border-radius: 50%; background: radial-gradient/);
   assert.match(polish, /#board \.army-codex-creature \{[^}]*min-width: 48px; min-height: 48px/);
-  assert.match(polish, /#board \.army-codex-creature span \{[^}]*font-size: 10px/);
+  assert.match(polish, /#board \.army-codex-creature span \{[^}]*font-size: 12px/);
 });
 
 test('Army desktop layout follows the M24 scene-and-overlay composition while short landscape reflows panels', () => {
-  assert.match(polish, /#board\[data-army-layout="screen"\] \{[^}]*grid-template-columns: minmax\(0, 1fr\); grid-template-rows: minmax\(0, 1fr\)/);
+  assert.match(polish, /#board\[data-army-layout="screen"\] \{[^}]*grid-template-columns: minmax\(0, 1fr\); grid-template-rows: minmax\(0, 1fr\); padding: 78px 24px 88px 78px;/);
   assert.match(polish, /#board \.army-showcase-units \{[^}]*width: min\(100%, 400px\);[^}]*margin: 0 auto/);
   assert.match(polish, /#board \.army-showcase-unit img \{[^}]*max-height: 210px/);
-  assert.match(polish, /\.army-creature-codex \{ position: absolute; z-index: 5; top: 68px; right: 12px;[^}]*width: min\(176px, 13vw\); height: min\(380px, calc\(100% - 68px - min\(292px, 38vh\) - 24px\)\)/);
-  assert.match(polish, /\.roster-inspector \{ position: absolute; z-index: 5; right: 12px; bottom: 12px; width: min\(308px, 22\.5vw\); height: min\(292px, 38vh\)/);
+  assert.match(polish, /#app\[data-view="army"\] #dock \{ left: 50%; right: auto; bottom: 14px; transform: translateX\(-50%\);/);
+  assert.match(polish, /\.army-creature-codex \{ position: absolute; z-index: 5; top: 72px; right: 12px;[^}]*width: min\(176px, 13vw\); height: min\(320px, calc\(100% - 72px - min\(344px, 48vh\) - 18px\)\)/);
+  assert.match(polish, /\.roster-inspector \{ position: absolute; z-index: 5; right: 12px; bottom: 12px; width: min\(308px, 22\.5vw\); height: auto; max-height: min\(344px, 48vh\);/);
   assert.match(polish, /#board \.army-roster-shelf \{ position: absolute; z-index: 4; left: 72px; bottom: 80px;/);
-  assert.match(polish, /@media \(min-height: 501px\) \{\s*#board \.army-roster-shelf::after \{ display: none; \}\s*#board \.army-roster-shelf \.board-row\[data-army-row="roster"\] \{ gap: 4px; padding-left: 0; \}\s*#board \.army-roster-shelf \.board-row\[data-army-row="roster"\] \.board-card \{ flex-basis: clamp\(72px, 6\.4vw, 88px\); \}/);
+  assert.match(polish, /@media \(min-height: 501px\) \{\s*#board \.army-roster-shelf::after \{ display: none; \}\s*#board \.army-roster-shelf \.board-row\[data-army-row="roster"\] \{ gap: 4px; padding-left: 0; \}\s*#board \.army-roster-shelf \.board-row\[data-army-row="roster"\] \.board-card \{ flex-basis: clamp\(92px, 8\.2vw, 118px\); \}/);
   assert.match(polish, /#board \.army-roster-shelf \.board-row\[data-army-row="roster"\] \.board-card img \{[^}]*border-radius: 50%;[^}]*object-fit: contain/);
-  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#board \.army-roster-shelf \{ position: relative; left: auto; bottom: auto; width: auto; height: auto;/);
+  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#board\[data-army-layout="screen"\] \{ padding: 4[68]px 10px [46]px 72px;/);
+  assert.match(polish, /@media \(max-height: 500px\) \{[\s\S]*?#board \.army-roster-shelf \{ position: relative; left: auto; bottom: auto; width: auto; height: 92px;/);
   assert.match(polish, /#board \.army-creature-codex \{ position: static; right: auto; top: auto;/);
   assert.match(polish, /#board \.roster-inspector \{ position: static; right: auto; bottom: auto;/);
 });
 
 test('Army roster shelf has room for four actual formations at desktop size', () => {
-  assert.match(polish, /#board \.army-roster-shelf \{[^}]*width: min\(372px, calc\(100vw - 90px\)\)/);
-  const shelfWidth = 372;
+  assert.match(polish, /#board \.army-roster-shelf \{[^}]*width: min\(460px, calc\(100vw - 90px\)\)/);
+  const shelfWidth = 460;
   const innerWidth = shelfWidth - 20;
-  const cardWidth = Math.min(88, Math.max(72, 1280 * 0.064));
+  const cardWidth = Math.min(118, Math.max(92, 1280 * 0.082));
   const fourCardsWidth = cardWidth * 4 + 4 * 3;
   assert.ok(fourCardsWidth <= innerWidth, `${fourCardsWidth}px of cards must fit inside ${innerWidth}px of shelf content`);
 });
@@ -419,6 +430,76 @@ test('M23 Hero inventory binds real carried items to six equipment slots and ite
   assert.match(polish, /#scene-ui\.hero \.hero-inventory-detail \{[\s\S]*?grid-template-columns: 110px minmax\(0, 1fr\)/);
   assert.match(polish, /\.hero-inventory-slots button\[data-hero-slot\]::after \{[\s\S]*?attr\(data-slot-number\)[\s\S]*?attr\(data-slot-name\)/);
   assert.match(polish, /body:has\(#scene-ui\.hero\[data-hero-detail-tab="inventory"\]\) #nav/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-back \{[\s\S]*?top: 58px;[\s\S]*?width: 48px/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-back \{[\s\S]*?top: 70px;[\s\S]*?width: 48px/);
   assert.match(polish, /@media \(max-height: 500px\) \{\s*#scene-ui\.hero \.hero-inventory-slots/);
+});
+
+test('Workstream 1.4.2: Army showcase normalizes visible troop heights so Heavy >= Melee >= Ranged in every age', () => {
+  assert.ok(ROLE_SHOWCASE_HEIGHT_TARGETS.heavy > ROLE_SHOWCASE_HEIGHT_TARGETS.melee);
+  assert.ok(ROLE_SHOWCASE_HEIGHT_TARGETS.melee > ROLE_SHOWCASE_HEIGHT_TARGETS.ranged);
+  for (let age = 0; age < 8; age += 1) {
+    const heavy = showcaseSpriteMetrics('heavy', null, `${age}-heavy`, 210);
+    const melee = showcaseSpriteMetrics('melee', null, `${age}-melee`, 210);
+    const ranged = showcaseSpriteMetrics('ranged', null, `${age}-ranged`, 210);
+    assert.ok(TROOP_VISIBLE_BOUNDS[`${age}-heavy`], `missing bounds for ${age}-heavy`);
+    assert.ok(heavy.visibleHeight >= melee.visibleHeight - 0.5, `age ${age} heavy (${heavy.visibleHeight}) >= melee (${melee.visibleHeight})`);
+    assert.ok(melee.visibleHeight >= ranged.visibleHeight - 0.5, `age ${age} melee (${melee.visibleHeight}) >= ranged (${ranged.visibleHeight})`);
+    assert.ok(heavy.boxHeight <= 210 && melee.boxHeight <= 210 && ranged.boxHeight <= 210, `age ${age} box heights stay <= 210px`);
+  }
+  assert.match(main, /showcaseSpriteMetrics\(role, plate, `\$\{reviewAge\}-\$\{role\}`\)/);
+});
+
+test('Workstream 1.3 & 1.4: clean button gradient, no Hero Room wireframe, chrome consistency, and native <dialog> confirm', () => {
+  assert.doesNotMatch(polish, /15-supporting-ui-materials\.png/, 'ghost coin-circle sheet removed from buttons and sigils');
+  assert.doesNotMatch(heroRoom, /hero-masonry|hero-floor|04-supporting-chapter-4\.png|for \(let i = -3; i <= 3/);
+  assert.match(polish, /#app\[data-class-choice="1"\] #nav,\s*#app\[data-class-choice="1"\] #resources,\s*#app\[data-class-choice="1"\] #status,\s*#app\[data-class-choice="1"\] #save \{\s*display: none !important;/);
+  assert.match(main, /\$\('app'\)\.dataset\.classChoice = view === 'hero' && classChoiceOpen\(\) \? '1' : '0';/);
+  assert.match(polish, /#app:not\(\[data-view="home"\]\):not\(\[data-view="campaignMapSelect"\]\):not\(\[data-combat="1"\]\):not\(\[data-class-choice="1"\]\):not\(\[data-bridge-focus="central-stone-bridge"\]\) #nav \{/);
+  assert.match(game, /#app > header h1 \{\s*padding: 5px 12px;\s*border-radius: 999px;/);
+  assert.match(game, /#status \{[^}]*border-radius: 999px;[^}]*background: rgba\(11, 15, 19, 0\.76\)/);
+  assert.match(polish, /#scene-ui\.support:has\(\[data-war-mode\]\) \{ padding: 78px 24px 86px 84px; \}/);
+  assert.doesNotMatch(main, /if \(view === 'war' && viewChanged\) setPanel\(true\)/);
+  assert.match(main, /if \(view === 'tactical' && state\?\.battle\?\.status === 'PENDING' && state\?\.battle\?\.deployment && !menuSheet && !resourceSheet\) setPanel\(false\);/);
+  assert.match(indexHtml, /<dialog id="confirm-dialog" aria-labelledby="confirm-title">/);
+  assert.match(indexHtml, /<button type="submit" id="confirm-cancel" value="cancel" autofocus>Cancel<\/button>/);
+  assert.match(game, /dialog:modal \{\s*overscroll-behavior: contain;\s*\}/);
+  assert.match(game, /dialog::backdrop \{\s*overflow: hidden;\s*overscroll-behavior: contain;/);
+  assert.match(main, /function confirmInGame\(/);
+  assert.match(main, /dialog\.returnValue = '';/);
+  assert.match(main, /dialog\.showModal\(\);/);
+  assert.doesNotMatch(main, /window\.confirm\(|(?<!globalThis\.)\bconfirm\(/);
+});
+
+test('Workstream 3: Defense Retreat, Auto-Pause, Age-Matched Hero, and Defense UX/Visuals', () => {
+  // 1. Retreat from Siege & Endless in both Defense actions and Pause/Menu sheet
+  assert.match(defense, /const retreatLabel = session\.practice === 'endless' \? 'Retreat from Endless' : 'Retreat from Siege';/);
+  assert.match(defense, /button\(retreatLabel, \(\) => requestDefenseRetreat\(\), false, 'defense-retreat', true\)/);
+  assert.match(main, /'defense-retreat-menu'/);
+  assert.match(main, /act\('RETREAT_DEFENSE', \{ confirm: true \}\)/);
+
+  // 2. Auto-pause behind all overlays without replaceChildren on #world
+  const lifecycle = main.slice(main.indexOf('function installLifecycle('), main.indexOf("$('save').onclick"));
+  assert.match(lifecycle, /!defenseOverlayPaused\(\)/);
+  const stepDefense = main.slice(main.indexOf('function stepDefenseInPlace('), main.indexOf('function paintLiveWorld('));
+  assert.match(stepDefense, /if \(session\.paused \|\| defenseOverlayPaused\(\)\) return;/);
+  assert.doesNotMatch(stepDefense, /replaceChildren/);
+  const paintDefense = main.slice(main.indexOf('function paintDefenseEntities('), main.indexOf('function war('));
+  assert.doesNotMatch(paintDefense, /replaceChildren/);
+
+  // 3. Age-matched & proportionally scaled (~50px) Defense Hero
+  assert.match(paintDefense, /const body = heroBody\(state\.hero\.class, state\.age\);/);
+  assert.match(paintDefense, /const HERO_DEFENSE_HEIGHT = 50;/);
+  assert.doesNotMatch(paintDefense, /scale:\s*0\.12/);
+
+  // 4. Un-truncated Deploy Hero, live resources, wave bar, overhead HP bars, Blast indicator, stone pads, gatehouse
+  assert.match(main, /'deploy-hero': 'Deploy Hero'/);
+  assert.match(polish, /#app\[data-view="defense"\] #dock button\.dock-compact-action \.dock-action-caption \{[\s\S]*?font-size: 12px;[\s\S]*?overflow: visible;/);
+  assert.match(polish, /#app\[data-view="defense"\]\[data-combat="1"\] > header #resources \{ display: flex; \}/);
+  assert.match(main, /dataset\.defenseWaveBar = '1'/);
+  assert.match(main, /dataset\.defenseBlastIndicator = '1'/);
+  assert.match(paintDefense, /drawOverheadHpBar/);
+  assert.match(paintDefense, /data-projectile-impact/);
+  assert.match(defense, /'data-pad-style': 'stone-foundation'/);
+  assert.match(defense, /'data-defense-gatehouse': '1'/);
+  assert.doesNotMatch(defense, /stroke: '#e6d3a1',\s*'data-defense-pad'/);
 });

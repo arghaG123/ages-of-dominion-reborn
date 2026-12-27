@@ -9,7 +9,7 @@ test('tactical action bar keeps the mock four visible actions and exposes bonus 
   assert.equal(normal[0].detail, '2 legal targets');
   assert.equal(normal[3].enabled, true);
   assert.equal(normal[3].reason, 'available');
-  assert.equal(normal[3].detail, '3 casts · 1/round');
+  assert.equal(normal[3].detail, '3 spells ready · 1/round');
 
   const bonus = primaryModeRows({
     melee: [],

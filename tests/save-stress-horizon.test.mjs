@@ -414,7 +414,7 @@ test('Save Stress Horizon: 10,000 commands, 10hr defense, 20 Endless clears, 3 s
   growthRecord.indexedDBVerified = true;
 
   // Write out storage-growth.json and storage-ordering.json
-  const qaDir = 'qa/mock-led-executor-20261016';
+  const qaDir = process.env.SAVE_STRESS_QA_DIR || 'qa/mock-led-executor-20261016';
   fs.mkdirSync(qaDir, { recursive: true });
 
   fs.writeFileSync(

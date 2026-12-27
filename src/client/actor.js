@@ -1,4 +1,5 @@
 import { resolveAssetUrl } from './asset-url.js';
+import { adventureTravelerFile, HERO_DISPLAY_HEIGHT, HERO_ONFOOT_DISPLAY_HEIGHT, spriteWorldHeight } from './adventure-presentation.js';
 // Measured part assembly. Joints rotate. The whole sheet is never shown as the actor.
 import atlas from '../data/actor-atlas.json' with { type: 'json' };
 import reviewMount from '../data/mount-review-v1.json' with { type: 'json' };
@@ -364,51 +365,144 @@ const SLOT_FIT = {
   accessory: { w: 0.13, h: 0.11, rotate: 0, source: [0.5, 0.5] },
 };
 
-export function paintWornSlots(group, element, worn, box, { slots = Object.keys(WORN_PLACES), attachedTo = null } = {}) {
+const WORN_Z_ORDER = ['boots', 'armor', 'helm', 'accessory', 'offhand', 'weapon'];
+
+export function computeBootOverlayRects(wearLayer, box, anchors, footY = null) {
+  const split = wearLayer?.pairSplit;
+  if (!Number.isFinite(split) || split <= 0 || split >= 1) return [];
+  if (!anchors?.bootFeet?.left || !anchors?.bootFeet?.right) return [];
+  const maxY = Number.isFinite(footY) ? footY : (box.y + box.height);
+  const fit = SLOT_FIT.boots;
+  const fitted = wearLayer.fit || fit;
+  const anchorY = Number.isFinite(wearLayer.pairAnchorY) ? wearLayer.pairAnchorY : 0.96;
+  const singleAspect = wearLayer.aspect * split;
+  const maxSingleH = box.height * fitted.h;
+  const rects = [];
+  for (const [side, footSpec, sourceX] of [
+    ['left', anchors.shinFeet?.left || anchors.bootFeet.left, 0],
+    ['right', anchors.shinFeet?.right || anchors.bootFeet.right, split],
+  ]) {
+    const [footFx, footFy, footFw] = footSpec;
+    const cuffFracX = Array.isArray(wearLayer.cuffCenterX)
+      ? wearLayer.cuffCenterX[side === 'left' ? 0 : 1]
+      : 0.5;
+    const targetW = Math.max(box.height * 0.105, (footFw || 0.2) * box.width * 1.22);
+    const shoeWidth = Math.min(targetW, box.height * 0.15);
+    const drawHeight = Math.min(maxSingleH, shoeWidth / singleAspect);
+    const drawWidth = drawHeight * singleAspect;
+    const cx = box.x + box.width * footFx;
+    const rawBottom = box.y + box.height * footFy + drawHeight * (1 - anchorY);
+    const cy = Math.min(box.y + box.height * footFy, maxY - drawHeight * (1 - anchorY));
+    const y = (rawBottom > maxY ? cy : box.y + box.height * footFy) - drawHeight * anchorY;
+    rects.push({
+      side,
+      x: cx - drawWidth * cuffFracX,
+      y,
+      width: drawWidth,
+      height: drawHeight,
+      cx,
+      footFx,
+      footFy,
+      footFw: footFw || 0.2,
+      sourceX,
+      split,
+    });
+  }
+  return rects;
+}
+
+export function paintWornSlots(group, element, worn, box, { slots = Object.keys(WORN_PLACES), attachedTo = null, anchors = null, footY = null } = {}) {
   if (!group || !box) return;
   const items = worn?.items || {};
-  for (const slot of slots) {
+  const maxY = Number.isFinite(footY) ? footY : (box.y + box.height);
+  const orderedSlots = [...slots].sort((a, b) => WORN_Z_ORDER.indexOf(a) - WORN_Z_ORDER.indexOf(b));
+  for (const slot of orderedSlots) {
     const item = items[slot] || null;
     const wearLayer = item?.wearLayer || null;
     const attached = isWearLayerSupported(slot, wearLayer);
-    const [fx, fy] = WORN_PLACES[slot];
+    const [fx, fy] = wearLayer?.anchor || anchors?.[slot] || WORN_PLACES[slot];
     const attributes = {
       'data-worn-slot': slot,
       'data-worn-state': item ? 'worn' : 'empty',
       'data-worn-appearance': attached ? 'attached-asset' : item ? 'socket-only' : 'empty',
       'data-worn-item': item?.id || '',
     };
+    if (Number.isInteger(item?.age)) attributes['data-worn-age'] = String(item.age);
     if (attachedTo) attributes['data-attached-to'] = attachedTo;
     const node = element('g', attributes);
     if (attached) {
       const fit = SLOT_FIT[slot];
       const fitted = wearLayer.fit || fit;
-      const maxWidth = box.width * fitted.w;
-      const maxHeight = box.height * fitted.h;
-      const drawHeight = Math.min(maxHeight, maxWidth / wearLayer.aspect);
-      const drawWidth = drawHeight * wearLayer.aspect;
-      const cx = box.x + box.width * fx;
-      const cy = box.y + box.height * fy;
-      const [sourceX, sourceY] = wearLayer.sourceAnchor;
-      const rotation = Number.isFinite(wearLayer.rotate) ? wearLayer.rotate : fit.rotate;
-      const layer = element('g', {
-        transform: `translate(${cx} ${cy}) rotate(${rotation})`,
-        'data-slot-layer': slot,
-        'data-anchor': `${fx},${fy}`,
-        'data-source-anchor': `${sourceX},${sourceY}`,
-      });
-      layer.append(element('image', {
-        href: wearLayer.file,
-        class: 'worn-gear-art',
-        preserveAspectRatio: 'xMidYMid meet',
-        x: -drawWidth * sourceX,
-        y: -drawHeight * sourceY,
-        width: drawWidth,
-        height: drawHeight,
-        'data-wear-layer-role': wearLayer.assetRole,
-        'data-wear-layer-source': wearLayer.file,
-      }));
-      node.append(layer);
+      const bootRects = slot === 'boots' ? computeBootOverlayRects(wearLayer, box, anchors, maxY) : [];
+      if (bootRects.length) {
+        for (const rect of bootRects) {
+          const overlay = element('svg', {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+            viewBox: `${rect.sourceX} 0 ${rect.split} 1`,
+            preserveAspectRatio: 'none',
+            overflow: 'hidden',
+            'data-boot-overlay': rect.side,
+            'data-boot-anchor': `${rect.footFx},${rect.footFy}`,
+          });
+          overlay.append(element('image', {
+            href: wearLayer.file,
+            class: 'worn-gear-art',
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            preserveAspectRatio: 'none',
+            'data-wear-layer-role': wearLayer.assetRole,
+            'data-wear-layer-source': wearLayer.file,
+          }));
+          node.append(overlay);
+        }
+      } else {
+        const maxWidth = box.width * fitted.w;
+        const maxHeight = box.height * fitted.h;
+        const drawHeight = Math.min(maxHeight, maxWidth / wearLayer.aspect);
+        const drawWidth = drawHeight * wearLayer.aspect;
+        const cx = box.x + box.width * fx;
+        let cy = box.y + box.height * fy;
+        const [sourceX, sourceY] = wearLayer.sourceAnchor;
+        const rotation = Number.isFinite(wearLayer.rotate) ? wearLayer.rotate : fit.rotate;
+        // Ensure rotated wearable layers never extend below the figure's foot line.
+        const rad = (rotation * Math.PI) / 180;
+        const sin = Math.sin(rad);
+        const cos = Math.cos(rad);
+        const lx0 = -drawWidth * sourceX;
+        const lx1 = drawWidth * (1 - sourceX);
+        const ly0 = -drawHeight * sourceY;
+        const ly1 = drawHeight * (1 - sourceY);
+        const maxCornerY = Math.max(
+          cy + lx0 * sin + ly0 * cos,
+          cy + lx1 * sin + ly0 * cos,
+          cy + lx0 * sin + ly1 * cos,
+          cy + lx1 * sin + ly1 * cos,
+        );
+        if (maxCornerY > maxY) cy -= (maxCornerY - maxY);
+        const layer = element('g', {
+          transform: `translate(${cx} ${cy}) rotate(${rotation})`,
+          'data-slot-layer': slot,
+          'data-anchor': `${fx},${fy}`,
+          'data-source-anchor': `${sourceX},${sourceY}`,
+        });
+        layer.append(element('image', {
+          href: wearLayer.file,
+          class: 'worn-gear-art',
+          preserveAspectRatio: 'xMidYMid meet',
+          x: lx0,
+          y: ly0,
+          width: drawWidth,
+          height: drawHeight,
+          'data-wear-layer-role': wearLayer.assetRole,
+          'data-wear-layer-source': wearLayer.file,
+        }));
+        node.append(layer);
+      }
     }
     group.append(node);
   }
@@ -542,36 +636,6 @@ export function mountReview() {
   return reviewMount;
 }
 
-function appendMountBiomeAccent(host, element, mountId, headX, headY, backX, backY, scaleUnit = 1) {
-  if (!mountId || mountId === 'mount-warhorse') return;
-  const s = scaleUnit;
-  if (mountId === 'mount-stag') {
-    host.append(element('path', {
-      d: `M ${headX} ${headY} C ${headX - 3 * s} ${headY - 8 * s}, ${headX - 8 * s} ${headY - 14 * s}, ${headX - 7 * s} ${headY - 20 * s} M ${headX - 4 * s} ${headY - 10 * s} L ${headX - 1 * s} ${headY - 15 * s} M ${headX - 6 * s} ${headY - 15 * s} L ${headX - 10 * s} ${headY - 18 * s} M ${headX + 2 * s} ${headY} C ${headX + 4 * s} ${headY - 7 * s}, ${headX + 9 * s} ${headY - 13 * s}, ${headX + 8 * s} ${headY - 19 * s} M ${headX + 5 * s} ${headY - 9 * s} L ${headX + 2 * s} ${headY - 14 * s}`,
-      fill: 'none', stroke: '#ecd9b2', 'stroke-width': String(Math.max(1.3, 2.0 * s)), 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-      'data-mount-accent': 'stag-antlers', 'pointer-events': 'none',
-    }));
-  } else if (mountId === 'mount-camel') {
-    host.append(element('path', {
-      d: `M ${backX - 12 * s} ${backY + 5 * s} Q ${backX} ${backY - 11 * s} ${backX + 12 * s} ${backY + 5 * s} C ${backX + 8 * s} ${backY + 8 * s}, ${backX - 8 * s} ${backY + 8 * s}, ${backX - 12 * s} ${backY + 5 * s} Z`,
-      fill: '#c2924a', stroke: '#613b12', 'stroke-width': String(Math.max(1, 1.4 * s)), 'stroke-linejoin': 'round',
-      'data-mount-accent': 'camel-caparison', 'pointer-events': 'none',
-    }));
-  } else if (mountId === 'mount-swamp-beast') {
-    host.append(element('path', {
-      d: `M ${backX - 12 * s} ${backY + 3 * s} L ${backX - 9 * s} ${backY - 6 * s} L ${backX - 5 * s} ${backY + 1 * s} L ${backX - 1 * s} ${backY - 8 * s} L ${backX + 3 * s} ${backY + 1 * s} L ${backX + 7 * s} ${backY - 6 * s} L ${backX + 10 * s} ${backY + 3 * s} Z`,
-      fill: '#2e5842', stroke: '#12261a', 'stroke-width': String(Math.max(1, 1.4 * s)), 'stroke-linejoin': 'round',
-      'data-mount-accent': 'swamp-crest', 'pointer-events': 'none',
-    }));
-  } else if (mountId === 'mount-sea-steed') {
-    host.append(element('path', {
-      d: `M ${headX - 1 * s} ${headY + 1 * s} Q ${backX - 4 * s} ${backY - 12 * s} ${backX + 13 * s} ${backY + 3 * s} C ${backX + 6 * s} ${backY - 2 * s}, ${backX - 2 * s} ${backY - 4 * s}, ${headX - 1 * s} ${headY + 1 * s} Z`,
-      fill: 'rgba(56, 189, 248, 0.45)', stroke: '#38bdf8', 'stroke-width': String(Math.max(1, 1.4 * s)), 'stroke-linejoin': 'round',
-      'data-mount-accent': 'sea-fin', 'pointer-events': 'none',
-    }));
-  }
-}
-
 // One painted horse image. Hooves are not separate parts, so the gait stays a still pose plus a small bob.
 export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, reduced = false, moving = false, mountId = 'mount-warhorse' } = {}) {
   if (reviewMount.status !== 'BOUNDED_REVIEW_SAMPLE_RESIDUAL_HAIRLINE' || reviewMount.gait !== 'single-pose') return null;
@@ -601,7 +665,6 @@ export function drawReviewMount(world, element, { x, y, facing = 1, time = 0, re
     height: reviewMount.height * pixel,
   }));
   const [sx, sy] = reviewMount.saddle;
-  appendMountBiomeAccent(root, element, resolvedMountId, -bboxW * pixel * 0.28, -bboxH * pixel * 0.78 + bob, 0, -bboxH * pixel * 0.56 + bob, 0.85);
   world.append(root);
   return {
     root,
@@ -639,7 +702,6 @@ export function drawMount(world, element, { x, y, scale = 0.28, facing = 1, time
   });
   const body = sheetCrop(element, mount.bodyFile, mount.body, [0, 1]);
   bodyBounce.append(body.node);
-  appendMountBiomeAccent(bodyBounce, element, resolvedMountId, bw * 0.76, -bh * 0.90, bw * 0.44, -bh * 0.65, 8.5);
   if (riderClass) {
     const saddle = mount.saddle || [0.46, 0.58];
     drawActor(bodyBounce, element, riderClass, {
@@ -753,7 +815,43 @@ export function drawPlate(world, element, plate, x, y, height, { opacity = 1, ti
   return true;
 }
 
-export function creaturePlate(type) { return plateView('creatures', type, plates.creatures[type] || null); }
+const NATURAL_ENEMY_PLATE_FALLBACK = {
+  'swarms-fairy': 'harpy',
+  'swarms-insects': 'drone',
+  'shore-scuttler': 'golem',
+  rogue: 'bandit',
+  pirate: 'bandit',
+  goblin: 'bandit',
+  'wild-boar': 'bear',
+  'frost-hound': 'wolf',
+  scorpion: 'golem',
+  lizardman: 'bandit',
+  minotaur: 'bear',
+  treant: 'golem',
+  naga: 'harpy',
+  yeti: 'bear',
+  'badlands-orc': 'bear',
+  hydra: 'wyvern',
+  'sea-giant': 'golem',
+  'pegasus-knight': 'griffin',
+  unicorn: 'griffin',
+  basilisk: 'wyvern',
+  'frost-giant': 'golem',
+  'fire-behemoth': 'bear',
+};
+
+function resolvedCreaturePlateKey(type) {
+  if (!type) return null;
+  if (plates.creatures[type]) return type;
+  if (NATURAL_ENEMY_PLATE_FALLBACK[type]) return NATURAL_ENEMY_PLATE_FALLBACK[type];
+  if (type.startsWith('dragon-')) return 'wyvern';
+  return null;
+}
+
+export function creaturePlate(type) {
+  const key = resolvedCreaturePlateKey(type);
+  return key ? plateView('creatures', key, plates.creatures[key] || null) : null;
+}
 export function troopPlate(age, role) { return plateView('troops', `${age}-${role}`, plates.troops[`${age}-${role}`] || null); }
 export function attackerPlate(age, role) { return plateView('attackers', `${age}-${role}`, plates.attackers[`${age}-${role}`] || null); }
 export function towerPlate(age, family) { return plateView('towers', `${age}-${family}`, plates.towers[`${age}-${family}`] || null); }
@@ -762,6 +860,54 @@ export function plateForStack(stack) {
   if (!stack) return null;
   if (stack.kind === 'creature') return creaturePlate(stack.type);
   if (stack.kind === 'role') return troopPlate(stack.age ?? 0, stack.type);
+  if (stack.type) return creaturePlate(stack.type);
   return null;
 }
 export { atlas, plates };
+
+// 55° overhead adventure traveler. SE and NE are painted; SW and NW mirror them.
+export function drawAdventureTraveler(world, element, {
+  x = 0, y = 0, facing = 'se', mountId = 'mount-warhorse', onFoot = false,
+  moving = false, reduced = false, depthScale = 1,
+} = {}) {
+  const compass = facing === 'sw' || facing === 'ne' || facing === 'nw' || facing === 'se' ? facing : 'se';
+  const back = compass === 'ne' || compass === 'nw';
+  const flip = compass === 'sw' || compass === 'nw';
+  const files = adventureTravelerFile(mountId, onFoot);
+  const hrefFront = resolveAssetUrl(files.front);
+  const hrefBack = resolveAssetUrl(files.back);
+  const targetDisplayHeight = onFoot ? HERO_ONFOOT_DISPLAY_HEIGHT : HERO_DISPLAY_HEIGHT;
+  const height = spriteWorldHeight(targetDisplayHeight) * (depthScale > 0 ? depthScale : 1);
+  const width = height * (files.aspect > 0 ? files.aspect : 0.8);
+  const root = element('g', {
+    'data-adventure-facing': compass,
+    'data-adventure-travel-mode': onFoot ? 'on-foot' : 'mounted',
+    'data-hero-mount': onFoot ? 'none' : (mountId || 'mount-warhorse'),
+    'data-moving': moving && !reduced ? '1' : '0',
+    'pointer-events': 'none',
+  });
+  const ride = element('g', {
+    class: 'adventure-hero-ride',
+    'data-adventure-ride': moving && !reduced ? 'stride' : 'parked',
+    transform: `translate(${x} ${y})`,
+  });
+  const mirror = element('g', {
+    'data-adventure-mirror': '1',
+    transform: flip ? 'scale(-1 1)' : 'scale(1 1)',
+  });
+  mirror.append(element('image', {
+    href: back ? hrefBack : hrefFront,
+    x: -width / 2,
+    y: -height,
+    width,
+    height,
+    'data-adventure-sprite': back ? 'ne' : 'se',
+    'data-href-front': hrefFront,
+    'data-href-back': hrefBack,
+    'pointer-events': 'none',
+  }));
+  ride.append(mirror);
+  root.append(ride);
+  world.append(root);
+  return root;
+}

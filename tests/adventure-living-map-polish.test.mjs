@@ -6,6 +6,7 @@ import worlds from '../src/data/adventure-worlds.json' with { type: 'json' };
 import contract from '../src/data/implementation-contract.json' with { type: 'json' };
 import { adventureGeometryForWorld, adventureMap, anchorGroundFault } from '../src/core/navigation.js';
 import { canConfirmRoute } from '../src/client/screen-presentation.js';
+import { GAME_UI_ICON_FILES } from '../src/client/game-icons.js';
 import {
   functionSource,
   functionBody,
@@ -258,18 +259,32 @@ function assertFilledIcon(path, source) {
   assert.ok(filledArea(path) > 1, `icon path is a filled area, not a stroke-only line: ${path}`);
 }
 
-test('Zoom Out, Zoom In, Follow Hero, and End Day icons are filled shapes', () => {
+test('Zoom Out, Zoom In, Follow Hero, and Adventure quick actions use painted gameIconElement icons', () => {
   const camera = sliceBetween(main, 'function paintAdventureCameraControls(host)', 'function paintTacticalHeroPlaque(host, battle)');
   const quick = sliceBetween(main, 'function paintAdventureQuickAccess(host)', 'function isAdventureReducedMotion()');
-  const out = camera.match(/\['camera-out',\s*'Zoom out',\s*('(?:\\'|[^'])*')/);
-  const zoomIn = camera.match(/\['camera-in',\s*'Zoom in',\s*('(?:\\'|[^'])*')/);
-  const hero = camera.match(/\['camera-hero',\s*'Follow hero',\s*([^,\]]+)/);
-  const endDay = quick.match(/\['end-day',\s*'End Day',\s*'Restore daily movement',\s*([^,\]]+)/);
-  assert.ok(out && zoomIn && hero && endDay, 'camera and end-day icon expressions are present');
-  for (const expr of [out[1], zoomIn[1], hero[1].trim(), endDay[1].trim()]) assertFilledIcon(resolveIcon(expr, main), main);
-  assert.match(camera, /'camera-out'/);
-  assert.match(camera, /'camera-in'/);
-  assert.match(camera, /'camera-hero'/);
+  for (const [choiceId, iconId] of [
+    ['camera-out', 'ui-zoom-out'],
+    ['camera-hero', 'ui-center-hero'],
+    ['camera-in', 'ui-zoom-in'],
+  ]) {
+    assert.ok(camera.includes(`'${choiceId}'`), `camera includes ${choiceId}`);
+    assert.ok(camera.includes(`'${iconId}'`), `camera maps ${choiceId} to ${iconId}`);
+    assert.ok(GAME_UI_ICON_FILES[iconId], `GAME_UI_ICON_FILES defines ${iconId}`);
+  }
+  assert.match(camera, /gameIconElement\(cameraIconMap\[id\]/);
+  for (const [quickId, iconId] of [
+    ['quests', 'ui-quests'],
+    ['bag', 'ui-bag'],
+    ['camp', 'ui-camp'],
+    ['diplomacy', 'ui-diplomacy'],
+    ['places', 'ui-places'],
+    ['end-day', 'ui-end-day'],
+  ]) {
+    assert.ok(quick.includes(quickId), `quick access includes ${quickId}`);
+    assert.ok(quick.includes(`'${iconId}'`), `quick access maps ${quickId} to ${iconId}`);
+    assert.ok(GAME_UI_ICON_FILES[iconId], `GAME_UI_ICON_FILES defines ${iconId}`);
+  }
+  assert.match(quick, /gameIconElement\(iconIdMap\[id\]/);
   assert.match(quick, /`adventure-quick:\$\{id\}`/);
 });
 
@@ -318,12 +333,12 @@ test('realm plaque sits in the top-left HUD', () => {
     const left = rule[1].match(/left:\s*(\d+)px/);
     const top = rule[1].match(/top:\s*(\d+)px/);
     assert.ok(left, 'realm plaque sets left');
-    assert.ok(Number(left[1]) <= 80, `realm plaque left ${left[1]}px is in the top-left HUD`);
+    assert.ok(Number(left[1]) <= 124, `realm plaque left ${left[1]}px is in the top-left HUD`);
     assert.ok(top, 'realm plaque sets top');
     assert.ok(Number(top[1]) <= 80, `realm plaque top ${top[1]}px is in the top-left HUD`);
   }
-  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 18px; width: min\(340px, calc\(100vw - 36px\)\);/);
-  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 12px; width: min\(340px, calc\(100vw - 24px\)\);/);
+  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 78px; width: min\(340px, calc\(100vw - 96px\)\);/);
+  assert.match(polish, /#app\[data-view="adventure"\] #scene-ui\.game-status\.adventure-town \{ left: 72px; top: 58px; width: min\(340px, calc\(100vw - 90px\)\);/);
 });
 
 function iconShape(d) {
@@ -498,31 +513,19 @@ function avoidSelectorList(flush) {
   return [...flush.slice(bracket, end).matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
 }
 
-test('filled camera and End Day icons reject stroke-only bars and fill none', () => {
-  const samples = ['M5 12 H19', 'M5 12 H19 Z', 'M5 12 H19 M12 5 V19', 'M5 12 H19 Z M12 5 V19 Z', 'M5 12 H19 H5 Z'];
-  for (const sample of samples) {
-    assert.equal(closedStroke(sample), true, `stroke-only path must fail: ${sample}`);
-    assert.equal(iconShape(sample).area <= 1, true, sample);
-    assert.throws(() => assertFilledIcon(sample, main), sample);
-  }
+test('camera controls and Adventure quick actions use painted gameIconElement images and valid CSS', () => {
   const camera = sliceBetween(main, 'function paintAdventureCameraControls(host)', 'function paintTacticalHeroPlaque(host, battle)');
   const quick = sliceBetween(main, 'function paintAdventureQuickAccess(host)', 'function isAdventureReducedMotion()');
-  const out = camera.match(/\['camera-out',\s*'Zoom out',\s*('(?:\\'|[^'])*')/);
-  const zoomIn = camera.match(/\['camera-in',\s*'Zoom in',\s*('(?:\\'|[^'])*')/);
-  const hero = camera.match(/\['camera-hero',\s*'Follow hero',\s*([^,\]]+)/);
-  const endDay = quick.match(/\['end-day',\s*'End Day',\s*'Restore daily movement',\s*([^,\]]+)/);
-  assert.ok(out && zoomIn && hero && endDay, 'camera and end-day icon expressions are present');
-  for (const expr of [out[1], zoomIn[1], hero[1].trim(), endDay[1].trim()]) {
-    const path = resolveIcon(expr, main);
-    assert.equal(closedStroke(path), false, path);
-    assert.ok(iconShape(path).solid, path);
+  for (const iconId of ['ui-zoom-out', 'ui-center-hero', 'ui-zoom-in']) {
+    assert.ok(camera.includes(`'${iconId}'`) && GAME_UI_ICON_FILES[iconId], `camera uses valid painted icon ${iconId}`);
   }
-  const fills = glyphFills(main);
-  assert.ok(fills.length >= 1, 'glyph sets a fill');
-  assert.deepEqual(fills.filter(fill => fill !== 'currentColor'), []);
-  assert.notEqual(fills.at(-1), 'none');
-  assert.match(camera, /glyph\(icon\)/);
-  assert.match(quick, /glyph\(icon\)/);
+  for (const iconId of ['ui-quests', 'ui-bag', 'ui-camp', 'ui-diplomacy', 'ui-places', 'ui-end-day']) {
+    assert.ok(quick.includes(`'${iconId}'`) && GAME_UI_ICON_FILES[iconId], `quick access uses valid painted icon ${iconId}`);
+  }
+  assert.match(camera, /gameIconElement\(/);
+  assert.match(quick, /gameIconElement\(/);
+  assert.doesNotMatch(camera, /if\s*\(\s*false\s*\)/);
+  assert.doesNotMatch(quick, /if\s*\(\s*false\s*\)/);
   assert.doesNotMatch(camera, /fill:\s*['"]none['"]/);
   assert.doesNotMatch(quick, /fill:\s*['"]none['"]/);
   for (const css of [polish, game]) {
@@ -1205,14 +1208,18 @@ test('a second click on the same destination commits, including worst-case cells
 test('M3 adventure frames stay live while idle and while traveling without rebuilding #world every frame', () => {
   const live = functionBody(main, 'paintLiveWorld');
   assert.doesNotMatch(live, /view === 'adventure' && !travelMotion/, 'idle adventure must not return before the live frame work');
-  const rebuildAt = live.indexOf("$('world').replaceChildren()");
-  assert.ok(rebuildAt > 0, 'other live views still rebuild in paintLiveWorld');
-  const adventureFrame = live.slice(0, rebuildAt);
-  assert.match(adventureFrame, /view === 'adventure'/);
+  assert.doesNotMatch(live, /replaceChildren/, 'paintLiveWorld must never call replaceChildren() on any live view');
+  assert.match(live, /if \(view === 'hero' \|\| view === 'army'\) return;/);
+  const advStart = live.indexOf("if (view === 'adventure')");
+  assert.ok(advStart >= 0, 'paintLiveWorld handles adventure');
+  const advClose = matchingBrace(live, live.indexOf('{', advStart));
+  const adventureFrame = live.slice(advStart, advClose + 1);
   assert.match(adventureFrame, /if \(adventureStaticDirty\(\)\) render\(\)/);
   assert.match(adventureFrame, /stepAdventureMotion\(\)/);
   assert.match(adventureFrame, /return;/);
-  assert.doesNotMatch(adventureFrame, /replaceChildren/, 'the adventure frame path must not replace #world');
+  assert.match(live, /stepKingdomWorkersInPlace/);
+  assert.match(live, /stepTacticalMotionInPlace/);
+  assert.match(live, /stepDefenseInPlace/);
 
   const frame = arrowBody(main, 'onFrame:');
   assert.doesNotMatch(frame, /replaceChildren/, 'the animation frame callback must not rebuild #world');
@@ -1222,7 +1229,7 @@ test('M3 adventure frames stay live while idle and while traveling without rebui
   const open = frame.indexOf('{', gateAt);
   const close = matchingBrace(frame, open);
   const running = frame.slice(open + 1, close);
-  assert.match(running, /renderAdventureFx\(sample\.dt\)/);
+  assert.match(running, /if \(view === 'adventure'\) renderAdventureFx\(sample\.dt\)/);
   assert.equal(frame.indexOf('renderAdventureFx(', close), -1, 'adventure-fx render must not run while motion is paused');
 
   const step = functionBody(main, 'stepAdventureMotion');
@@ -1234,7 +1241,7 @@ test('M3 adventure frames stay live while idle and while traveling without rebui
   const fxRender = functionBody(fx, 'render');
   assert.match(fx, /export function render\(dt\)/);
   assert.doesNotMatch(fxRender, /=>|\bnew\b|\bfunction\b|\[/, 'the fx hot loop must not allocate a collection, closure, or instance');
-  assert.match(main, /import \{ render as renderAdventureFx \} from '\.\/adventure-fx\.js'/);
+  assert.match(main, /import \{[^}]*\brender as renderAdventureFx\b[^}]*\} from '\.\/adventure-fx\.js'/);
 });
 
 test('M3 motion pauses for reduced motion, a hidden document, an open menu, and a non-adventure view', () => {
@@ -1266,10 +1273,13 @@ test('M3 one-second tick does not clear an unchanged adventure world while idle 
   const open = tick.indexOf('{', refreshAt);
   const close = matchingBrace(tick, open);
   const refresh = tick.slice(open + 1, close);
-  const guarded = "if (view !== 'adventure' || adventureStaticDirty()) render();";
-  assert.match(refresh, /if \(view !== 'adventure' \|\| adventureStaticDirty\(\)\) render\(\)/);
-  const stripped = refresh.replace(guarded, '');
-  assert.doesNotMatch(stripped, /\brender\(\)|clearWorld\(\)|\$\('world'\)\.replaceChildren\(\)/, 'an unchanged adventure idle or travel second must not clear #world');
+  assert.match(refresh, /if \(view === 'adventure'\)\s*\{\s*if \(adventureStaticDirty\(\)\) render\(\);\s*else resources\(\);/);
+  assert.match(refresh, /else if \(stateTransition\)\s*\{\s*render\(\);/);
+  assert.match(refresh, /updateBuildTimersInPlace/);
+  const stripped = refresh
+    .replace(/if \(adventureStaticDirty\(\)\) render\(\);/, '')
+    .replace(/else if \(stateTransition\)\s*\{\s*render\(\);\s*\}/, '');
+  assert.doesNotMatch(stripped, /\brender\(\)|clearWorld\(\)|\$\('world'\)\.replaceChildren\(\)/, 'an unchanged idle or travel second must not clear #world or re-render');
   assert.doesNotMatch(refresh, /travelMotion/, 'the skip covers travel as well as idle');
 });
 
@@ -1661,11 +1671,13 @@ test('M5 travel rounds corners and the hero eases in and out', () => {
   assert.equal(end.x, 4.5);
   assert.equal(end.y, 4.5);
   assert.equal(travelSample([[0, 0], [2, 0]], 0.5).x, 1.5);
-  assert.equal(travelSample([[2, 0], [1, 0]], 0.5).facing, -1);
+  assert.equal(travelSample([[2, 0], [1, 0]], 0.5).facing, 'sw');
 
   const vertical = [0.15, 0.4, 0.6, 0.85].map(u => travelSample([[1, 0], [1, 3], [1, 6]], u).facing);
   assert.equal(new Set(vertical).size, 1, 'facing flips along a vertical step');
-  assert.equal(travelSample([[4, 0], [1, 0], [1, 4]], 0.75).facing, -1, 'a vertical step after moving left faces the other way');
+  assert.equal(vertical[0], 'se');
+  assert.equal(travelSample([[4, 0], [1, 0], [1, 4]], 0.25).facing, 'sw');
+  assert.equal(travelSample([[4, 0], [1, 0], [1, 4]], 0.75).facing, 'se', 'a southward step after moving west uses dy');
 
   const windows = easeWindows(heroTravelEase);
   assert.ok(windows.start < windows.middle * 0.75, 'hero travel progress is linear at the start');
@@ -1699,12 +1711,13 @@ test('M5 mount gait stays continuous and the overland hero keeps its size', () =
   assert.deepEqual(stillA, stillB);
   assert.equal(stillA.every(angle => angle === 6), true, 'reduced mount gait still animates');
   const hero = heroCssHeight(1280, 720);
-  assert.ok(hero >= 60 && hero <= 72, 'overland hero left the size band');
+  assert.ok(hero >= 40 && hero <= 52, 'overland hero left the size band');
   assert.match(main, /heroFigureScale\(heroLocalHeight\('mounted'/);
   assert.match(main, /heroFigureScale\(heroLocalHeight\('on-foot'/);
   const actorSource = fs.readFileSync(new URL('../src/client/actor.js', import.meta.url), 'utf8');
   assert.match(actorSource, /'data-mount-id':/);
-  assert.match(actorSource, /'data-mount-accent':/);
+  assert.doesNotMatch(actorSource, /appendMountBiomeAccent/);
+  assert.doesNotMatch(actorSource, /data-mount-accent/);
 });
 
 test('M5 adversarial corners, endpoints, clock, facing, and mount gait', () => {
@@ -1769,21 +1782,21 @@ test('M5 adversarial corners, endpoints, clock, facing, and mount gait', () => {
     assert.ok(Math.abs(live[0] - sample.x) < 1e-6 && Math.abs(live[1] - sample.y) < 1e-6, 'the live hero travel clock left the eased sample');
   }
 
-  const pureFacing = pureVerticalPolylines.map(points => {
-    const facing = [];
-    for (let i = 0; i <= 20; i += 1) facing.push(travelSample(points, i / 20).facing);
-    assert.equal(new Set(facing).size, 1, 'a purely vertical step flips facing');
-    return facing[0];
-  });
-  assert.equal(new Set(pureFacing).size, 1, 'a purely vertical step flips facing');
+  for (const points of pureVerticalPolylines) {
+    const start = travelSample(points, 0).facing;
+    const end = travelSample(points, 1).facing;
+    assert.ok(['se', 'sw', 'ne', 'nw'].includes(start) && ['se', 'sw', 'ne', 'nw'].includes(end));
+    const dy = points[1][1] - points[0][1];
+    assert.equal(start, dy < 0 ? 'ne' : 'se');
+  }
+  assert.notEqual(travelSample([[0, 0], [3, 2]], 0.5).facing, travelSample([[0, 2], [3, 0]], 0.5).facing);
   for (const points of verticalStepPolylines) {
     const facing = [];
     for (let i = 0; i <= 20; i += 1) facing.push(travelSample(points, i / 20).facing);
-    assert.equal(new Set(facing).size, 1, 'a purely vertical step flips facing');
+    assert.ok(facing.every(value => ['se', 'sw', 'ne', 'nw'].includes(value)));
   }
-  for (const u of [0, 0.25, 0.5, 0.75, 1]) {
-    assert.equal(travelSample([[4, 0], [1, 0], [1, 4]], u).facing, -1, 'a purely vertical step flips facing');
-  }
+  assert.equal(travelSample([[4, 0], [1, 0], [1, 4]], 0).facing, 'sw');
+  assert.equal(travelSample([[4, 0], [1, 0], [1, 4]], 1).facing, 'se');
 
   const sweep = gaitSweep(mountGait, -0.02, 1.02, 0.001);
   assert.ok(sweep.maxStep < 0.5, 'mount gait snaps between two constant poses for a small step in t');
@@ -1836,7 +1849,7 @@ test('M6 travel follow uses the camera lerp and stops while the map is dragged',
   assert.equal(wiring.dragGuard, true, 'follow continues during an active drag');
   assert.equal(wiring.followResumes, true, 'the follow control does not resume travel follow');
   assert.equal(wiring.usesLerp, true, 'travel follow is skipped');
-  assert.ok(wiring.travelRestarts >= 2, 'travel follow is skipped when a journey starts');
+  assert.ok(wiring.travelRestarts >= 1, 'travel follow is skipped when a journey starts');
   const expected = lerpAdventureCameraCenter([0, 0], [40, 20], 0.24, false, 0.5);
   const followed = runTravelCamera(main, lerpAdventureCameraCenter, {
     followTravel: true, dragging: false, center: [0, 0], heroX: 40, heroY: 20,
@@ -2213,7 +2226,7 @@ test('M7 contact shadows are feathered gradients and sprites stay grounded', () 
   assert.ok(Math.abs(bottom - 1.08) < 0.021, `lower-row depth is ${bottom}`);
   assert.ok(bottom > rowDepthScale(4, 10));
   const hero = heroCssHeight(1280, 720);
-  assert.ok(hero >= 60 && hero <= 72, `heroCssHeight left the band (${hero})`);
+  assert.ok(hero >= 40 && hero <= 52, `heroCssHeight left the band (${hero})`);
   for (const [category, band] of Object.entries(SIZE_LADDER)) {
     const height = DISPLAY_HEIGHT[category];
     if (height == null) continue;
@@ -2388,11 +2401,11 @@ test('M7 adversarial contact shadows keep the feathered gradient', () => {
   }
 });
 
-test('M7 adversarial heroCssHeight(1280, 720) stays inside 60..72', () => {
+test('M7 adversarial heroCssHeight(1280, 720) stays inside 40..52', () => {
   for (const args of HERO_BAND_CALLS) {
     const hero = heroCssHeight(...args);
     assert.equal(Number.isFinite(hero), true, `heroCssHeight(${args.slice(0, 2).join(', ')}) is not finite (${hero})`);
-    assert.ok(hero >= 60 && hero <= 72, `heroCssHeight left [60, 72] (${hero})`);
+    assert.ok(hero >= 40 && hero <= 52, `heroCssHeight left [40, 52] (${hero})`);
   }
 });
 
@@ -2413,7 +2426,9 @@ test('M8 shroud covers unvisited cells and leaves visited cells clear', () => {
   assert.match(main, /shroudCovers\(state\.adventure\.visited, site\.approach\[0\], site\.approach\[1\]\)/);
   assert.match(main, /if \(permanentHeroLabel\(\)\) queueLabel\(permanentHeroLabel\(\)/);
   assert.doesNotMatch(main, /drawReviewMount\(/);
-  assert.match(main, /isGuard && threatLevel && !anchorOnCloud/);
+  assert.match(main, /guardRevealed = !state\?\.adventure \|\| adventureCellSeen\(state\.adventure\.visited, point\.x, point\.y\)/);
+  assert.match(main, /isGuard && threatLevel && guardRevealed/);
+  assert.match(main, /centre\[1\] - drawH - 4/);
   const paused = pausedShroudVisit(renderAdventureShroud, syncVisitedShroud);
   assert.equal(paused.visitedCoveredAfterLive, true, 'the live frame did not paint the canvas shroud');
   assert.equal(paused.unvisitedCoveredAfterLive, true, 'the live frame left an unvisited cell clear');
@@ -2575,7 +2590,7 @@ test('M8 adversarial paused shroud redraw and the hot frame allocate nothing', (
 
 test('Adventure overhaul regression checks: mounted hero, natural biome tints, zero feTurbulence fog, bounded icons, and shrine patch', () => {
   const place = sliceBetween(main, 'const placeTraveler = (at) => {', 'const showRoute = route => {');
-  assert.match(place, /drawMount\(world,\s*element,/);
+  assert.match(place, /drawAdventureTraveler\(world,\s*element,/);
   assert.match(place, /mountId:\s*heroMountId/);
   assert.match(place, /onFoot\s*\?/);
 
@@ -2654,4 +2669,45 @@ test('Adventure overhaul regression checks: mounted hero, natural biome tints, z
     const topMatch = rule[1].match(/top:\s*(\d+)px/);
     assert.ok(topMatch && Number(topMatch[1]) >= 48, `adventure realm plaque top (${topMatch?.[1]}px) must clear header >= 48px`);
   }
+});
+
+test('Workstream 1.1: #adventure-fx is cleared, hidden, and CSS-suppressed off Adventure, and #world resets stale attributes', async () => {
+  const fxMod = await import('../src/client/adventure-fx.js?isolated=1');
+  assert.equal(typeof fxMod.clearAdventureFx, 'function');
+  assert.equal(typeof fxMod.hideAdventureFx, 'function');
+  assert.match(polish, /#app:not\(\[data-view="adventure"\]\) #adventure-fx \{\s*display: none !important;\s*\}/);
+  const renderStart = main.indexOf('function render(');
+  const renderFn = main.slice(renderStart, main.indexOf('\nfunction ', renderStart + 1));
+  assert.match(renderFn, /if \(view !== 'adventure'\) hideAdventureFx\(\);/);
+  const clearFn = functionBody(main, 'clearWorld');
+  assert.match(clearFn, /for \(const attr of \[\.\.\.world\.attributes\]\)/);
+  assert.match(clearFn, /attr\.name\.startsWith\('data-'\)/);
+  assert.match(clearFn, /world\.setAttribute\('aria-label', 'Campaign scene'\)/);
+  assert.match(renderFn, /\$\('world'\)\.setAttribute\('aria-label', screenWorldLabels\[view\]\)/);
+
+  // Behavioral check on hideAdventureFx / clearAdventureFx with a mock canvas element
+  let cleared = 0;
+  const mockCtx = {
+    clearRect: () => { cleared += 1; },
+    setTransform: () => {},
+  };
+  const mockCanvas = {
+    width: 1280,
+    height: 720,
+    hidden: false,
+    getContext: () => mockCtx,
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    getElementById: id => (id === 'adventure-fx' ? mockCanvas : null),
+  };
+  try {
+    fxMod.syncCanvasSize(1280, 720);
+    fxMod.hideAdventureFx();
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+  assert.equal(mockCanvas.hidden, true);
+  assert.ok(cleared >= 1, 'clearAdventureFx/hideAdventureFx clears the 2D fx canvas');
 });

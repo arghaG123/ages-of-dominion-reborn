@@ -11,7 +11,7 @@ import { encode, decode, save, load } from '../src/core/save.js';
 import { forgeOffer, gearBonus, heroStats, GEAR_SLOTS } from '../src/core/rules.js';
 import { kingdomPainting, kingdomWallTrace, plotPresentation, wallPhase, KINGDOM_AGES, WALL_KIND } from '../src/client/kingdom-view.js';
 import { resourceBarLayout, resourceChipLabel, boxesSeparate } from '../src/client/resource-bar.js';
-import { heroBody, heroKitCaption, kitEra, wornMarks, selectGearIcon } from '../src/client/hero-room.js';
+import { bodyJoints, heroBody, heroKitCaption, kitEra, wornMarks, selectGearIcon } from '../src/client/hero-room.js';
 import { WORN_ANCHORS } from '../src/client/actor.js';
 import { storyScreen, storyChamberLine } from '../src/client/story-view.js';
 import gearIcons from '../src/data/gear-icons-20261007.json' with { type: 'json' };
@@ -366,14 +366,19 @@ test('forge equip and unequip preserve item identity and only draw a supported b
     assert.ok(mark.socketIcon);
     const inventoryIcon = selectGearIcon(gearIcons.icons, slot, state.hero.equip[slot])?.file;
     assert.ok(inventoryIcon, `${slot} needs an age-matched inventory icon`);
+    const expectedAnchors = bodyJoints(heroBody(state.hero.class, state.age), state.hero.class);
     if (slot === 'weapon' && state.age === 0) {
       assert.equal(mark.appearance, 'attached-asset');
       assert.equal(mark.appearanceFile, 'assets/derivatives/worn-gear-20261018/flint-club-stone.png');
-      assert.deepEqual(mark.anchor, WORN_ANCHORS.weapon);
+      assert.deepEqual(mark.anchor, expectedAnchors.weapon);
       assert.notEqual(mark.appearanceFile, inventoryIcon, 'the inventory plate is not used as the held prop');
     } else {
-      assert.equal(mark.appearance, 'socket-only', `${slot} has no source-backed wearable layer`);
-      assert.equal(mark.appearanceFile, '');
+      // F10 restored source-backed wearable layers across all six gear slots and ages.
+      assert.equal(mark.appearance, 'attached-asset', `${slot} uses its source-backed wearable layer`);
+      assert.ok(mark.appearanceFile, `${slot} provides a non-empty wearable layer path`);
+      assert.equal(fs.existsSync(mark.appearanceFile), true, `${slot} wearable layer file exists`);
+      assert.deepEqual(mark.anchor, expectedAnchors[slot]);
+      assert.notEqual(mark.appearanceFile, inventoryIcon, 'the inventory plate is not used as the worn layer');
       assert.equal(mark.socketIcon, inventoryIcon, 'equipped item remains visible in its socket');
     }
     if (slot === 'weapon') {

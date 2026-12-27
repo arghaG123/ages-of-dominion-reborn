@@ -18,7 +18,8 @@ test('Skirmish deployment uses copied campaign formations, legal placement, canc
   assert.equal(state.battle.status, 'PENDING');
   assert.equal(state.battle.deployment.movableIds.length, Math.min(3, original.army.length));
   assert.ok(state.battle.deployment.movableIds.length > 0);
-  assert.equal(state.tutorial.step, 7);
+  // F09: Opening Skirmish setup does not advance step 6 until Begin/tactical action.
+  assert.equal(state.tutorial.step, 6);
   assert.ok(state.battle.stacks.filter(stack => stack.side === 'p').every(stack => stack.campaignId === null));
 
   const firstId = state.battle.deployment.movableIds[0];
@@ -50,7 +51,8 @@ test('Skirmish deployment uses copied campaign formations, legal placement, canc
   assert.deepEqual(cancelled.resources, resourcesBefore);
 });
 
-test('Ready starts only after every copied formation is placed and Duel keeps fixed deployment', () => {
+// F04 update: START_DUEL now enters PENDING deployment alongside Skirmish and Encounters, and supports AUTO_DEPLOY_BATTLE / CANCEL_BATTLE_SETUP / START_DEPLOYED_BATTLE.
+test('Ready starts only after every copied formation is placed and Duel supports tactical deployment', () => {
   let state = fresh();
   state = act(state, 'setup', 'START_SKIRMISH');
   const ids = [...state.battle.deployment.movableIds];
@@ -68,8 +70,18 @@ test('Ready starts only after every copied formation is placed and Duel keeps fi
   assert.ok(state.battle.queue.length > 0);
   assert.ok(ids.every(id => Number.isInteger(state.battle.stacks.find(stack => stack.id === id)?.x)));
 
-  const fixed = act(fresh(), 'duel', 'START_DUEL');
-  assert.equal(fixed.battle.status, 'ACTIVE');
-  assert.equal(fixed.battle.deployment, undefined);
-  assert.ok(fixed.battle.stacks.every(stack => Number.isInteger(stack.x) && Number.isInteger(stack.y)));
+  let duel = act(fresh(), 'duel', 'START_DUEL');
+  assert.equal(duel.battle.status, 'PENDING');
+  assert.ok(duel.battle.deployment.movableIds.length > 0);
+  const expectedOffer = structuredClone(duel.war.duelOffer);
+  duel = act(duel, 'duel-cancel', 'CANCEL_BATTLE_SETUP');
+  assert.equal(duel.battle, null);
+  assert.deepEqual(duel.war.duelOffer, expectedOffer, 'canceling duel setup keeps the seeded offer');
+  duel = act(duel, 'duel-reopen', 'START_DUEL');
+  assert.deepEqual(duel.war.duelOffer, expectedOffer);
+  duel = act(duel, 'duel-auto-deploy', 'AUTO_DEPLOY_BATTLE');
+  duel = act(duel, 'duel-ready', 'START_DEPLOYED_BATTLE');
+  assert.equal(duel.battle.status, 'ACTIVE');
+  assert.equal(duel.battle.deployment, undefined);
+  assert.ok(duel.battle.stacks.every(stack => Number.isInteger(stack.x) && Number.isInteger(stack.y)));
 });

@@ -62,6 +62,9 @@ test('blast targeting uses world distance, spends 40 mana once, and rejects a ba
   opened.hero.mana = 40;
   let state = act(opened, 'siege', 'START_SIEGE');
   state = act(state, 'deploy', 'DEPLOY_DEFENSE');
+  // R03 restoration: START_SIEGE starts in PREP placement; place towers/army and begin the wave before DEFENSE_CAST.
+  state = act(state, 'auto-place', 'AUTO_PLACE_DEFENSE');
+  state = act(state, 'begin-wave', 'BEGIN_DEFENSE_WAVE');
   const foe = state.defense.queue[0];
   foe.spawned = true;
   foe.progress = 2;
@@ -227,7 +230,7 @@ test('deployed stacks use the source count factor, block, scaled range and survi
   const rangedStack = fresh().army[1];
   const rangedStats = unitStats(rangedStack, data);
   const ranged = deployArmy(createDefense(fresh(), data, { practice: 'siege', waves: 1 }), rangedStack);
-  assert.equal(ranged.army.range, Math.max(1, rangedStats.rng * 0.45));
+  // Section 5C: Defense uses compact lane scaling (6 * 0.45 = 2.7), not 18 * 0.45 = 8.1.
   assert.equal(ranged.army.range, 2.7);
   assert.equal(ranged.army.shots, rangedStats.shots);
   assert.equal(ranged.army.role, 'ranged');

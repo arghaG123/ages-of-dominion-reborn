@@ -10,6 +10,7 @@ export const PRIMARY_ORDER = ['atk', 'def', 'pow', 'kno'];
 export const LOOT_GEAR_SLOTS = [...GEAR_SLOTS];
 export const MORALE_EFFECT = 'BONUS_ACTION';
 export const MORALE_COEFFICIENT = 0.042;
+export const LONG_RANGE_FULL_DISTANCE = 8;
 
 const WEATHER_ORDER = ['clear', 'rain', 'fog', 'storm', 'blizz', 'sand', 'heat'];
 
@@ -128,6 +129,7 @@ export function calcDamage(attacker, defender, options = {}) {
   if (defender.side === 'p') multiplier *= 1 - [0, 0.05, 0.1, 0.15][skill(hero, 'armorer')];
   if (ranged) {
     if (options.adjacentEnemy || attacker.adjacentEnemy) multiplier *= 0.5;
+    if (options.longRange) multiplier *= 0.5;
     if (options.losBlocked) multiplier *= 0.75;
     const rawPen = mods.shootPen || 0;
     const rawBon = mods.shootBon || 0;
@@ -294,6 +296,11 @@ export function makePack(state, data, age, { boss = false, row = 2 } = {}) {
     stacks.push({ kind: 'creature', type, age, rank: 0, count: heads });
   }
   return { stacks, boss, power, row, carry };
+}
+
+export function duelReward(power) {
+  if (!Number.isFinite(power) || power < 0) throw new Error('Invalid duel power');
+  return { gold: Math.round(140 * power), food: Math.round(90 * power) };
 }
 
 export function hostPower(army, heroAttack, heroDefense) {

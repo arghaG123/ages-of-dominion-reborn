@@ -56,11 +56,11 @@ test('F21.5: Water/Coastal terrain harmonizes with Sea-Steed mount', () => {
 });
 
 // --- Feature 24: Entity Size Ladder & Spatial Depth ---
-test('F24.1: Strict sizing hierarchy: Town 150, Site 86, Hero 66, Cache/Resource 40', () => {
-  assert.equal(DISPLAY_HEIGHT.town, 150, 'Town display height must be 150');
-  assert.equal(DISPLAY_HEIGHT.site, 86, 'Site display height must be 86');
-  assert.equal(DISPLAY_HEIGHT.hero, 66, 'Hero display height must be 66');
-  assert.equal(DISPLAY_HEIGHT.resource, 40, 'Resource cache display height must be 40');
+test('F24.1: Strict sizing hierarchy: Town 126, Site 70, Hero 46, Cache/Resource 28', () => {
+  assert.equal(DISPLAY_HEIGHT.town, 126, 'Town display height must be 126');
+  assert.equal(DISPLAY_HEIGHT.site, 70, 'Site display height must be 70');
+  assert.equal(DISPLAY_HEIGHT.hero, 46, 'Hero display height must be 46');
+  assert.equal(DISPLAY_HEIGHT.resource, 28, 'Resource cache display height must be 28');
   assert.ok(DISPLAY_HEIGHT.town > DISPLAY_HEIGHT.site, 'Town > Site');
   assert.ok(DISPLAY_HEIGHT.site > DISPLAY_HEIGHT.hero, 'Site > Hero');
   assert.ok(DISPLAY_HEIGHT.hero > DISPLAY_HEIGHT.resource, 'Hero > Resource');
@@ -110,7 +110,7 @@ test('F24.5: Size ladder ratios are strictly preserved across standard viewports
     const townH = displayedCssHeight(DISPLAY_HEIGHT.town, vw, vh);
     const heroH = displayedCssHeight(DISPLAY_HEIGHT.hero, vw, vh);
     const ratio = townH / heroH;
-    assert.ok(Math.abs(ratio - (150 / 66)) < 0.001, `Ratio at ${vw}x${vh} matches 150:66`);
+    assert.ok(Math.abs(ratio - (126 / 46)) < 0.001, `Ratio at ${vw}x${vh} matches 126:46`);
   }
 });
 

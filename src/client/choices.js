@@ -4,11 +4,12 @@ export function armedChoice(armedId, releasedId) {
   return releasedId || null;
 }
 
+import { isValidChallengeLabel, LABEL_ERROR } from '../core/challenge.js';
+
 export function parseChallenge(seedText, code) {
   if (!/^\d+$/.test(String(seedText ?? '').trim())) return { error: 'Seed must be an integer from 0 to 4294967295.' };
   const seed = Number(seedText);
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return { error: 'Seed must be an integer from 0 to 4294967295.' };
-  const trimmed = String(code ?? '').trim();
-  if (!trimmed || trimmed.length > 64) return { error: 'Scenario code must be 1 to 64 characters.' };
-  return { seed, code: trimmed };
+  if (typeof code !== 'string' || !isValidChallengeLabel(code)) return { error: LABEL_ERROR };
+  return { seed, code };
 }

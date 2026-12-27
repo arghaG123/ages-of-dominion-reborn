@@ -242,9 +242,12 @@ test('J06 Site/guard: encounter initiation, battle state entry, persistence with
   };
   [state.adventure.x, state.adventure.y] = guardCell;
   
-  // Trigger guard encounter
+  // Trigger guard encounter (F04: enters PENDING deployment before ACTIVE combat)
   state = act(state, 'BEGIN_ENCOUNTER', {});
-  assert.ok(state.battle, 'Battle must be active');
+  assert.ok(state.battle, 'Battle must be created');
+  assert.equal(state.battle.status, 'PENDING');
+  state = act(state, 'AUTO_DEPLOY_BATTLE', {});
+  state = act(state, 'START_DEPLOYED_BATTLE', {});
   assert.equal(state.battle.status, 'ACTIVE');
   const enemyId = state.battle.id;
   
@@ -271,6 +274,8 @@ test('J07 Tactical interaction: unit selection, initiative queue, legal actions,
   };
   [state.adventure.x, state.adventure.y] = guardCell;
   state = act(state, 'BEGIN_ENCOUNTER', {});
+  state = act(state, 'AUTO_DEPLOY_BATTLE', {});
+  state = act(state, 'START_DEPLOYED_BATTLE', {});
   
   const activeId = activeStackId(state.battle);
   assert.ok(activeId, 'Active stack must exist');
@@ -314,15 +319,21 @@ test('J08 Retreat/Auto/results: retreat confirmation, auto resolution, settlemen
 test('J09 Defense: preparation, deployment, ticking, pause control, save/reload', () => {
   const store = memory();
   let state = newCampaign(contract, data, 1_000_000);
+  // R03 update: START_SIEGE begins in PREP placement; place towers + hero + army, then BEGIN_DEFENSE_WAVE.
   state = act(state, 'START_SIEGE', {});
   assert.ok(state.defense);
   assert.equal(state.defense.practice, 'siege');
+  assert.equal(state.defense.status, 'PREP');
   
-  // Deploy hero & army
+  // Deploy towers, hero & army, then begin wave
+  state = act(state, 'DEPLOY_DEFENSE_TOWER', { towerId: state.towers[0].id, siteId: 'D1' });
+  state = act(state, 'DEPLOY_DEFENSE_TOWER', { towerId: state.towers[1].id, siteId: 'D2' });
   state = act(state, 'DEPLOY_DEFENSE', {});
   state = act(state, 'DEPLOY_ARMY', { stackId: state.army[0].id });
+  state = act(state, 'BEGIN_DEFENSE_WAVE', {});
   assert.equal(state.defense.heroDeployed, true);
   assert.equal(state.defense.armyDeployed, true);
+  assert.equal(state.defense.status, 'ACTIVE');
   
   // Pause stops time
   state = act(state, 'DEFENSE', { dt: 1, paused: true });
@@ -359,9 +370,12 @@ test('J10 War modes: Siege, Duel, Endless, Skirmish, Challenge practice isolatio
   state = act(state, 'SETTLE_BATTLE', {});
   assert.equal(state.resources.gold, gold, 'Challenge must not alter campaign gold');
 
-  // 3. Duel
+  // 3. Duel (F04: PENDING deployment -> AUTO_DEPLOY_BATTLE -> START_DEPLOYED_BATTLE)
   state = act(state, 'START_DUEL', {});
   assert.ok(state.battle.encounterId.startsWith('duel-'));
+  assert.equal(state.battle.status, 'PENDING');
+  state = act(state, 'AUTO_DEPLOY_BATTLE', {});
+  state = act(state, 'START_DEPLOYED_BATTLE', {});
   state = act(state, 'BATTLE', { action: 'auto' });
   state = act(state, 'SETTLE_BATTLE', {});
   
@@ -663,9 +677,10 @@ test('J18 Whole-game continuity: build -> recruit -> craft -> travel -> fight ->
   state = act(state, 'RETURN_TOWN', {});
   assert.equal(state.adventure.atTown, true);
   
-  // 5. Defend
+  // 5. Defend (R03: PREP placement -> DEPLOY_DEFENSE -> BEGIN_DEFENSE_WAVE)
   state = act(state, 'START_SIEGE', {});
   state = act(state, 'DEPLOY_DEFENSE', {});
+  state = act(state, 'BEGIN_DEFENSE_WAVE', {});
   state = act(state, 'DEFENSE', { dt: 0.5, speed: 1 });
   
   // 6. Save and Reload

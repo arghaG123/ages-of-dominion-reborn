@@ -1,0 +1,60 @@
+AGES OF DOMINION REBORN  /  ROUND 19  /  26 DECEMBER 2026
+One implementation assignment for the desktop game
+
+Implement and verify the remaining desktop work in C:/dev/ages-of-dominion-reborn. You are the implementation AI. Fix the game, run it, inspect the results and correct failures yourself. Return one handoff for independent desktop review. Stay in Round 19 while a local fix or check remains possible. Do not ask the owner to start another round to correct your own findings.
+
+Use this file as the current instruction. It replaces the earlier Round 19 text and the copy button in the historical review. The owner needs to supply only this file. Read the repository instructions and these local references yourself.
+
+• review/ means qa/independent-round17-18-20261226/ including index.html, raw files and screenshots.
+• baseline/ means qa/pro-repair-20261225-r18/ and the current working tree. Compare against code-manifest.json (f12b9107…). Preserve newer work.
+• The contract is docs/plan/ONE-PRO-PLAYTEST-REPAIR-AND-VERIFICATION-2026-12-14.txt. Use its detailed requirements and sections 6–7 for execution and sign-off. Retain unresolved checks in docs/plan/ONE-PRO-ROUND-10-CLOSURE-2026-12-23.txt sections 3–6. Prior execution sequences and stale progress reports are historical. Keep the project’s G01–16, U01–16 and 96-step requirements.
+
+Desktop only. Keep the game offline and landscape. APK HELD. No build, device, Git, paid work, external services, delegation, cleanup or changes to the original game, original saves, user profiles or existing QA. Create one new, collision-checked QA folder and hash existing QA beforehand. Read earlier scripts, copy what you need and redirect every output before running. Use private profiles, copied only from closed QA profiles, and loopback. Never run an earlier QA writer in place.
+
+How to finish this assignment
+
+Use the six checks below as the complete work list. At the start, map existing required assertions to these checks once. Keep one working ledger. Mark each subcase PASS, FAIL, BLOCKED or UNVERIFIED with its raw proof and original snapshot. Reuse sound tests and verified historical evidence with its actual date, source and limits. Recheck the final game wherever current behavior is required. Do not add features, stylistic preferences, arbitrary test quotas or extra reports. Only reopen a closed item for a reproduced defect, a change affecting it or a missing original requirement.
+
+For every failure, record the reproduction, determine whether the game or the test is wrong, repair the cause and rerun the same case plus related cases. Keep failed attempts. If a runner repeats a disabled action or makes no progress, inspect state and switch to a legal action. Record a checkpoint inside this run so interrupted work can resume without replaying finished journeys.
+
+[ ] 1. Keep the earned campaign and verified repairs intact
+
+Use review/audit.json, review/profiles.json, review/defense-once.json, review/replay.json and review/ui.json. The ordinary Mage already won Blood-Moon, walked away and revisited it. The baseline export baseline/mage-fresh/exports/mage-r18-final-1798216465906.json is Day 369, revision 135268, 4,339 transactions at the end of a 63-export chain. Ownership and three 210-unit stacks with XP 1136, 1101 and 1116 persisted. Keep the three-card results and practice isolation. Do not repeat the conquest or tune difficulty. The old Resurrection target died in combat in round 23. A separate continuous browser run healed 10 to 20 and retained nine survivors with 92 XP after settlement and reload. Preserve both facts. Run the affected regressions without replaying the entire earned campaign.
+
+[ ] 2. Fix Tactical visibility at the source
+
+Reproduce the age 3 Knight Duel, seed 444, in review/tactical.mjs and review/labels.mjs. See review/shots/large-825.png, review/shots/large-825-diagnostic.png and review/bounds.json. At 825×375 the lower-left #scene-ui covers troops and drops the 15 count. At 933×424 it still covers troops. Fit the board, initiative panel and labels together using actual occupied screen space. Preserve inverse picking, zoom, deployment, turn order, controls and readable counts. Inspect the round badge and dock too.
+
+Pass when all six Duel formations have correct visible counts, including 15, all troops remain clear of the HUD and inputs reach the intended targets. Measure living #world [data-stack-id][data-figure-alive="1"] elements by unique stack ID against game state. Reject zero matches. Check deployment and active combat at 825×375, 933×424, 1180×820 and 1280×720. Verify 70 actual cells for Skirmish and Duel and 216 for a real 18×12 Adventure guard encounter using review/vast.mjs. The old “large” Duel label was wrong. Inspect normal HUD screenshots.
+
+[ ] 3. Repair the Medieval Paladin strap and inspect the remaining equipment
+
+See review/paired/boots-sweep/medieval-paladin-boots.png. Remove the isolated brown fragment inside the screen-right shin. Inspect class-paladin-standing-body, maskBoots and lowerStrapMask in src/client/hero-room.js. Scope the mask to equipped footwear and preserve bare legs and cuffs. Compare each pose with its own background. Use [data-ground="shadow"] instead of the glow ellipse. Inspect flagged crops from review/paired/ground-adjusted.json in context. Flags alone do not establish a defect.
+
+Pass when both boots meet the legs, soles are grounded, no detached remnants remain and empty, partial, inherited and full kits work across the required 64 class/age combinations, motion and compact checks. Keep M19 sockets and M16 result cards usable.
+
+[ ] 4. Make the report reject false success
+
+Fix the existing evaluator and ledger builder before trusting any totals. Preserve a passing baseline. Adapt review/test-builder.cjs and review/controls-independent.mjs to the new evaluator and staged evidence. Redirect all referenced inputs and outputs correctly. Change one raw observation at a time and recompute fixture hashes. All seven failing builder inputs must invalidate their own rows and make the overall command exit nonzero. All 13 previously accepted contradictions must be rejected. Retain the prior 36 and 32 controls and valid cases including an evidenced wipe. Do not special-case test IDs.
+
+Derive every required result from raw proof. A missing, skipped, stale or empty check cannot pass. Re-evaluate the 88 carried-forward rows, including 16 backed by one Round 15 summary. Validate J18 with production decode, ordered transaction prefixes at every checkpoint, exact entity, XP, location, story, resource and restart continuity. Validate J12 with the real action, target, unit stats, count, top HP, amount and mana on each side. Preserve valid historical observations separately. Replace stale 58-export and 4,111-transaction totals with computed values. Keep earned play, imported fixtures, command replays and visual reviews distinct. Seed fixtures once only. Never reseed on reload.
+
+[ ] 5. Exercise the missing player actions
+
+Close every original J01–18 subcase in order where required, using real controls for ordinary play. Concentrate on the following gaps.
+
+• Verify actual build cancellation, double input, one job, full debit, offline limits, gates, capacity and disband cancellation. Open the Kingdom fallback via Manage Kingdom and use the sites list.
+• Walk the bridge with movement cost and reload. Cancel a preview, hit transformed targets, resize during travel, claim a real cache once and retry after reload. A rejected remote request proves only rejection.
+• Perform a flight, a morale bonus without chaining, Auto, retreat focus restoration, successful Defense retrofit and cancellation. Check actual artifact effects, all 192 gear combinations, creature actions, tutorial, loss guidance and practice isolation.
+• Continue the earned Healer in a private copy of baseline/healer-phase-d/.tmp-persistent-profile at http://127.0.0.1:58605. Verify campaign-dd5e8f6c-de20-4fa4-adca-97808ab2c5cf. Best 13 lives in story.flags keys beginning endless: and q6 is claimed. Trace both practices, Duel, Siege, Endless natural defeat, worse score, retreat and q6 once. Fill missing proof only. Use private copies to save and load three distinct states plus autosave across process restart. Inspect IndexedDB aod-reborn-db / slots. Originally only slot-3 was present at revision 2991. Verify actual identities and state after each load.
+• Exercise actual Challenge descriptor file and pasted code separately. Verify the complete replay, label control and rejection messages. Compare draft, live, backup and head against a matched clock control for rejected inputs. Retain the original timing, recovery and storage tests.
+
+[ ] 6. Verify the final game and make one handoff
+
+Freeze final source, assets and runners. Run all five contract suites with separate absolute EARNED_SCOPE_OUT and SAVE_STRESS_QA_DIR per suite. Run the full required browser, storage, data, balance, motion, timing and accessibility checks. Inspect all required images, including 128 age/screen views, 48 Adventure overviews, 24 role crops and the 30 mock intentions with the existing M03 deferral. Cover F01–11, R01–06, the 16 comparisons and ten perspectives. Include all original before/after and interaction checks. Never transfer a historical pass to changed behavior.
+
+Before returning, try to disprove your own results. Inspect raw images and state transitions, test rejected inputs and ensure every required row exists, was exercised and links to the right evidence. Fix every locally solvable failure within this assignment. After edits, refresh the affected evidence and repeat the required full checks on the final snapshot. Check every link, final code and evidence manifests, and the original QA byte comparison.
+
+Produce one navigable index.html with the actual ledger, raw evidence, before/after images and videos. Update CURRENT-STATUS.md, docs/SESSION-HANDOFF.md and docs/BUILD-PROGRESS.md. Return the absolute report path, changes, results and any remaining risks.
+
+Use READY FOR INDEPENDENT DESKTOP REVIEW only if all six checks and every required executor desktop assertion pass. A failed, missing, blocked or unverified executor assertion keeps the assignment INCOMPLETE. If a genuine external blocker remains after all other work, name the affected rows, attempted remedies, saved checkpoint and exact next action. Human recognition, listening, independent review, APK, physical device and owner approval stay separate. Do not self-approve them or package the game.

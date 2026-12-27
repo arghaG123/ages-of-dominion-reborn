@@ -90,7 +90,7 @@ test('returning and reloading keep the remaining movement until End Day', () => 
   assert.deepEqual(loaded.adventure.visited, reopened.adventure.visited);
   const ended = act(loaded, 'dawn', 'END_DAY');
   assert.equal(ended.day, loaded.day + 1);
-  assert.equal(ended.adventure.moves, 5);
+  assert.equal(ended.adventure.moves, 8);
   assert.equal(ended.resources.food, 250);
   assert.ok(data.WEATHER[ended.weather]);
 });

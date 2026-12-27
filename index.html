@@ -31,10 +31,18 @@
     <div id="board" hidden></div>
     <div id="labels" aria-hidden="true"></div>
     <div id="scene-ui" hidden></div>
+    <div id="tutorial-banner" hidden role="region" aria-label="Current objective"></div>
     <div id="gate" hidden>
       <div id="gate-copy">
+        <div id="gate-crest" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="34" height="34">
+            <path d="M18 2 L31 7.5 V17.5 C31 25.5 18 33.5 18 33.5 C18 33.5 5 25.5 5 17.5 V7.5 Z" fill="rgba(26, 38, 45, 0.9)" stroke="#d8b56b" stroke-width="1.8"/>
+            <path d="M18 7.5 L21.5 14 L27 11.5 L24.5 21 H11.5 L9 11.5 L14.5 14 Z M12 23 H24 V25.5 H12 Z" fill="#f3d68b"/>
+          </svg>
+        </div>
         <p id="gate-kicker">Stone valley</p>
         <h2 id="gate-title">Ages of Dominion</h2>
+        <p id="gate-tagline">Forge a kingdom across eight ages. Command your hero, army, and stronghold.</p>
         <p id="gate-line"></p>
         <details id="gate-report" hidden>
           <summary role="status">Away-time report</summary>
@@ -43,6 +51,7 @@
         </details>
       </div>
       <div id="gate-actions" aria-label="Campaign gate"></div>
+      <p id="gate-version">v0.1.0 · Offline Local Campaign</p>
     </div>
     <div id="dock" aria-label="Primary actions"></div>
     <aside id="panel">
@@ -79,6 +88,14 @@
       </header>
       <p id="grimoire-status" class="grimoire-status"></p>
       <div id="grimoire-spells" role="group" aria-label="Battle spells"></div>
+    </dialog>
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+      <h1 id="confirm-title">Confirm action</h1>
+      <p id="confirm-body"></p>
+      <form method="dialog">
+        <button type="submit" id="confirm-cancel" value="cancel" autofocus>Cancel</button>
+        <button type="submit" id="confirm-accept" value="confirm">Confirm</button>
+      </form>
     </dialog>
   </section>
   <footer>

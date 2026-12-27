@@ -10,7 +10,19 @@ const fresh=()=>newCampaign(contract,data,1000), build=(s,id,plotId,building,now
 class Memory { values=new Map(); failAt=null; getItem(k){return this.values.get(k)??null;} setItem(k,v){if(k===this.failAt)throw new Error('Quota exceeded');this.values.set(k,v);}removeItem(k){this.values.delete(k);} }
 test('frozen adoption: eight-age extensions and all twenty baseline tables',()=>{
   const oracle=JSON.parse(fs.readFileSync(new URL('../docs/plan/GAME-DATA-REFERENCE.json',import.meta.url),'utf8'));
-  for(const[k,v]of Object.entries(oracle.originalTables)){const extension=oracle.productExtensions[k+'_ALL'];assert.deepEqual(data[k],extension?.value??v.value,k);}
+  const rangedRescale={ROLES:{ranged:{oracle:6,rescaled:18}},CREATURES:{bandit:{oracle:5,rescaled:14},drone:{oracle:8,rescaled:18}}};
+  for(const[k,v]of Object.entries(oracle.originalTables)){
+    const extension=oracle.productExtensions[k+'_ALL'];
+    const expected=structuredClone(extension?.value??v.value);
+    if(rangedRescale[k]){
+      for(const[unit,rng]of Object.entries(rangedRescale[k])){
+        assert.equal(expected[unit].rng,rng.oracle,`${k}.${unit}.rng oracle`);
+        assert.equal(data[k][unit].rng,rng.rescaled,`${k}.${unit}.rng 18x12 rescale`);
+        expected[unit].rng=rng.rescaled;
+      }
+    }
+    assert.deepEqual(data[k],expected,k);
+  }
   assert.equal(data.AGES.length,8);assert.equal(Object.keys(data.CLASSES).length,8);
 });
 test('sparse18sites, real stored starting ownership, zero built production',()=>{const s=fresh();assert.equal(s.plots.length,18);assert.equal(s.plots.filter(p=>p.level===0).length,17);assert.equal(s.walls.level,0);assert.deepEqual(s.resources,{food:250,wood:250,stone:160,gold:150});assert.equal(s.army[0].count,12);assert.deepEqual(rates(s),{food:0,wood:0,stone:0,gold:0});});

@@ -197,35 +197,89 @@ export class IndexedDBStorageAdapter {
     }
 
     return new Promise((resolve, reject) => {
-      const tx = this.writeTransaction([STORE_HEAD, STORE_CAMPAIGNS, STORE_META]);
+      let settled = false;
+      let txError = null;
+      const fail = error => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      let tx;
+      try {
+        tx = this.writeTransaction([STORE_HEAD, STORE_CAMPAIGNS, STORE_META]);
+      } catch (error) {
+        return fail(error);
+      }
       const headStore = tx.objectStore(STORE_HEAD);
       const campStore = tx.objectStore(STORE_CAMPAIGNS);
+      const metaStore = tx.objectStore(STORE_META);
+      const abortWith = error => {
+        if (!txError) txError = error;
+        try { tx.abort(); } catch { /* The abort/error handler rejects with txError. */ }
+      };
+      const watchRequest = request => {
+        if (!request) return request;
+        request.onerror = event => {
+          if (!txError) txError = request.error || event?.target?.error || new Error('IndexedDB request failed');
+        };
+        return request;
+      };
 
-      const headReq = headStore.get('live');
+      const headReq = watchRequest(headStore.get('live'));
       let written = null;
+      let casMismatch = false;
       let candidateError = null;
       headReq.onsuccess = () => {
-        const currentHead = headReq.result;
-        if (!casAllows(currentHead, expectedHead)) {
-          try { tx.abort(); } catch { /* The abort handler rejects. */ }
-          return;
+        try {
+          const currentHead = headReq.result;
+          if (!casAllows(currentHead, expectedHead)) {
+            casMismatch = true;
+            abortWith(new Error('CAS head mismatch: expected revision ' + expectedHead?.revision + (currentHead ? ' but found ' + currentHead.revision : '')));
+            return;
+          }
+          try { assertCandidate(currentHead, candidateState); }
+          catch (error) {
+            candidateError = error;
+            abortWith(error);
+            return;
+          }
+          const liveReq = watchRequest(campStore.get('live'));
+          liveReq.onsuccess = () => {
+            try {
+              preservePrevious(campStore, liveReq.result, data, currentHead);
+              const newHead = headFor(candidateState, encodedCandidate, currentHead?.epoch || 1);
+              written = newHead;
+              watchRequest(campStore.put(encodedCandidate, 'live'));
+              watchRequest(headStore.put(newHead, 'live'));
+              watchRequest(metaStore.put(view, 'live-view'));
+            } catch (error) {
+              abortWith(error);
+            }
+          };
+        } catch (error) {
+          abortWith(error);
         }
-        try { assertCandidate(currentHead, candidateState); }
-        catch (error) { candidateError = error; tx.abort(); return; }
-        const liveReq = campStore.get('live');
-        liveReq.onsuccess = () => {
-          preservePrevious(campStore, liveReq.result, data, currentHead);
-          const newHead = headFor(candidateState, encodedCandidate, currentHead?.epoch || 1);
-          written = newHead;
-          campStore.put(encodedCandidate, 'live');
-          headStore.put(newHead, 'live');
-          tx.objectStore(STORE_META).put(view, 'live-view');
-          this.epoch = newHead.epoch;
-        };
       };
-      tx.oncomplete = () => { this.verifyCommit(written, data).then(resolve, reject); };
-      tx.onabort = tx.onerror = () => reject(new Error('commit transaction aborted: ' + tx.error));
-      tx.onabort = () => reject(candidateError || new Error('CAS head mismatch: expected revision ' + expectedHead?.revision));
+      tx.oncomplete = () => {
+        if (settled) return;
+        if (written) this.epoch = written.epoch;
+        this.verifyCommit(written, data).then(
+          head => { if (!settled) { settled = true; resolve(head); } },
+          fail
+        );
+      };
+      tx.onerror = () => {
+        if (!txError) txError = tx.error || new Error('commit transaction failed');
+      };
+      tx.onabort = () => {
+        if (candidateError) return fail(candidateError);
+        if (casMismatch) return fail(txError || new Error('CAS head mismatch: expected revision ' + expectedHead?.revision));
+        const cause = txError || tx.error;
+        if (cause instanceof Error || (cause && typeof cause === 'object' && 'name' in cause)) {
+          return fail(cause);
+        }
+        fail(new Error('commit transaction aborted: ' + (cause ?? 'unknown error')));
+      };
     });
   }
 
@@ -252,30 +306,79 @@ export class IndexedDBStorageAdapter {
     }
 
     return new Promise((resolve, reject) => {
-      const tx = this.writeTransaction([STORE_HEAD, STORE_CAMPAIGNS, STORE_META]);
+      let settled = false;
+      let txError = null;
+      const fail = error => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      let tx;
+      try {
+        tx = this.writeTransaction([STORE_HEAD, STORE_CAMPAIGNS, STORE_META]);
+      } catch (error) {
+        return fail(error);
+      }
       const headStore = tx.objectStore(STORE_HEAD);
       const campStore = tx.objectStore(STORE_CAMPAIGNS);
-      let written = null;
-      const headReq = headStore.get('live');
-      headReq.onsuccess = () => {
-        const currentHead = headReq.result;
-        if (!casAllows(currentHead, expectedHead)) {
-          try { tx.abort(); } catch { /* The abort handler rejects. */ }
-          return;
-        }
-        const liveReq = campStore.get('live');
-        liveReq.onsuccess = () => {
-          preservePrevious(campStore, liveReq.result, data, currentHead);
-          written = headFor(candidateState, encodedCandidate, (currentHead?.epoch || 0) + 1);
-          campStore.put(encodedCandidate, 'live');
-          headStore.put(written, 'live');
-          tx.objectStore(STORE_META).put(view, 'live-view');
-          this.epoch = written.epoch;
-        };
+      const metaStore = tx.objectStore(STORE_META);
+      const abortWith = error => {
+        if (!txError) txError = error;
+        try { tx.abort(); } catch { /* The abort handler rejects with txError. */ }
       };
-      tx.oncomplete = () => { this.verifyCommit(written, data).then(resolve, reject); };
-      tx.onabort = tx.onerror = () => reject(new Error('replace transaction aborted: ' + tx.error));
-      tx.onabort = () => reject(new Error('CAS head mismatch: expected revision ' + expectedHead?.revision));
+      const watchRequest = request => {
+        if (!request) return request;
+        request.onerror = event => {
+          if (!txError) txError = request.error || event?.target?.error || new Error('IndexedDB request failed');
+        };
+        return request;
+      };
+      let written = null;
+      let casMismatch = false;
+      const headReq = watchRequest(headStore.get('live'));
+      headReq.onsuccess = () => {
+        try {
+          const currentHead = headReq.result;
+          if (!casAllows(currentHead, expectedHead)) {
+            casMismatch = true;
+            abortWith(new Error('CAS head mismatch: expected revision ' + expectedHead?.revision + (currentHead ? ' but found ' + currentHead.revision : '')));
+            return;
+          }
+          const liveReq = watchRequest(campStore.get('live'));
+          liveReq.onsuccess = () => {
+            try {
+              preservePrevious(campStore, liveReq.result, data, currentHead);
+              written = headFor(candidateState, encodedCandidate, (currentHead?.epoch || 0) + 1);
+              watchRequest(campStore.put(encodedCandidate, 'live'));
+              watchRequest(headStore.put(written, 'live'));
+              watchRequest(metaStore.put(view, 'live-view'));
+            } catch (error) {
+              abortWith(error);
+            }
+          };
+        } catch (error) {
+          abortWith(error);
+        }
+      };
+      tx.oncomplete = () => {
+        if (settled) return;
+        if (written) this.epoch = written.epoch;
+        this.verifyCommit(written, data).then(
+          head => { if (!settled) { settled = true; resolve(head); } },
+          fail
+        );
+      };
+      tx.onerror = () => {
+        if (!txError) txError = tx.error || new Error('replace transaction failed');
+      };
+      tx.onabort = () => {
+        if (casMismatch) return fail(txError || new Error('CAS head mismatch: expected revision ' + expectedHead?.revision));
+        const cause = txError || tx.error;
+        if (cause instanceof Error || (cause && typeof cause === 'object' && 'name' in cause)) {
+          return fail(cause);
+        }
+        fail(new Error('replace transaction aborted: ' + (cause ?? 'unknown error')));
+      };
     });
   }
 
@@ -307,17 +410,39 @@ export class IndexedDBStorageAdapter {
       return true;
     }
     return new Promise((resolve, reject) => {
-      const tx = this.writeTransaction([STORE_SLOTS]);
-      tx.objectStore(STORE_SLOTS).put(encodedCandidate, `slot-${index}`);
+      let settled = false;
+      let txError = null;
+      const fail = error => { if (!settled) { settled = true; reject(error); } };
+      let tx;
+      try {
+        tx = this.writeTransaction([STORE_SLOTS]);
+      } catch (error) {
+        return fail(error);
+      }
+      try {
+        const req = tx.objectStore(STORE_SLOTS).put(encodedCandidate, `slot-${index}`);
+        if (req) req.onerror = event => { if (!txError) txError = req.error || event?.target?.error || new Error('storeSlot request failed'); };
+      } catch (error) {
+        txError = error;
+        try { tx.abort(); } catch { /* Abort handler rejects. */ }
+        return fail(error);
+      }
       tx.oncomplete = () => {
+        if (settled) return;
         try {
           const verify = this.db.transaction([STORE_SLOTS], 'readonly');
           const req = verify.objectStore(STORE_SLOTS).get(`slot-${index}`);
-          verify.oncomplete = () => req.result === encodedCandidate ? resolve(true) : reject(new Error('Slot readback changed before acknowledgement'));
-          verify.onabort = verify.onerror = () => reject(verify.error || new Error('Slot acknowledgement uncertain'));
-        } catch (error) { reject(error); }
+          verify.oncomplete = () => {
+            if (settled) return;
+            settled = true;
+            if (req.result === encodedCandidate) resolve(true);
+            else reject(new Error('Slot readback changed before acknowledgement'));
+          };
+          verify.onabort = verify.onerror = () => fail(verify.error || new Error('Slot acknowledgement uncertain'));
+        } catch (error) { fail(error); }
       };
-      tx.onabort = tx.onerror = () => reject(new Error('storeSlot failed: ' + tx.error));
+      tx.onerror = () => { if (!txError) txError = tx.error || new Error('storeSlot transaction failed'); };
+      tx.onabort = () => fail(txError || tx.error || new Error('storeSlot failed'));
     });
   }
 
@@ -415,45 +540,70 @@ export class IndexedDBStorageAdapter {
     }
 
     return new Promise((resolve, reject) => {
-      const tx = this.writeTransaction([STORE_HEAD, STORE_CAMPAIGNS, STORE_SLOTS, STORE_META]);
+      let settled = false;
+      let txError = null;
+      const fail = error => { if (!settled) { settled = true; reject(error); } };
+      let tx;
+      try {
+        tx = this.writeTransaction([STORE_HEAD, STORE_CAMPAIGNS, STORE_SLOTS, STORE_META]);
+      } catch (error) {
+        return fail(error);
+      }
+      const abortWith = error => {
+        if (!txError) txError = error;
+        try { tx.abort(); } catch { /* Abort handler rejects. */ }
+      };
+      const watchRequest = request => {
+        if (!request) return request;
+        request.onerror = event => { if (!txError) txError = request.error || event?.target?.error || new Error('Migration request failed'); };
+        return request;
+      };
       const campStore = tx.objectStore(STORE_CAMPAIGNS);
       const slotStore = tx.objectStore(STORE_SLOTS);
       const metaStore = tx.objectStore(STORE_META);
       const headStore = tx.objectStore(STORE_HEAD);
-      const headReq = headStore.get('live');
+      const headReq = watchRequest(headStore.get('live'));
       headReq.onsuccess = () => {
-        const currentHead = headReq.result;
-        // Any existing authoritative head wins, including a lower-revision
-        // replacement from another campaign. Revision is not a global clock.
-        const keepLive = Boolean(currentHead);
-        if (live && !keepLive) {
-          try {
-            const state = decode(live, data);
-            campStore.put(live, 'live');
-            headStore.put(headFor(state, live, Math.max(1, (currentHead?.epoch || 0) + 1), { migratedFromLocalStorage: true }), 'live');
-          } catch {
-            campStore.put(live, 'damaged');
+        try {
+          const currentHead = headReq.result;
+          // Any existing authoritative head wins, including a lower-revision
+          // replacement from another campaign. Revision is not a global clock.
+          const keepLive = Boolean(currentHead);
+          if (live && !keepLive) {
+            try {
+              const state = decode(live, data);
+              watchRequest(campStore.put(live, 'live'));
+              watchRequest(headStore.put(headFor(state, live, Math.max(1, (currentHead?.epoch || 0) + 1), { migratedFromLocalStorage: true }), 'live'));
+            } catch {
+              watchRequest(campStore.put(live, 'damaged'));
+            }
           }
+          for (const [key, raw] of Object.entries({ live, backup, staged, damaged, slot1, slot2, slot3 })) {
+            if (raw != null) watchRequest(campStore.put(raw, `legacy:${sourceHash}:${key}`));
+          }
+          const putAbsent = (store, key, raw) => {
+            if (raw == null) return;
+            const request = watchRequest(store.get(key));
+            request.onsuccess = () => {
+              try { if (request.result == null) watchRequest(store.put(raw, key)); }
+              catch (error) { abortWith(error); }
+            };
+          };
+          putAbsent(campStore, 'backup', backup);
+          putAbsent(campStore, 'staged', staged);
+          putAbsent(campStore, 'damaged', damaged);
+          putAbsent(slotStore, 'slot-1', slot1);
+          putAbsent(slotStore, 'slot-2', slot2);
+          putAbsent(slotStore, 'slot-3', slot3);
+          if (view && !keepLive) { watchRequest(metaStore.put(view, 'view')); watchRequest(metaStore.put(view, 'live-view')); }
+          watchRequest(metaStore.put(marker, 'migration-marker'));
+        } catch (error) {
+          abortWith(error);
         }
-        for (const [key, raw] of Object.entries({ live, backup, staged, damaged, slot1, slot2, slot3 })) {
-          if (raw != null) campStore.put(raw, `legacy:${sourceHash}:${key}`);
-        }
-        const putAbsent = (store, key, raw) => {
-          if (raw == null) return;
-          const request = store.get(key);
-          request.onsuccess = () => { if (request.result == null) store.put(raw, key); };
-        };
-        putAbsent(campStore, 'backup', backup);
-        putAbsent(campStore, 'staged', staged);
-        putAbsent(campStore, 'damaged', damaged);
-        putAbsent(slotStore, 'slot-1', slot1);
-        putAbsent(slotStore, 'slot-2', slot2);
-        putAbsent(slotStore, 'slot-3', slot3);
-        if (view && !keepLive) { metaStore.put(view, 'view'); metaStore.put(view, 'live-view'); }
-        metaStore.put(marker, 'migration-marker');
       };
-      tx.oncomplete = () => resolve({ migrated: true, inventory });
-      tx.onabort = tx.onerror = () => reject(new Error('Migration transaction failed: ' + tx.error));
+      tx.oncomplete = () => { if (!settled) { settled = true; resolve({ migrated: true, inventory }); } };
+      tx.onerror = () => { if (!txError) txError = tx.error || new Error('Migration transaction failed'); };
+      tx.onabort = () => fail(txError || tx.error || new Error('Migration transaction failed'));
     });
   }
 

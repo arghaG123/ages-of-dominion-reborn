@@ -21,6 +21,7 @@ const TUTORIAL_ANCHORS = ['lumber', 'farm', 'quarry', 'barracks', 'muster-recrui
 
 export function tutorialCueText(step, { view, onRoad, pendingEncounter, skipped = false, buildPickerOpen = false, buildSiteSelected = false } = {}) {
   if (skipped || !Number.isInteger(step) || step < 0 || step >= TUTORIAL_CUES.length) return '';
+  if (step === 7 && view === 'tactical') return '';
   if (step === 6 && view === 'adventure' && onRoad && !pendingEncounter) return 'Explore nearby roads to find a guard.';
   if (step <= 3 && view === 'kingdom' && !buildPickerOpen) {
     return buildSiteSelected ? 'Choose a building.' : 'Select the highlighted empty site.';
@@ -163,14 +164,15 @@ export function shouldShowResumeNote(note, view, state) {
 
 export function labelPositions(rows, width, height, measure) {
   const placed = [];
-  const safeTop = 60;
+  const defaultSafeTop = 60;
   const safeBottom = height - 76;
   for (const row of [...rows].sort((first, second) => (second.priority || 0) - (first.priority || 0))) {
     const size = measure(row);
+    const safeTop = Number.isFinite(row.safeTop) ? row.safeTop : defaultSafeTop;
     const rowSafeBottom = Number.isFinite(row.safeBottom) ? Math.min(safeBottom, row.safeBottom) : safeBottom;
-    const left = Math.max(8, Math.min(width - size.width - 8, row.x - size.width / 2));
+    const baseLeft = Math.max(8, Math.min(width - size.width - 8, row.x - size.width / 2));
     if (row.x < 0 || row.x > width || row.y < 0 || row.y > height) {
-      placed.push({ ...row, left, top: Math.max(safeTop, Math.min(rowSafeBottom - size.height, row.y)), ...size, visible: false });
+      placed.push({ ...row, left: baseLeft, top: Math.max(safeTop, Math.min(rowSafeBottom - size.height, row.y)), ...size, visible: false });
       continue;
     }
     const below = row.y + 8;
@@ -178,25 +180,42 @@ export function labelPositions(rows, width, height, measure) {
     const preferred = row.placement === 'below' ? below : above;
     const opposite = row.placement === 'below' ? above : below;
     const avoidRects = Array.isArray(row.avoidRects) ? row.avoidRects : [];
-    const positions = [preferred,
-      ...avoidRects.filter(box => left < box.right + 4 && left + size.width + 4 > box.left)
-        .flatMap(box => [box.top - size.height - 5, box.bottom + 5]),
-      ...placed.filter(box => left < box.left + box.width + 4 && left + size.width + 4 > box.left)
-        .flatMap(box => [box.top - size.height - 5, box.top + box.height + 5])];
-    const onPreferredSide = top => row.placement === 'below' ? top >= below : top + size.height <= above;
-    const onOppositeSide = top => row.placement === 'below' ? top <= above : top >= below;
     const fits = top => top >= safeTop && top + size.height <= rowSafeBottom;
-    const collides = top => placed.some(box => left < box.left + box.width + 4 && left + size.width + 4 > box.left
-      && top < box.top + box.height + 4 && top + size.height + 4 > box.top)
-      || avoidRects.some(box => left < box.right + 4 && left + size.width + 4 > box.left - 4
-        && top < box.bottom + 4 && top + size.height + 4 > box.top - 4);
-    const nearest = candidates => candidates
-      .filter(top => fits(top) && !collides(top))
-      .sort((first, second) => Math.abs(first - preferred) - Math.abs(second - preferred))[0];
-    const top = nearest(positions.filter(onPreferredSide))
-      ?? nearest([opposite, ...positions].filter(onOppositeSide));
+    const findAtLeft = (candidateLeft) => {
+      const positions = [preferred,
+        ...avoidRects.filter(box => candidateLeft < box.right + 4 && candidateLeft + size.width + 4 > box.left)
+          .flatMap(box => [box.top - size.height - 5, box.bottom + 5]),
+        ...placed.filter(box => candidateLeft < box.left + box.width + 4 && candidateLeft + size.width + 4 > box.left)
+          .flatMap(box => [box.top - size.height - 5, box.top + box.height + 5])];
+      const onPreferredSide = top => row.placement === 'below' ? top >= below : top + size.height <= above;
+      const onOppositeSide = top => row.placement === 'below' ? top <= above : top >= below;
+      const collides = top => placed.some(box => candidateLeft < box.left + box.width + 4 && candidateLeft + size.width + 4 > box.left
+        && top < box.top + box.height + 4 && top + size.height + 4 > box.top)
+        || avoidRects.some(box => candidateLeft < box.right + 4 && candidateLeft + size.width + 4 > box.left - 4
+          && top < box.bottom + 4 && top + size.height + 4 > box.top - 4);
+      const nearest = candidates => candidates
+        .filter(top => fits(top) && !collides(top))
+        .sort((first, second) => Math.abs(first - preferred) - Math.abs(second - preferred))[0];
+      const top = nearest(positions.filter(onPreferredSide))
+        ?? nearest([opposite, ...positions].filter(onOppositeSide));
+      return top == null ? null : { left: candidateLeft, top };
+    };
+    let resolved = findAtLeft(baseLeft);
+    if (!resolved) {
+      const maxLeft = Math.max(8, width - size.width - 8);
+      for (const offset of [-18, 18, -36, 36, -56, 56, -78, 78]) {
+        const candidateLeft = Math.max(8, Math.min(maxLeft, baseLeft + offset));
+        if (candidateLeft === baseLeft) continue;
+        resolved = findAtLeft(candidateLeft);
+        if (resolved) break;
+      }
+    }
+    if (!resolved && row.allowHideOnOverlap) {
+      placed.push({ ...row, left: baseLeft, top: Math.max(safeTop, Math.min(rowSafeBottom - size.height, preferred)), ...size, visible: false });
+      continue;
+    }
     const fallback = Math.max(safeTop, Math.min(rowSafeBottom - size.height, preferred));
-    placed.push({ ...row, left, top: top ?? fallback, ...size, visible: true });
+    placed.push({ ...row, left: resolved?.left ?? baseLeft, top: resolved?.top ?? fallback, ...size, visible: true });
   }
   return placed;
 }
@@ -206,15 +225,20 @@ export function heroSkillStateCopy(level, offered) {
   return level > 0 ? 'Learned rank ' + level + ' of 3.' : 'No active offer.';
 }
 
-export function defenseSummary(session) {
+export function defenseSummary(session, { autoPaused = false } = {}) {
   if (!session) return { title: 'Prepare your defense', wave: '', core: '' };
-  const title = session.pendingSettlement ? (session.winner === 'p' ? 'Victory' : 'Defeat')
-    : session.paused ? (session.time === 0 ? 'Prepare your defense' : 'Paused') : 'Hold the gate';
+  const placing = session.status === 'PREP' || session.phase === 'place';
+  const title = session.pendingSettlement ? (session.winner === 'p' ? 'Victory' : session.winner === 'retreat' ? 'Retreated' : 'Defeat')
+    : placing ? 'Prepare your defense'
+    : session.paused ? (session.time === 0 ? 'Prepare your defense' : 'Paused')
+    : autoPaused ? 'Auto-paused' : 'Hold the gate';
   const cleared = Number.isSafeInteger(session.clearedWaves) && session.clearedWaves >= 0 ? session.clearedWaves : 0;
   const active = session.status === 'ACTIVE' && !session.pendingSettlement;
   const wave = session.practice === 'endless'
     ? active ? `Wave ${cleared + 1} · ${cleared} cleared` : `${cleared} waves cleared`
-    : defenseWaveLabel(session);
+    : placing && Number.isSafeInteger(session.waves) && session.waves > 0
+      ? `Wave ${Math.min(session.waves, cleared + 1)} of ${session.waves} · Place forces`
+      : defenseWaveLabel(session);
   return {
     title,
     wave,

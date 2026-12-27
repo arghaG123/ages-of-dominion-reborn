@@ -216,6 +216,8 @@ test('F14.5: Capturing stronghold settlement unlocks defense and updates capture
 
   state = act(state, 'START_ADVENTURE_DEFENSE', { siteId: 'town' });
   assert.equal(state.defense.adventureOrigin.worldId, 'underworld');
+  assert.equal(state.defense.status, 'PREP');
+  state = act(state, 'BEGIN_DEFENSE_WAVE', {});
   assert.equal(state.defense.status, 'ACTIVE');
 });
 

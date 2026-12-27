@@ -567,7 +567,7 @@ test('recorded lake and chasm crossings are blocked while the painted deck and r
   const tundraMap = adventureMap(tundraGeometry);
   for (const guard of [...tundraMap.guards]) tundraMap.guards.delete(guard);
   const tundraHero = tundraGeometry.anchors.hero.map(Math.floor);
-  assert.deepEqual(tundraHero, [7, 5]);
+  assert.deepEqual(tundraHero, [6, 5]);
   assert.throws(() => routeTo(tundraMap, tundraHero, [13, 3]), /Blocked terrain/);
   const ruin = tundraGeometry.sites.find(site => site.id === 'ruin');
   const shore = routeTo(tundraMap, tundraHero, ruin.approach);

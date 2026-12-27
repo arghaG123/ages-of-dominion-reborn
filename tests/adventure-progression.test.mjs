@@ -216,9 +216,13 @@ test('A07 & A08: defeat in tactical combat clears pending encounter and retreats
   [state.adventure.x, state.adventure.y] = origin;
   state = command(state, { id: 'approach-defeat-guard', type: 'MOVE', payload: { path: [cell] } }, 1000, data);
 
-  // Begin encounter to get a fully valid battle object
+  // Begin encounter and complete F04 deployment to get a valid active battle object
   state = command(state, { id: 'begin-battle', type: 'BEGIN_ENCOUNTER', payload: {} }, 1000, data);
   assert.ok(state.battle, 'battle created');
+  assert.equal(state.battle.status, 'PENDING', 'F04: encounter enters PENDING deployment phase');
+  state = command(state, { id: 'auto-deploy-battle', type: 'AUTO_DEPLOY_BATTLE', payload: {} }, 1000, data);
+  state = command(state, { id: 'start-deployed-battle', type: 'START_DEPLOYED_BATTLE', payload: {} }, 1000, data);
+  assert.equal(state.battle.status, 'ACTIVE', 'battle transitions to ACTIVE after START_DEPLOYED_BATTLE');
 
   // Simulate battle where player was defeated (all player stacks dead)
   for (const s of state.battle.stacks) {
@@ -471,9 +475,12 @@ test('A07 & A08: Tactical retreat retreats hero to origin, preserves unresolved 
   assert.ok(state.adventure.pendingEncounter, 'pending encounter triggered');
   assert.equal(state.adventure.pendingEncounter.status, 'UNRESOLVED');
 
-  // Begin encounter
+  // Begin encounter and complete F04 deployment before tactical retreat
   state = command(state, { id: 'begin-enc', type: 'BEGIN_ENCOUNTER', payload: {} }, 1000, data);
   assert.ok(state.battle, 'tactical battle created');
+  assert.equal(state.battle.status, 'PENDING', 'F04: encounter enters PENDING deployment phase');
+  state = command(state, { id: 'auto-deploy-retreat', type: 'AUTO_DEPLOY_BATTLE', payload: {} }, 1000, data);
+  state = command(state, { id: 'start-deployed-retreat', type: 'START_DEPLOYED_BATTLE', payload: {} }, 1000, data);
 
   // Retreat with confirm
   state = command(state, { id: 'retreat-action', type: 'BATTLE', payload: { action: 'retreat', confirm: true } }, 1000, data);

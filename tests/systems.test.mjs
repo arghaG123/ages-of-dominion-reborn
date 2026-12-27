@@ -22,13 +22,15 @@ test('age gate, market and retrofit refuse before payment', () => {
   assert.equal(gateHp(s), 400);
 });
 
+// R01/F05 update: recruitCost now charges the 5-unit pack price once (45 food, 10 gold for Stone melee) and matches rank-0 stacks.
 test('completed barracks reinforces the current-age stack once', () => {
   let s = act(fresh(), 'b', 'BUILD', { plotId: 'P01', building: 'barracks' });
   s = finishBuild(s);
   const next = act(s, 'recr', 'RECRUIT', { role: 'melee' }, s.clock);
   assert.equal(next.army[0].count, 17);
-  assert.equal(next.resources.food, 25);
-  assert.equal(next.resources.gold, 100);
+  assert.equal(next.army[0].rank, 0);
+  assert.equal(next.resources.food, 205);
+  assert.equal(next.resources.gold, 140);
   assert.deepEqual(act(next, 'recr', 'RECRUIT', { role: 'melee' }, next.clock), next);
   assert.throws(() => act(next, 'recr', 'RECRUIT', { role: 'heavy' }, next.clock), /conflict/);
   assert.equal(next.army.length, 2);
@@ -101,10 +103,10 @@ test('journey blocks terrain, spends one movement step once, and rest refills ma
   assert.equal(s.adventure.moves, open.adventure.moves);
   s.hero.mana = 1;
   s = act(s, 'step', 'MOVE', { path: [next] }, s.clock);
-  assert.equal(s.adventure.moves, 4);
+  assert.equal(s.adventure.moves, 7);
   assert.deepEqual([s.adventure.x, s.adventure.y], next);
   s = act(s, 'rest', 'REST', {}, s.clock);
-  assert.equal(s.adventure.moves, 3);
+  assert.equal(s.adventure.moves, 6);
   assert.equal(s.hero.mana, 10);
   assert.equal(s.army[0].count, 12);
   assert.equal(s.resources.food, 250);

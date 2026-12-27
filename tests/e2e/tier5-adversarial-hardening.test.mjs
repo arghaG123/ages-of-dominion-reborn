@@ -140,7 +140,7 @@ async function withSeededPage({ viewport = { width: 1376, height: 768 }, rawSave
   });
   try {
     await page.goto(`${baseUrl}${urlPath}`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => Boolean(window.rebornSnapshot?.()), { timeout: 10000 });
+    await page.waitForFunction(() => Boolean(window.rebornSnapshot?.()), undefined, { timeout: 10000 });
     const resumedAway = await page.evaluate(expectedView => {
       const app = document.querySelector('#app');
       const report = document.querySelector('#gate-report');
@@ -249,6 +249,10 @@ function buildMidEncounterV4State({
   }
 
   state = command(state, { id: 't5-begin', type: 'BEGIN_ENCOUNTER', payload: {} }, state.clock, data);
+  if (state.battle?.status === 'PENDING' && state.battle.deployment) {
+    state = command(state, { id: 't5-autodeploy', type: 'AUTO_DEPLOY_BATTLE', payload: {} }, state.clock, data);
+    state = command(state, { id: 't5-start-deployed', type: 'START_DEPLOYED_BATTLE', payload: {} }, state.clock, data);
+  }
   const b = state.battle;
   assert.equal(b.arena.cols, 18);
   assert.equal(b.arena.rows, 12);

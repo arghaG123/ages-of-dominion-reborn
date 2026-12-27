@@ -1,6 +1,7 @@
 // Kingdom ground and wall state. The painting already contains the wall.
 // Stretched run, corner and gate stamps are not the finished wall.
 import { wallPresentation } from './presentation.js';
+import { affordabilityDetail, formatWaitDuration, secondsUntilAffordable } from './kingdom-production.js';
 
 export const KINGDOM_AGES = ['stone', 'bronze', 'iron', 'medieval', 'gunpowder', 'industrial', 'modern', 'future'];
 
@@ -98,3 +99,17 @@ export function plotPresentation({ plot, job, measured, tutorialSiteId, selected
 export function kingdomWallTrace(geo) {
   return wallPresentation(geo);
 }
+
+/**
+ * Formats live wait-to-afford details for Kingdom inspector panels without mutating state.
+ * @param {object} state
+ * @param {Record<string, number>} costMap
+ * @param {(state: object) => Record<string, number>} rateFor
+ * @param {object} [options]
+ * @returns {ReturnType<typeof affordabilityDetail>}
+ */
+export function kingdomAffordabilitySummary(state, costMap, rateFor, options = {}) {
+  return affordabilityDetail(state, costMap, rateFor, options);
+}
+
+export { secondsUntilAffordable, formatWaitDuration };

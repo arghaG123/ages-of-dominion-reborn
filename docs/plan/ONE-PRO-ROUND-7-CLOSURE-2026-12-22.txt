@@ -1,0 +1,61 @@
+Ages of Dominion Reborn | Round 7 | Implementation assignment, 22 December 2026
+
+Work in C:\dev\ages-of-dominion-reborn. Read qa/independent-round6-20261222/index.html, its linked local evidence, qa/pro-repair-20261222-r6e/index.html and docs/plan/ONE-PRO-ROUND-6-REPAIRS-2026-12-21.txt. Complete the outstanding original December 14 assignment, the Round 3–6 corrections, J01–J18, F01–F11, R01–R06, U/G and visual obligations. Preserve M03 deferral. Implement, play, fix and rerun. Keep APK HELD for independent desktop review. No Git, builds, device, cleanup, paid or external actions. Preserve working fixes, all earlier evidence and save compatibility. Work in new collision-checked QA paths, copy and redirect all runners before execution, use disposable profiles and free loopback ports, unique SAVE_STRESS_QA_DIR and EARNED_SCOPE_OUT per test invocation. Do not write to the old project or any prior QA tree.
+
+1. Fix the import/clock failure first. See independent imports.mjs, imports.json and imports/C-after.png. A safe reproduction must remain valid when the original future timestamp has passed. Create a disposable valid save with a clock ahead of the test device, including an active job. Import from the game, attempt a real setting change, save, restart and Continue. The submitted B/C saves were 13.75/20.30 hours ahead at inspection. They loaded, then Settings > Skip tutorial failed with Invalid transaction/time and unchanged revision. A succeeded. Review src/client/main.js Date.now() dispatch, src/core/campaign.js command time checks, save adoption, load/Continue and offline production. Preserve the monotonic clock, once-only rewards, job deadlines, existing live head and backup. Never remove the guard, backdate originals or grant income twice. Support legitimate clock rollback with a coherent nondecreasing effective time and no unearned credit, or explicitly reject an unsupported future import before replacing a working save and explain recovery. Verify both sides of the boundary, a safe load, failed replacement, clock catch-up, reload, browser restart and resumed gameplay. Do not ship synthetic-time exports as ordinary evidence.
+
+2. Keep the Round 6e engine work. The verifier reproduced both exports and the 2,329 transaction summary byte for byte from A. Reclassify B/C as accelerated command evidence. Use a separate persistent live Mage campaign for the original A→B→C journey. No direct dispatch, edited resources, generated wounds, time advances or imported late-game saves in ordinary play. Automation through visible browser controls is permitted. Save real action logs, before/after data, exact exports, recordings and restart checkpoints. Resume the same real campaign rather than repeatedly starting over on unchanged code. Check the original J01–J18 details reproduced below and the complete Phase A–D instructions in the December 14 file.
+• Finish A in order, including gear, manual campaign Tactical, return to town, campaign Siege/Defense, objective and actual restart/Continue. Independently verify a separate imported copy. The previous A ended at bridge travel. The manual deployment leaf in B used AUTO_DEPLOY_BATTLE.
+• Finish B/C with earned equipment, skills, Resurrection, dwelling creature, manual selects, progression gates, real Bronze purchase of 100 stone, exact quotes/debits, cancellation, denial and sale. The supplied run traded wood only. Log failed/canceled and successful hostile capture, a revisit, 12 regions, 8 ages, all 6 quests, 8 milestones, 7 choices and the Future ending. The two accelerated exports show zero captures. Repeat save, restart and an actual post-ending action. Keep economic balance unchanged absent earned evidence.
+• Preserve the proven real bridge route. Verify interruption mid-motion, inverse picking and visible contact with the rendered bridge. Do not rely on unchanged coordinates while stationary. Test focus, long errors, portrait rotation, audio and gameplay across viewports.
+
+3. Complete Healer D in a single earned campaign. Keep incremental raw logs and before/after exports. Validate q6 using state.quests.q6.claimed === true after reload, never quests.claimed?.includes?.('q6') !== false, which accepts missing data. Record award and passive income separately and test duplicate rejection. First run should include ten leak-free clears, extension, unforced core loss and settlement. Repeat with genuine defense at a lower score. Round 6e queried deploy-tower: (zero matches) and marked defendedWithSingleTower true anyway. See extra.json and tower.mjs. Open inspect:defense, select defense-pad:D1 and place-tower:<actual reserve ID>. Require the intended placed=true tower and site before starting, then record attacks/XP, actual core 0, outcome, losses, settled best and reload. A separate independent Healer proved a D1 arrow tower can earn XP and still clear zero waves. Preserve best across that genuine result. Exercise all five War entries and both Skirmish choices, a separate retreat, real Challenge file and code export/import, invalid cases, label invariance, identical replay, and slot 3 after browser restart. Keep fixtures separate.
+
+4. Fix evidence validation at the producer and evaluator. Start with independent audit.mjs in a fresh copy. The old zero and duplicate controls now fail correctly. The following still receive 18/18 with zero issues. Require tests that reject each.
+• Every row links to the same unrelated layouts-240.json with its correct digest.
+• Mandatory evidence digests are absent.
+• The Future conclusion has expected=false and observed=false.
+• Resurrection claims 9,999 bodies against proof of six.
+Require a typed evidence contract per leaf tied to the recorded run, source snapshot, campaign, revision, action, entity IDs, raw pre/post observations and verified file digest. Enforce authoritative target truth, numbers and caps. Derive counts and objective values from receipts. Match actual exports and ordered transaction contents for J18. Keep retries and partial failures identifiable. Record the execution environment accurately. Engine-only checks in run-desktop-matrix-r6.mjs and run-ui-tactical-probes-r6.mjs cannot count as live UI interactions. Remove aggregation-time seed IDs/revision 1 in build-report-r6.mjs. Verify no drift and publish actual command logs. Keep original IDs and every original subcase in the pass gate, including visual and lifecycle work.
+
+5. Reuse independent methods only in a new output tree. compact.mjs produced 504 actual taps, 20 Walls taps and 4 Enter actions. tables.mjs compared 20 tables directly. The submitted desktop matrix only counted valid coordinates, wall samples with wallPlotFound=false and nonempty tables. Recheck true cold/warm screens and balance. slots-restart.mjs actually closed and relaunched a disposable Chrome profile. hidden-matrix.mjs observed real Chrome visible→hidden→visible transitions with no game clock or core movement during hidden samples in Siege, Defense practice, Endless, Garrison and Ambush at 1× and 2×. Keep the real hidden checks, add remaining outcomes, offsets, reduced motion, reload and recovery combinations, then recheck after changes. Use only isolated loopback QA profiles. Preserve the 243g Treasure fix, teacher location checks, compact controls, keyboard focus and live tooltip. Check malformed Treasure variants separately. A prepared Stone save accepted Future gear and quality 0/3 outside normal Treasure rolls, and conflicting active and archived data. Reconcile these against legitimate save compatibility, reject impossible states before replacement or migrate known legacy data deterministically.
+
+6. Finish outstanding visual, motion, old-game comparison, stability, long-save and release evidence required by December 14 including 30 mock intentions, 16 comparisons, 10 perspectives, all actor/kit states, truthful scope and timing. Keep human 1-second recognition pending until actually observed. Provide one navigable report with immutable manifests, complete per-leaf evidence and handoff updates. Distinguish ordinary play, accelerated replay, browser fixtures, unit checks and human review. Do not certify the desktop build from green suite totals or fabricated substitutes.
+
+Original journey requirements from docs/plan/ONE-PRO-PLAYTEST-REPAIR-AND-VERIFICATION-2026-12-14.txt
+
+J01  Empty origin, no false Continue, real class selection, Hall 1 + 17 empty sites, Walls 0, empty sockets, arrow and slow towers, actual starting roster, tutorial target and reload.
+
+J02  Cancel/confirm a build, double input, ordinary completion and upgrade, precise payment, job and rate per plot, reload and offline boundary checks.
+
+J03  No-Barracks rejection, legal recruitment and targeted reinforcement, new-stack capacity, identity in Adventure and combat, disband cancellation and reload.
+
+J04  Hall and funds rejections, cancel, advance, actual age unlocks, workers, terrain, roster, default kit, retained gear and next-age reload.
+
+J05  Cancel a planned route with unchanged position, fog and movement. Confirm once. Record committed path, visible motion, bridge contact, inverse picking, resize interruption and reload.
+
+J06  Reach a site and reload its fixed offer, claim once, fight its real guard, inspect a pending result, return to the correct cell and reload without reward replay.
+
+J07  Manual selection by scene and accessible list, Move, Melee, Shoot, Defend, Wait, Cast, illegal and canceled commands, flyer, morale turn, persisted queue and mana.
+
+J08  Trap focus both directions during Retreat, reject background pointer and programmatic navigation, restore focus on Cancel, Escape and Back. Test confirmed retreat, real victory and defeat, legal Auto and repeated settlement after reload.
+
+J09  Show preparation, range, purchase and retrofit cancellation, illegal placement, no-fee deployment, both speeds and paused/running reload. Check the final-wave Hero Blast and settled result.
+
+J10  Finish each of the five War entries including both practice choices. Export and import the actual offline Challenge descriptor and code. Reject bad integrity, bad schema or scenario, out-of-range seed and invalid label without campaign mutation. Cancel safely. Replay the same descriptor and actions and compare outcome, survivors and digest. A label must not alter the fixed scenario.
+
+J11  Earn an Armory craft, preview, cancel, compare, equip, swap, unequip, verify the body and reload. Run the full six-slot, quality, age and artifact checks separately.
+
+J12  Earn and spend a real point and a skill offer independently. Reach Wisdom III and cast Resurrection on an actually wounded living formation. Record count, HP, mana, event and settled outcome.
+
+J13  Reload an earned dwelling offer, pay once, use the recruited creature in a real fight, trace survivor ID, rank and XP into Army and reload. Supplement with all eight species including the four flyers.
+
+J14  Rival, chapter locks, choices, actual effects, archive history, six quest claims, eight milestone payments, no duplicate rewards and Future conclusion using persisted flags.
+
+J15  Stone lock and natural Bronze unlock, preview/cancel, insufficient funds, a real buy and sale, exact net amounts, focus return and reload.
+
+J16  In private storage only, save three distinguishable campaigns or states to slots 1, 2 and 3 and load each. Test valid export/import, canceled replacement, unsupported schema, bad checksum, damaged-live recovery, interrupted migration, failed export/retry, quota and stale writer schedules. Check entity data and the correct Continue destination after relaunch.
+
+J17  Music/SFX, reduced motion, tutorial Skip/Review, modal keyboard and focus return, long errors, rotation to portrait with an accessible rotate prompt, then back to landscape with unchanged progress.
+
+J18  Complete the ordered, uninterrupted campaign identity chain in A. Retain route, item, hero, stack, casualty, resource and transaction evidence across export, shutdown, relaunch and Continue. Use the same campaign for B and C.

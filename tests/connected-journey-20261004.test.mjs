@@ -61,6 +61,9 @@ test('connected starter journey: build/recruit/adventure/defense/story/save with
   assert.ok(state.defense.queue.some(enemy => enemy.boss));
   state = act(state, 'deploy-hero', 'DEPLOY_DEFENSE', {}, state.clock);
   state = act(state, 'deploy-army', 'DEPLOY_ARMY', { stackId: state.army[0].id }, state.clock);
+  // R03 restoration: place towers and begin the wave before ticking DEFENSE.
+  state = act(state, 'auto-place', 'AUTO_PLACE_DEFENSE', {}, state.clock);
+  state = act(state, 'begin-wave', 'BEGIN_DEFENSE_WAVE', {}, state.clock);
   assert.equal(state.resources.gold, beforeSiegeGold);
   state = act(state, 'pause', 'DEFENSE', { dt: 1, paused: true }, state.clock);
   assert.equal(state.defense.time, 0);

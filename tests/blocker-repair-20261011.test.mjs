@@ -333,6 +333,9 @@ test('defense experience credits one lethal blow and the hero blast spends mana 
   state.hero.mana = 40;
   state = act(state, 'siege', 'START_SIEGE');
   state = act(state, 'deploy', 'DEPLOY_DEFENSE');
+  // R03 restoration: START_SIEGE starts in PREP placement; place towers/army and begin the wave before DEFENSE_CAST.
+  state = act(state, 'auto-place', 'AUTO_PLACE_DEFENSE');
+  state = act(state, 'begin-wave', 'BEGIN_DEFENSE_WAVE');
   const foe = state.defense.queue[0];
   foe.spawned = true;
   foe.progress = state.defense.heroAt;

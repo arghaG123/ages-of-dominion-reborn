@@ -529,8 +529,12 @@ test('M3-14: Live campaign BEGIN_ENCOUNTER generates 18x12 8v8 battlefields and 
   assert.deepEqual(decoded.battle.arena, state.battle.arena);
   assert.equal(validate(decoded, data), true);
 
+  // F04 restoration: complete deployment after reload roundtrip before auto-resolving battle
+  const deployed = command(decoded, { id: 'deploy-auto', type: 'AUTO_DEPLOY_BATTLE', payload: {} }, 1000, data);
+  const active = command(deployed, { id: 'deploy-start', type: 'START_DEPLOYED_BATTLE', payload: {} }, 1000, data);
+
   // Auto-resolve and settle
-  const resolved = command(decoded, { id: 'auto-fight', type: 'BATTLE', payload: { action: 'auto' } }, 1000, data);
+  const resolved = command(active, { id: 'auto-fight', type: 'BATTLE', payload: { action: 'auto' } }, 1000, data);
   assert.equal(resolved.battle.status, 'RESOLVED');
   const settled = command(resolved, { id: 'settle-fight', type: 'SETTLE_BATTLE', payload: {} }, 1000, data);
   assert.equal(settled.battle, null);

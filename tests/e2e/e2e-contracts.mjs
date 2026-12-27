@@ -309,7 +309,7 @@ export function exportTacticalContext(state, worldId, cell, enemyPack) {
     }
   }
 
-  const isStronghold = Boolean(geometry.sites.some(site => {
+  const isStronghold = !riverCrossing && Boolean(geometry.sites.some(site => {
     const [sx, sy, sw, sh] = site.rect;
     return (site.id === 'town' || site.id === 'castle') && (cx >= sx - 1 && cx <= sx + sw && cy >= sy - 1 && cy <= sy + sh);
   }));

@@ -132,6 +132,9 @@ test('retreat can recover along legal terrain without clearing or rerolling the 
   state = act(state, 'MOVE', { path: [guard] });
   const pack = structuredClone(state.adventure.pendingEncounter.pack);
   state = act(state, 'BEGIN_ENCOUNTER');
+  // F04 restoration: BEGIN_ENCOUNTER starts in PENDING deployment; deploy and start battle before tactical retreat.
+  state = act(state, 'AUTO_DEPLOY_BATTLE');
+  state = act(state, 'START_DEPLOYED_BATTLE');
   state = act(state, 'BATTLE', { action: 'retreat', confirm: true });
   state = act(state, 'SETTLE_BATTLE');
   assert.equal(state.adventure.pendingEncounter.retreated, true);

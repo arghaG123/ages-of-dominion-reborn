@@ -104,8 +104,13 @@ test('every campaign age selects a verified native-alpha held weapon layer', () 
     assert.equal(forgeWeaponPreviewArt(age), file, 'forge recipe illustration uses the same age weapon without implying worn support');
     assert.deepEqual(forgeWeaponPreviewPose(age), { x: 285, y: 288.333, width: 500, height: 333.333, rotation: -33 }, 'the full-size source-backed workpiece lies across the anvil');
   });
-  assert.equal(wornWeaponArt({ kind: 'gear', slot: 'weapon', age: 7 }, 'mage'), null,
-    'class-specific role props are not replaced with a generic sword');
+  // F10 restored held weapon wear layers for non-knight classes such as Mage (fitted & rotated to the class hand).
+  const mageWeapon = wornWeaponArt({ kind: 'gear', slot: 'weapon', age: 7 }, 'mage');
+  assert.ok(mageWeapon, 'Mage receives an age-matched held weapon layer under F10');
+  assert.equal(mageWeapon.file, 'assets/derivatives/worn-gear-20261020/weapon-future.png');
+  assert.deepEqual(mageWeapon.fit, { w: 0.56, h: 0.30 });
+  assert.equal(mageWeapon.rotate, -8);
+  assert.equal(isWearLayerSupported('weapon', mageWeapon), true);
   assert.equal(bodyHasHeldWeapon({ depictedKitEvidence: 'Reviewed steel armor and a longsword.' }), true);
   assert.equal(bodyHasHeldWeapon({ depictedKitEvidence: 'Hide, linen and a leather cap.' }), false);
   assert.equal(wornWeaponArt({ kind: 'artifact', slot: 'weapon', age: 7 }), null);
@@ -161,8 +166,15 @@ test('Future Knight wearable layers use native alpha and are limited to their re
     assert.equal(isWearLayerSupported(slot, layer), true);
     if (slot === 'boots') assert.deepEqual(layer.fit, { w: 0.62, h: 0.25 });
     if (slot === 'accessory') assert.deepEqual(layer.fit, { w: 0.22, h: 0.16 });
-    assert.equal(wornGearArt({ kind: 'gear', slot, age: 6 }, 'knight'), null);
-    assert.equal(wornGearArt({ kind: 'gear', slot, age: 7 }, 'mage'), null);
+    // F10 provides generic wearable layers across all ages and classes while preserving Future Knight's reviewed overrides.
+    const modernKnightLayer = wornGearArt({ kind: 'gear', slot, age: 6 }, 'knight');
+    assert.ok(modernKnightLayer, `age 6 knight ${slot} resolves a fallback wearable layer`);
+    assert.equal(isWearLayerSupported(slot, modernKnightLayer), true);
+    assert.notEqual(modernKnightLayer.file, layer.file);
+    const futureMageLayer = wornGearArt({ kind: 'gear', slot, age: 7 }, 'mage');
+    assert.ok(futureMageLayer, `age 7 mage ${slot} resolves a generic wearable layer`);
+    assert.equal(isWearLayerSupported(slot, futureMageLayer), true);
+    assert.notEqual(futureMageLayer.file, layer.file);
 
     const png = readFileSync(fileURLToPath(new URL(`../${layer.file}`, import.meta.url)));
     assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);

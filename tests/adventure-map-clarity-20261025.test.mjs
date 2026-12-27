@@ -260,7 +260,7 @@ test('presentation sizes, labels, shadows and reduced motion match the ladder', 
   const shrine = displayedCssHeight(DISPLAY_HEIGHT.shrine, 1280, 720);
   const exit = displayedCssHeight(DISPLAY_HEIGHT.exit, 1280, 720);
   const town = displayedCssHeight(DISPLAY_HEIGHT.town, 1280, 720);
-  assert.ok(hero >= 60 && hero <= 72);
+  assert.ok(hero >= 40 && hero <= 52);
   assert.ok(hero > cache && hero > enemy);
   assert.ok(heightInBand(cache, 'resource'));
   assert.ok(heightInBand(enemy, 'enemy'));
@@ -279,11 +279,11 @@ test('presentation sizes, labels, shadows and reduced motion match the ladder', 
   const mountedCss = paintedFigureExtent(mounted).height * coverScale;
   assert.ok(findDrawn(mounted, node => node.getAttribute?.('data-actor') === 'knight'), 'the mounted figure keeps its rider');
   assert.ok(paintedFigureExtent(mounted).height > MOUNT_BODY_HEIGHT * mountedScale, 'the rider extends past the horse body');
-  assert.ok(mountedCss >= 60 && mountedCss <= 72, `mounted hero is ${mountedCss}`);
+  assert.ok(mountedCss >= 40 && mountedCss <= 54, `mounted hero is ${mountedCss}`);
   beginActorFrame();
   const onFoot = drawActor(host, svgNode, 'knight', { x: 0, y: 0, scale: footScale, reduced: true, rigShadow: false });
   const onFootCss = paintedFigureExtent(onFoot).height * coverScale;
-  assert.ok(onFootCss >= 60 && onFootCss <= 72, `on-foot hero is ${onFootCss}`);
+  assert.ok(onFootCss >= 36 && onFootCss <= 50, `on-foot hero is ${onFootCss}`);
   const site = svgNode('g');
   paintAdventureSites(site, svgNode, {
     feet: [40, 80],

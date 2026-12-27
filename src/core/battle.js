@@ -8,8 +8,8 @@ import {
   generateBattlefieldArena,
   validateBattlefieldArena,
 } from './battlefield-generator.js';
-import { applyDamage, calcDamage, MORALE_COEFFICIENT, previewRetaliation, unitStats } from './mechanics.js';
-import { draw } from './rng.js';
+import { applyDamage, calcDamage, duelReward, LONG_RANGE_FULL_DISTANCE, makePack, MORALE_COEFFICIENT, previewRetaliation, unitStats } from './mechanics.js';
+import { draw, drawInt } from './rng.js';
 import { battleMorale, clampMorale, heroStats, spellEffect } from './rules.js';
 
 const geo = contract.geometry.tactical;
@@ -125,8 +125,9 @@ export function chebyshev(a, b) {
 
 export function effectiveSpeed(stack, context = null) {
   const bonus = (stack.hasteCounter > 0 ? 3 : 0) - (stack.slowCounter > 0 ? 3 : 0);
+  const heroSpdBon = stack.side === 'p' ? (context?.hero?.spdBon || 0) : 0;
   const envPenalty = Math.max(0, context?.arena?.modifiers?.moveMinus ?? context?.modifiers?.moveMinus ?? 0);
-  return Math.max(1, stack.spd + bonus - envPenalty);
+  return Math.max(1, stack.spd + bonus + heroSpdBon - envPenalty);
 }
 
 function stackById(battle, id) {
@@ -196,6 +197,40 @@ export function meleeApproaches(battle, attackerId, defenderId) {
   return legalMoves(battle, attackerId).filter(cell => chebyshev({ x: cell[0], y: cell[1] }, defender) === 1);
 }
 
+export const COMPACT_LONG_RANGE_FULL_DISTANCE = 4;
+
+const COMPACT_RANGED_MAP = {
+  'role:ranged': { rescaled: 18, compact: 6 },
+  'creature:bandit': { rescaled: 14, compact: 5 },
+  'creature:drone': { rescaled: 18, compact: 8 },
+};
+
+export function compactShootRange(unit, rawRng = unit?.rng) {
+  if (!(rawRng > 0)) return 0;
+  const spec = COMPACT_RANGED_MAP[`${unit?.kind}:${unit?.type}`];
+  if (spec && rawRng === spec.rescaled) return spec.compact;
+  return rawRng > 8 ? Math.max(1, Math.round(rawRng / 3)) : rawRng;
+}
+
+export function shootRange(battle, attacker) {
+  if (!(attacker?.rng > 0)) return 0;
+  return battle?.arena ? attacker.rng : compactShootRange(attacker);
+}
+
+export function isLongRangeShot(battle, attacker, defender) {
+  if (!attacker || !defender || attacker.x == null || defender.x == null) return false;
+  const fullDistance = battle?.arena ? LONG_RANGE_FULL_DISTANCE : COMPACT_LONG_RANGE_FULL_DISTANCE;
+  return chebyshev(attacker, defender) > fullDistance;
+}
+
+export function canShoot(battle, attacker, defender) {
+  if (!attacker || !defender || attacker.dead || defender.dead || attacker.side === defender.side) return false;
+  const range = shootRange(battle, attacker);
+  if (range <= 0 || attacker.shots <= 0) return false;
+  if (attacker.x == null || defender.x == null) return !battle?.positioned;
+  return chebyshev(attacker, defender) <= range;
+}
+
 export function legalTargets(battle, id) {
   const attacker = stackById(battle, id);
   const enemies = living(battle.stacks, attacker.side === 'p' ? 'e' : 'p');
@@ -203,7 +238,7 @@ export function legalTargets(battle, id) {
   const ranged = [];
   for (const enemy of enemies) {
     if (meleeApproaches(battle, id, enemy.id).length) melee.push(enemy.id);
-    if (attacker.rng > 0 && attacker.shots > 0 && chebyshev(attacker, enemy) <= attacker.rng) ranged.push(enemy.id);
+    if (canShoot(battle, attacker, enemy)) ranged.push(enemy.id);
   }
   return { melee, ranged, moves: legalMoves(battle, id) };
 }
@@ -214,10 +249,24 @@ export function legalDeploymentCells(battle, id) {
   if (stack.side !== 'p' || stack.dead || stack.count <= 0) return [];
   const g = battleGeometry(battle);
   const zone = g.alliedZone;
+  const rawTactics = battle?.hero?.skills?.tactics ?? 0;
+  const tactics = Number.isInteger(rawTactics) ? Math.max(0, Math.min(3, rawTactics)) : 0;
   const cells = [];
-  for (let y = zone[1]; y < zone[1] + zone[3]; y++) {
-    for (let x = zone[0]; x < zone[0] + zone[2]; x++) {
-      if (insideZone(x, y, zone) && enterable(battle, x, y, stack, g)) cells.push([x, y]);
+  if (!battle?.arena) {
+    // 7x10 compact board: rank 0 -> [1,9], [2,9], [0,8]; rank 1..3 -> rows (9-rank)..9 minus [0,9]
+    const minRow = tactics === 0 ? 8 : Math.max(zone[1], 9 - tactics);
+    for (let y = zone[1] + zone[3] - 1; y >= minRow; y--) {
+      for (let x = zone[0]; x < zone[0] + zone[2]; x++) {
+        if (tactics === 0 && y === 8 && x !== 0) continue;
+        if (insideZone(x, y, zone) && !g.isHard(x, y) && enterable(battle, x, y, stack, g)) cells.push([x, y]);
+      }
+    }
+    return cells;
+  }
+  const maxCol = Math.min(zone[0] + zone[2] - 1, zone[0] + tactics);
+  for (let x = zone[0]; x <= maxCol; x++) {
+    for (let y = zone[1]; y < zone[1] + zone[3]; y++) {
+      if (insideZone(x, y, zone) && !g.isHard(x, y) && enterable(battle, x, y, stack, g)) cells.push([x, y]);
     }
   }
   return cells;
@@ -235,10 +284,65 @@ export function placeDeployment(battle, id, cell) {
   return next;
 }
 
+export function autoDeploy(battle) {
+  if (battle?.status !== 'PENDING' || !battle.deployment) throw new Error('No deployment setup');
+  let next = clone(battle);
+  const anchors = Array.isArray(next.arena?.alliedAnchors) ? next.arena.alliedAnchors : [];
+  for (const id of next.deployment.movableIds) {
+    if (next.deployment.placedIds.includes(id)) continue;
+    const legal = legalDeploymentCells(next, id);
+    if (!legal.length) throw new Error(`No legal deployment cell for ${id}`);
+    const preferred = anchors.find(([ax, ay]) => legal.some(([lx, ly]) => lx === ax && ly === ay));
+    next = placeDeployment(next, id, preferred ?? legal[0]);
+  }
+  return next;
+}
+
+export function swapBattleReserve(battle, reserveId, fieldedId) {
+  if (!battle || battle.status !== 'PENDING' || !battle.deployment) throw new Error('No deployment setup');
+  if (typeof reserveId !== 'string' || !reserveId || typeof fieldedId !== 'string' || !fieldedId) {
+    throw new Error('Invalid reserve selection');
+  }
+  const reserves = Array.isArray(battle.reserves) ? battle.reserves : [];
+  const reserveIndex = reserves.findIndex(item => item.id === reserveId || item.campaignId === reserveId || item.sourceId === reserveId);
+  if (reserveIndex < 0) throw new Error('Unknown reserve formation');
+  const fieldedIndex = battle.stacks.findIndex(item => item.side === 'p'
+    && battle.deployment.movableIds.includes(item.id)
+    && (item.id === fieldedId || item.campaignId === fieldedId || item.sourceId === fieldedId));
+  if (fieldedIndex < 0) throw new Error('Unknown fielded formation');
+
+  const next = clone(battle);
+  const incoming = normalizeReserve(next.reserves[reserveIndex]);
+  const outgoing = normalizeReserve(next.stacks[fieldedIndex]);
+  next.stacks[fieldedIndex] = incoming;
+  next.reserves[reserveIndex] = outgoing;
+  next.deployment.movableIds = next.deployment.movableIds.map(id => (id === outgoing.id ? incoming.id : id));
+  next.deployment.placedIds = next.deployment.placedIds.filter(id => id !== outgoing.id);
+
+  const incomingKey = incoming.sourceId ?? incoming.campaignId ?? incoming.id;
+  const outgoingKey = outgoing.sourceId ?? outgoing.campaignId ?? outgoing.id;
+  if (Array.isArray(next.unfielded)) {
+    const idx = next.unfielded.findIndex(id => id === incomingKey || id === incoming.id);
+    if (idx >= 0) next.unfielded[idx] = outgoingKey;
+    else next.unfielded.push(outgoingKey);
+  } else {
+    next.unfielded = [outgoingKey];
+  }
+  validateBattle(next);
+  return next;
+}
+
 export function startDeployedBattle(battle) {
   if (battle?.status !== 'PENDING' || !battle.deployment) throw new Error('No deployment setup');
   const { movableIds, placedIds } = battle.deployment;
   if (movableIds.some(id => !placedIds.includes(id))) throw new Error('Place every formation before starting');
+  for (const id of movableIds) {
+    const stack = stackById(battle, id);
+    const legal = legalDeploymentCells(battle, id);
+    if (!legal.some(([lx, ly]) => lx === stack.x && ly === stack.y)) {
+      throw new Error('Illegal deployment cell');
+    }
+  }
   const next = clone(battle);
   delete next.deployment;
   next.status = 'ACTIVE';
@@ -324,6 +428,7 @@ export function validateBattle(battle) {
   if (!['tactical', 'defense'].includes(battle.kind)) throw new Error('Invalid battle');
   if (!['PENDING', 'ACTIVE', 'RESOLVED'].includes(battle.status)) throw new Error('Invalid battle');
   if (!['campaign', 'skirmish', 'challenge'].includes(battle.practice)) throw new Error('Invalid battle');
+  if (battle.settlementVersion != null && (!Number.isInteger(battle.settlementVersion) || battle.settlementVersion < 1)) throw new Error('Invalid battle');
   if (!Number.isInteger(battle.rngState) || battle.rngState < 0 || battle.rngState > 0xffffffff) throw new Error('RNG above 32 bits');
   if (!Number.isFinite(battle.mana) || battle.mana < 0) throw new Error('Negative mana');
   if (!Array.isArray(battle.stacks) || !Array.isArray(battle.queue)) throw new Error('Invalid battle');
@@ -333,7 +438,7 @@ export function validateBattle(battle) {
   const g = battleGeometry(battle);
   if (battle.status === 'PENDING') {
     const deployment = battle.deployment;
-    const validPractice = battle.practice === 'skirmish' || Boolean(battle.arena);
+    const validPractice = battle.practice === 'skirmish' || battle.practice === 'campaign';
     if (!validPractice || !battle.positioned || battle.pendingSettlement || battle.settled || !deployment
       || !Array.isArray(deployment.movableIds) || deployment.movableIds.length < 1 || deployment.movableIds.length > g.maxMovable
       || new Set(deployment.movableIds).size !== deployment.movableIds.length
@@ -364,8 +469,9 @@ export function validateBattle(battle) {
     if (winner === 'p' && enemies) throw new Error('False resolved victory');
     if (winner === 'e' && players) throw new Error('False resolved victory');
     if (winner === 'none' && (players || enemies)) throw new Error('False resolved victory');
-    if (battle.pendingSettlement && winner === 'p' && battle.outcome.reward !== true) throw new Error('Corrupt settlement');
-    if (battle.pendingSettlement && winner !== 'p' && battle.outcome.reward === true) throw new Error('Corrupt settlement');
+    const expectsReward = winner === 'p' && !['skirmish', 'challenge'].includes(battle.practice);
+    if (battle.outcome.practice != null && battle.outcome.practice !== battle.practice) throw new Error('Corrupt settlement');
+    if (battle.outcome.reward !== expectsReward) throw new Error('Corrupt settlement');
   } else if (battle.outcome != null) throw new Error('Invalid battle outcome');
   const ids = new Set();
   const occupiedCells = new Set();
@@ -398,7 +504,12 @@ export function validateBattle(battle) {
       if (g.commander && stack.x === g.commander[0] && stack.y === g.commander[1]) throw new Error('Commander cell is not a stack cell');
       // Flight may cross obstacles. A saved stack must still finish on a legal cell.
       if (g.isHard(stack.x, stack.y)) throw new Error('Blocked-water flyer destination');
-      if (battle.deployment && stack.side === 'p' && !insideZone(stack.x, stack.y, g.alliedZone)) throw new Error('Outside allied deployment zone');
+      if (battle.deployment && stack.side === 'p') {
+        if (!insideZone(stack.x, stack.y, g.alliedZone)) throw new Error('Outside allied deployment zone');
+        if (!legalDeploymentCells(battle, stack.id).some(([lx, ly]) => lx === stack.x && ly === stack.y)) {
+          throw new Error('Illegal deployment cell');
+        }
+      }
       const cell = key(stack.x, stack.y);
       if (occupiedCells.has(cell)) throw new Error('Occupied cell');
       occupiedCells.add(cell);
@@ -406,6 +517,19 @@ export function validateBattle(battle) {
     }
   }
   if (placed > g.maxStacks || (battle.arena && (alliedCount > 8 || enemyCount > 8))) throw new Error('Too many stacks');
+  if (battle.reserves != null) {
+    if (!Array.isArray(battle.reserves)) throw new Error('Invalid battle reserves');
+    for (const reserve of battle.reserves) {
+      if (!reserve || typeof reserve.id !== 'string' || !reserve.id || ids.has(reserve.id)) throw new Error('Invalid battle reserves');
+      ids.add(reserve.id);
+      if (reserve.side !== 'p' || reserve.dead || !Number.isInteger(reserve.count) || reserve.count < 1) throw new Error('Invalid battle reserves');
+      if (!Number.isInteger(reserve.spd) || reserve.spd < 1) throw new Error('Invalid speed');
+      if (!Number.isFinite(reserve.uhp) || reserve.uhp <= 0 || !(reserve.top > 0 && reserve.top <= reserve.uhp)) throw new Error('Invalid hit points');
+      if (!Number.isFinite(reserve.dmin) || !Number.isFinite(reserve.dmax) || reserve.dmin < 0 || reserve.dmax < reserve.dmin) throw new Error('Invalid damage');
+      if (!Number.isInteger(reserve.maxCount) || reserve.maxCount < 1 || reserve.count > reserve.maxCount) throw new Error('Invalid maxCount');
+      if (reserve.x != null || reserve.y != null) throw new Error('Invalid battle reserves');
+    }
+  }
   if (battle.status === 'ACTIVE' && battle.queue.length < 1) throw new Error('Empty active queue');
   if (battle.status === 'PENDING' && battle.queue.length !== 0) throw new Error('Invalid pending battle queue');
   const seenQueue = new Set();
@@ -462,6 +586,13 @@ function normalize(stack) {
   };
 }
 
+function normalizeReserve(stack) {
+  const out = normalize(stack);
+  delete out.x;
+  delete out.y;
+  return out;
+}
+
 export function adoptBattle(battle) {
   if (!battle || typeof battle !== 'object' || !Array.isArray(battle.stacks)) return battle;
   const absent = (owner, key) => owner != null && !Object.prototype.hasOwnProperty.call(owner, key);
@@ -477,6 +608,41 @@ export function adoptBattle(battle) {
   if (absent(battle, 'bonusRound')) {
     const pending = battle.stacks.filter(stack => stack && stack.bonusPending === true && stack.moraleBonusGranted === true);
     if (pending.length === 1 && battle.currentBonusId === pending[0].id && Number.isInteger(battle.round)) battle.bonusRound = battle.round;
+  }
+  if (battle.status === 'PENDING' && battle.deployment && Array.isArray(battle.deployment.placedIds)) {
+    for (const id of [...battle.deployment.placedIds]) {
+      const stack = battle.stacks.find(item => item && item.id === id);
+      if (!stack || !Number.isInteger(stack.x) || !Number.isInteger(stack.y)) continue;
+      const legal = legalDeploymentCells(battle, id);
+      if (!legal.some(([lx, ly]) => lx === stack.x && ly === stack.y)) {
+        if (legal.length > 0) {
+          [stack.x, stack.y] = legal[0];
+        } else {
+          delete stack.x;
+          delete stack.y;
+          battle.deployment.placedIds = battle.deployment.placedIds.filter(item => item !== id);
+        }
+      }
+    }
+  }
+  if (battle.status === 'RESOLVED'
+    && !Object.hasOwn(battle, 'settlementVersion')
+    && battle.pendingSettlement === true
+    && battle.settled === false
+    && (battle.practice === 'skirmish' || battle.practice === 'challenge')
+    && battle.outcome && typeof battle.outcome === 'object' && !Array.isArray(battle.outcome)
+    && battle.outcome.winner === 'p'
+    && battle.outcome.reward === true
+    && (battle.outcome.practice == null || battle.outcome.practice === battle.practice)) {
+    const alivePlayers = battle.stacks.filter(stack => stack && stack.side === 'p' && !stack.dead && stack.count > 0).length;
+    const aliveEnemies = battle.stacks.filter(stack => stack && stack.side === 'e' && !stack.dead && stack.count > 0).length;
+    if (alivePlayers > 0 && aliveEnemies === 0) {
+      // Narrow compatibility adoption for pending pre-settlementVersion-2 practice wins (e.g. Round 7b).
+      // Practice modes never grant campaign rewards; normalize to reward=false and stamp v2.
+      battle.outcome.reward = false;
+      battle.outcome.practice = battle.practice;
+      battle.settlementVersion = 2;
+    }
   }
   return battle;
 }
@@ -496,6 +662,7 @@ export function startBattle(spec) {
     kind: spec.kind || 'tactical',
     status: deployment ? 'PENDING' : 'ACTIVE',
     practice: spec.practice || 'campaign',
+    settlementVersion: 2,
     positioned: spec.positioned === true,
     rngState: spec.rngState >>> 0,
     round: 1,
@@ -511,6 +678,7 @@ export function startBattle(spec) {
     adventureCell: spec.adventureCell ?? null,
     difficulty: spec.difficulty ?? 1,
     unfielded: spec.unfielded ?? [],
+    reserves: Array.isArray(spec.reserves) ? spec.reserves.map(normalizeReserve) : [],
     outcome: null,
     pendingSettlement: false,
     settled: false,
@@ -723,7 +891,7 @@ export function strike(battle, attackerId, defenderId, options = {}) {
     if (g.commander && attacker.x === g.commander[0] && attacker.y === g.commander[1]) throw new Error('Commander cell is not a stack cell');
     if (ranged) {
       if (attacker.shots <= 0) throw new Error('No ammunition');
-      if (chebyshev(attacker, defender) > attacker.rng) throw new Error('Out of range');
+      if (chebyshev(attacker, defender) > shootRange(next, attacker)) throw new Error('Out of range');
     } else if (options.approach) {
       const approach = options.approach;
       const legal = legalMoves(next, attackerId).some(cell => cell[0] === approach[0] && cell[1] === approach[1]);
@@ -751,8 +919,11 @@ export function strike(battle, attackerId, defenderId, options = {}) {
     && !elevated
     && !hasLineOfSight(next, attacker, defender)
   );
+  const longRange = Boolean(
+    ranged && positioned && isLongRangeShot(next, attacker, defender)
+  );
   attacker.bless = attacker.blessCounter > 0;
-  const strikeOpts = { ...options, mods: mergedMods, losBlocked, ranged, adjacentEnemy: adjacent, hero };
+  const strikeOpts = { ...options, mods: mergedMods, losBlocked, longRange, ranged, adjacentEnemy: adjacent, hero };
   const preview = previewRetaliation(attacker, defender, strikeOpts);
   const rolled = calcDamage(attacker, defender, { ...strikeOpts, rng: () => draw(next) });
   const applied = applyDamage(defender, rolled.dmg);
@@ -768,7 +939,7 @@ export function strike(battle, attackerId, defenderId, options = {}) {
     damage: rolled.dmg,
     killed: applied.killed,
     ranged,
-    ...(next.arena && ranged ? { losBlocked } : {}),
+    ...(ranged ? { ...(next.arena ? { losBlocked } : {}), longRange } : {}),
     preview,
   });
   if (!ranged && !applied.dead && !defender.retaliated && defender.count > 0) {
@@ -795,13 +966,28 @@ function healPool(target, amount) {
   target.dead = false;
 }
 
+export function knownBattleSpellIds(battle) {
+  const list = Array.isArray(battle?.hero?.spells)
+    ? battle.hero.spells
+    : (Array.isArray(battle?.hero?.knownSpells) ? battle.hero.knownSpells : null);
+  return list ? [...list] : null;
+}
+
+export function isBattleSpellKnown(battle, spell) {
+  if (!spell) return false;
+  if (spell.lv != null && spell.lv > 1 + (battle?.wisdom || 0)) return false;
+  const known = knownBattleSpellIds(battle);
+  if (known && !known.includes(spell.id)) return false;
+  return true;
+}
+
 export function castSpell(battle, spell, targetId, power) {
   const next = clone(battle);
   if (next.status !== 'ACTIVE' || next.castThisRound) throw new Error('Spell already cast');
   const actorId = activeStackId(next);
   const actor = actorId ? stackById(next, actorId) : null;
   if (!actor || actor.side !== 'p') throw new Error('The commander acts on the player turn');
-  if (!spell || spell.lv > 1 + (next.wisdom || 0)) throw new Error('Spell is not known');
+  if (!isBattleSpellKnown(next, spell)) throw new Error('Spell is not known');
   if ((next.mana ?? 0) < spell.mana) throw new Error('Not enough mana');
   const target = stackById(next, targetId);
   const amount = spellEffect(spell.id, power);
@@ -842,6 +1028,7 @@ export function retreat(battle) {
   const next = clone(battle);
   next.status = 'RESOLVED';
   next.pendingSettlement = true;
+  next.settlementVersion = 2;
   next.outcome = { winner: 'retreat', practice: next.practice, reward: false };
   if (next.arena) next.settlementSummary = calculateFirstAidRecovery(next);
   next.log.push({ type: 'retreat' });
@@ -872,12 +1059,14 @@ function finishIfDecided(battle) {
   if (players && enemies) return;
   battle.status = 'RESOLVED';
   battle.pendingSettlement = true;
-  battle.outcome = { winner: players ? 'p' : enemies ? 'e' : 'none', practice: battle.practice, reward: Boolean(players) };
+  battle.settlementVersion = 2;
+  const practiceMode = battle.practice === 'skirmish' || battle.practice === 'challenge';
+  battle.outcome = { winner: players ? 'p' : enemies ? 'e' : 'none', practice: battle.practice, reward: Boolean(players) && !practiceMode };
   if (battle.arena) battle.settlementSummary = calculateFirstAidRecovery(battle);
 }
 
 function chooseDamageSpell(battle, spells) {
-  const known = (spells ?? []).filter(spell => spell && spell.lv <= 1 + (battle.wisdom || 0) && spell.mana <= (battle.mana ?? 0) && ['arrow', 'bolt', 'fireball'].includes(spell.id));
+  const known = (spells ?? []).filter(spell => isBattleSpellKnown(battle, spell) && spell.mana <= (battle.mana ?? 0) && ['arrow', 'bolt', 'fireball'].includes(spell.id));
   if (!known.length || battle.castThisRound) return null;
   const enemies = living(battle.stacks, 'e');
   if (!enemies.length) return null;
@@ -951,7 +1140,9 @@ export function autoStep(battle, options = {}) {
     return strike(battle, id, foes[0].id, { ...options, hero, ranged, forceMelee: !ranged });
   }
   if (stack.rng > 0 && stack.shots > 0) {
-    const shot = foes.filter(enemy => chebyshev(stack, enemy) <= stack.rng).sort((a, b) => chebyshev(stack, a) - chebyshev(stack, b))[0];
+    const shot = foes
+      .filter(enemy => canShoot(battle, stack, enemy))
+      .sort((a, b) => Number(isLongRangeShot(battle, stack, a)) - Number(isLongRangeShot(battle, stack, b)) || chebyshev(stack, a) - chebyshev(stack, b))[0];
     if (shot) return strike(battle, id, shot.id, { hero });
   }
   const orderedFoes = battle.arena
@@ -964,6 +1155,25 @@ export function autoStep(battle, options = {}) {
   }
 
   const moves = legalMoves(battle, id);
+  if (stack.rng > 0 && stack.shots > 0 && moves.length > 0) {
+    const range = shootRange(battle, stack);
+    const fullDist = battle.arena ? LONG_RANGE_FULL_DISTANCE : COMPACT_LONG_RANGE_FULL_DISTANCE;
+    const shootingMoves = moves.filter(cell => foes.some(enemy => chebyshev({ x: cell[0], y: cell[1] }, enemy) <= range));
+    if (shootingMoves.length > 0) {
+      let best = null;
+      for (const cell of shootingMoves) {
+        const pos = { x: cell[0], y: cell[1] };
+        const minDist = Math.min(...foes.map(enemy => chebyshev(pos, enemy)));
+        const hasFull = foes.some(enemy => chebyshev(pos, enemy) <= fullDist) ? 1 : 0;
+        if (!best
+          || (minDist > 1) !== (best.minDist > 1) && minDist > 1
+          || ((minDist > 1) === (best.minDist > 1) && (minDist > best.minDist || (minDist === best.minDist && hasFull > best.hasFull)))) {
+          best = { cell, minDist, hasFull };
+        }
+      }
+      if (best) return move(battle, id, best.cell);
+    }
+  }
   if (!battle.arena) {
     const here = Math.min(...foes.map(enemy => chebyshev(stack, enemy)));
     let best = null;
@@ -1041,19 +1251,18 @@ export function deploy(battle, stack) {
   return next;
 }
 
-function fieldStacks(state, data, sources, cells, side) {
+function fieldStacks(state, data, sources, cells, side, hpBon = 0) {
   const fielded = [];
   const unfielded = [];
+  const reserves = [];
   sources.forEach((source, index) => {
-    if (fielded.length >= cells.length) { unfielded.push(source.id ?? `${side}-extra-${index}`); return; }
     const stats = unitStats(source, data);
-    const cell = cells[fielded.length];
-    fielded.push({
+    const uhp = side === 'p' && hpBon > 0 ? Math.round(stats.hp * (1 + hpBon)) : stats.hp;
+    const baseStack = {
       id: source.id ?? `${side}${index}`,
       campaignId: side === 'p' ? (Object.hasOwn(source, 'campaignId') ? source.campaignId : source.id) : null,
+      ...(source.sourceId ? { sourceId: source.sourceId } : {}),
       side,
-      x: cell[0],
-      y: cell[1],
       count: source.count,
       maxCount: source.count,
       initialCount: source.count,
@@ -1061,8 +1270,8 @@ function fieldStacks(state, data, sources, cells, side) {
       def: stats.def,
       dmin: stats.dmin,
       dmax: stats.dmax,
-      uhp: stats.hp,
-      top: stats.hp,
+      uhp,
+      top: uhp,
       spd: stats.spd,
       rng: stats.rng,
       shots: stats.shots,
@@ -1070,21 +1279,61 @@ function fieldStacks(state, data, sources, cells, side) {
       kind: source.kind,
       type: source.type,
       age: source.age,
+      rank: source.rank ?? 0,
+      xp: source.xp ?? 0,
+    };
+    if (fielded.length >= cells.length) {
+      unfielded.push(side === 'p' ? (source.sourceId ?? source.id ?? `${side}-extra-${index}`) : (source.id ?? `${side}-extra-${index}`));
+      if (side === 'p') reserves.push(baseStack);
+      return;
+    }
+    const cell = cells[fielded.length];
+    fielded.push({
+      ...baseStack,
+      x: cell[0],
+      y: cell[1],
     });
   });
-  return { fielded, unfielded };
+  return { fielded, unfielded, reserves };
+}
+
+function battleHeroSnapshot(state, data) {
+  const stats = heroStats(state, data);
+  const morale = battleMorale(state, data);
+  const hero = {
+    atk: stats.atk,
+    def: stats.def,
+    pow: stats.pow,
+    kno: stats.kno,
+    luck: stats.luck,
+    morale,
+    skills: { ...state.hero.skills },
+    shootBon: stats.shootBon || 0,
+    spdBon: stats.spdBon || 0,
+    hpBon: stats.hpBon || 0,
+  };
+  if (state.originalSpellLearning === true || Array.isArray(state.hero?.spells)) {
+    hero.spells = Array.isArray(state.hero?.spells)
+      ? [...state.hero.spells]
+      : [...new Set(['arrow', data.CLASSES?.[state.hero?.class]?.spell].filter(Boolean))];
+  }
+  return { hero, stats, morale };
 }
 
 export function createEncounterBattle(state, data, options = {}) {
   const pending = state.adventure?.pendingEncounter;
   if (!pending || !String(pending.status).startsWith('UNRESOLVED')) throw new Error('No unresolved encounter');
+  const deploy = options.deploy === true;
+  const { hero, stats, morale } = battleHeroSnapshot(state, data);
 
+  const livingArmy = (state.army ?? []).filter(stack => stack.count > 0);
   if (options.legacyArena === true) {
-    const allies = fieldStacks(state, data, state.army.filter(stack => stack.count > 0).slice(0, 3), ALLIED_CELLS, 'p');
+    const allies = fieldStacks(state, data, livingArmy, ALLIED_CELLS, 'p', stats.hpBon || 0);
     const enemies = fieldStacks(state, data, (pending.pack?.stacks ?? []).map((stack, index) => ({ ...stack, id: `e${index}`, kind: stack.kind ?? 'creature', age: stack.age ?? state.age, rank: stack.rank ?? 0 })), ENEMY_CELLS, 'e');
     if (!allies.fielded.length || !enemies.fielded.length) throw new Error('Incomplete encounter');
-    const stats = heroStats(state, data);
-    const benched = state.army.filter(stack => stack.count > 0).slice(3).map(stack => stack.id);
+    if (deploy) {
+      for (const stack of allies.fielded) { delete stack.x; delete stack.y; }
+    }
     return startBattle({
       id: `battle-${pending.id}`,
       positioned: true,
@@ -1092,18 +1341,19 @@ export function createEncounterBattle(state, data, options = {}) {
       rngState: state.rngState,
       mana: state.hero.mana,
       wisdom: state.hero.skills.wisdom,
-      hero: { atk: stats.atk, def: stats.def, pow: stats.pow, kno: stats.kno, luck: stats.luck, morale: battleMorale(state, data), skills: { ...state.hero.skills }, shootBon: 0 },
-      morale: battleMorale(state, data),
+      hero,
+      morale,
       stacks: [...allies.fielded, ...enemies.fielded],
+      ...(deploy ? { deployment: { movableIds: allies.fielded.map(item => item.id) } } : {}),
       encounterId: pending.id,
       origin: pending.origin ?? [state.adventure.x, state.adventure.y],
       adventureCell: [state.adventure.x, state.adventure.y],
       difficulty: pending.difficulty ?? pending.pack?.difficulty ?? 1,
-      unfielded: [...benched, ...allies.unfielded, ...enemies.unfielded],
+      unfielded: [...allies.unfielded, ...enemies.unfielded],
+      reserves: allies.reserves,
     });
   }
 
-  const livingArmy = state.army.filter(stack => stack.count > 0);
   if (!livingArmy.length || !(pending.pack?.stacks?.length)) throw new Error('Incomplete encounter');
   const context = options.context ?? exportTacticalContext(
     state,
@@ -1112,7 +1362,10 @@ export function createEncounterBattle(state, data, options = {}) {
     pending.pack
   );
   const arena = options.arena ?? generateBattlefieldArena(context);
-  const allies = fieldStacks(state, data, livingArmy.slice(0, 8), arena.alliedAnchors, 'p');
+  const allies = fieldStacks(state, data, livingArmy, arena.alliedAnchors, 'p', stats.hpBon || 0);
+  if (deploy) {
+    for (const stack of allies.fielded) { delete stack.x; delete stack.y; }
+  }
   const enemySources = (pending.pack?.stacks ?? []).map((stack, index) => ({
     ...stack,
     id: `e${index}`,
@@ -1123,8 +1376,6 @@ export function createEncounterBattle(state, data, options = {}) {
   const enemies = fieldStacks(state, data, enemySources.slice(0, 8), arena.enemyAnchors, 'e');
   if (!allies.fielded.length || !enemies.fielded.length) throw new Error('Incomplete encounter');
 
-  const stats = heroStats(state, data);
-  const benched = livingArmy.slice(8).map(stack => stack.id);
   const overflowEnemies = enemySources.slice(8).map((stack, idx) => stack.id ?? `e-extra-${idx}`);
 
   return startBattle({
@@ -1134,45 +1385,108 @@ export function createEncounterBattle(state, data, options = {}) {
     rngState: state.rngState,
     mana: state.hero.mana,
     wisdom: state.hero.skills.wisdom,
-    hero: { atk: stats.atk, def: stats.def, pow: stats.pow, kno: stats.kno, luck: stats.luck, morale: battleMorale(state, data), skills: { ...state.hero.skills }, shootBon: 0 },
-    morale: battleMorale(state, data),
+    hero,
+    morale,
     arena,
     stacks: [...allies.fielded, ...enemies.fielded],
+    ...(deploy ? { deployment: { movableIds: allies.fielded.map(item => item.id) } } : {}),
     encounterId: pending.id,
     origin: pending.origin ?? [state.adventure.x, state.adventure.y],
     adventureCell: [state.adventure.x, state.adventure.y],
     difficulty: pending.difficulty ?? pending.pack?.difficulty ?? 1,
-    unfielded: [...benched, ...allies.unfielded, ...enemies.unfielded, ...overflowEnemies],
+    unfielded: [...allies.unfielded, ...enemies.unfielded, ...overflowEnemies],
+    reserves: allies.reserves,
   });
 }
 
-export function createDuelBattle(state, data) {
-  const allies = fieldStacks(state, data, state.army.filter(stack => stack.count > 0).slice(0, 3), ALLIED_CELLS, 'p');
-  const pack = [
-    { id: 'duel-e', kind: 'creature', type: 'wolf', age: state.age, count: 4, rank: 0, xp: 0 },
-  ];
-  if (state.age >= 1) {
-    pack.push({ id: 'duel-e2', kind: 'creature', type: 'wolf', age: state.age, count: 4, rank: 0, xp: 0 });
+export function previewDuelPack(state, data, options = {}) {
+  const box = { rngState: (options.seed ?? state.rngState ?? 1) >>> 0 };
+  const row = options.row ?? (1 + drawInt(box, 5));
+  const generated = makePack(box, data, state.age, { boss: false, row });
+  const stacks = generated.stacks.map((stack, index) => ({
+    ...stack,
+    id: `duel-e${index}`,
+    xp: 0,
+  }));
+  return {
+    stacks,
+    boss: false,
+    row: generated.row,
+    power: generated.power,
+    reward: duelReward(generated.power),
+  };
+}
+
+export function createDuelBattle(state, data, options = {}) {
+  const deploy = options.deploy === true;
+  const { hero, stats, morale } = battleHeroSnapshot(state, data);
+  const livingArmy = (state.army ?? []).filter(stack => stack.count > 0);
+  const allies = fieldStacks(state, data, livingArmy, ALLIED_CELLS, 'p', stats.hpBon || 0);
+  if (deploy) {
+    if (!allies.fielded.length) throw new Error('No living army stacks');
+    for (const stack of allies.fielded) { delete stack.x; delete stack.y; }
+  }
+  let pack;
+  let power = null;
+  let reward = null;
+  let baseReward = null;
+  let spoilsApplied = false;
+  let duelRow = null;
+  if (options.pack && Array.isArray(options.pack.stacks)) {
+    pack = options.pack.stacks.map((stack, index) => ({
+      ...stack,
+      id: stack.id ?? `duel-e${index}`,
+      kind: stack.kind ?? 'creature',
+      age: stack.age ?? state.age,
+      rank: stack.rank ?? 0,
+      xp: stack.xp ?? 0,
+    }));
+    power = options.pack.power ?? options.power ?? null;
+    duelRow = options.pack.row ?? options.row ?? null;
+    reward = options.pack.reward ? structuredClone(options.pack.reward) : (power != null ? duelReward(power) : null);
+    baseReward = options.pack.baseReward ? structuredClone(options.pack.baseReward) : null;
+    spoilsApplied = options.pack.spoilsApplied === true;
+  } else if (options.seededPack === true) {
+    const generated = previewDuelPack(state, data, options);
+    pack = generated.stacks;
+    power = generated.power;
+    duelRow = generated.row;
+    reward = generated.reward;
+  } else {
+    pack = [
+      { id: 'duel-e', kind: 'creature', type: 'wolf', age: state.age, count: 4, rank: 0, xp: 0 },
+    ];
+    if (state.age >= 1) {
+      pack.push({ id: 'duel-e2', kind: 'creature', type: 'wolf', age: state.age, count: 4, rank: 0, xp: 0 });
+    }
   }
   const enemies = fieldStacks(state, data, pack, ENEMY_CELLS, 'e');
-  const stats = heroStats(state, data);
-  return startBattle({
+  const battle = startBattle({
     id: `duel-${state.day}-${state.revision}`,
     positioned: true,
     practice: 'campaign',
     rngState: state.rngState,
     mana: state.hero.mana,
     wisdom: state.hero.skills.wisdom,
-    hero: { atk: stats.atk, def: stats.def, pow: stats.pow, kno: stats.kno, luck: stats.luck, morale: battleMorale(state, data), skills: { ...state.hero.skills }, shootBon: 0 },
-    morale: battleMorale(state, data),
+    hero,
+    morale,
     stacks: [...allies.fielded, ...enemies.fielded],
+    ...(deploy ? { deployment: { movableIds: allies.fielded.map(item => item.id) } } : {}),
     encounterId: `duel-${state.day}`,
-    difficulty: 1,
+    difficulty: power ?? 1,
+    unfielded: [...allies.unfielded, ...enemies.unfielded],
+    reserves: allies.reserves,
   });
+  if (power != null) battle.power = power;
+  if (reward) battle.reward = reward;
+  if (baseReward) battle.baseReward = baseReward;
+  if (spoilsApplied) battle.spoilsApplied = true;
+  if (duelRow != null) battle.duelRow = duelRow;
+  return battle;
 }
 
 export function createChallengeBattle(seed, code) {
-  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || typeof code !== 'string' || !code || code.length > 64) throw new Error('Invalid challenge');
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || typeof code !== 'string' || code !== code.trim() || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/.test(code)) throw new Error('Invalid challenge');
   const stack = (id, side, x, y, count, identity) => ({
     id, side, x, y, count, maxCount: count, atk: 4, def: 3, dmin: 2, dmax: 3, uhp: 10, top: 10, spd: 5, rng: 0, shots: 0, fly: 0,
     kind: identity.kind, type: identity.type, age: 0,
@@ -1194,19 +1508,25 @@ export function createChallengeBattle(seed, code) {
   return battle;
 }
 
-export function createSkirmishBattle(state, data, previousTutorialStep = null) {
-  const owned = (state.army ?? []).filter(source => source.count > 0).slice(0, 3);
-  const allies = fieldStacks(state, data, owned.length ? owned.map(source => ({ ...source, id: `sk-p-${source.id}`, campaignId: null })) : [{
+export function createSkirmishBattle(state, data, previousTutorialStepOrOptions = null) {
+  const opts = typeof previousTutorialStepOrOptions === 'object' && previousTutorialStepOrOptions !== null
+    ? previousTutorialStepOrOptions
+    : { previousTutorialStep: previousTutorialStepOrOptions };
+  const previousTutorialStep = opts.previousTutorialStep ?? null;
+  const deploy = opts.deploy !== false;
+  const { hero, stats, morale } = battleHeroSnapshot(state, data);
+  const owned = (state.army ?? []).filter(source => source.count > 0);
+  const allies = fieldStacks(state, data, owned.length ? owned.map(source => ({ ...source, id: `sk-p-${source.id}`, sourceId: source.id, campaignId: null })) : [{
     id: 'sk-p-training', campaignId: null, kind: 'role', type: 'melee', age: state.age, count: 6, rank: 0, xp: 0,
-  }], ALLIED_CELLS, 'p');
-  for (const stack of allies.fielded) { delete stack.x; delete stack.y; }
+  }], ALLIED_CELLS, 'p', stats.hpBon || 0);
+  if (deploy) {
+    for (const stack of allies.fielded) { delete stack.x; delete stack.y; }
+  }
   const enemies = fieldStacks(state, data, [
     { id: 'sk-e-wolf', kind: 'creature', type: 'wolf', age: state.age, count: 4, rank: 0, xp: 0 },
     { id: 'sk-e-bandit', kind: 'creature', type: 'bandit', age: state.age, count: 3, rank: 0, xp: 0 },
     { id: 'sk-e-bear', kind: 'creature', type: 'bear', age: state.age, count: 2, rank: 0, xp: 0 },
   ], ENEMY_CELLS, 'e');
-  const stats = heroStats(state, data);
-  const morale = battleMorale(state, data);
   return startBattle({
     id: `skirmish-${state.day}-${state.revision}`,
     positioned: true,
@@ -1214,10 +1534,12 @@ export function createSkirmishBattle(state, data, previousTutorialStep = null) {
     rngState: state.rngState,
     mana: state.hero.mana,
     wisdom: state.hero.skills.wisdom,
-    hero: { atk: stats.atk, def: stats.def, pow: stats.pow, kno: stats.kno, luck: stats.luck, morale, skills: { ...state.hero.skills }, shootBon: 0 },
+    hero,
     morale,
     stacks: [...allies.fielded, ...enemies.fielded],
-    deployment: { movableIds: allies.fielded.map(item => item.id), previousTutorialStep },
+    ...(deploy ? { deployment: { movableIds: allies.fielded.map(item => item.id), previousTutorialStep } } : {}),
     difficulty: 0,
+    unfielded: [...allies.unfielded, ...enemies.unfielded],
+    reserves: allies.reserves,
   });
 }

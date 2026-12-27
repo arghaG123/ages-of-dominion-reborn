@@ -5,28 +5,13 @@
     "1-heavy": {
       "maxVisibleCssPx": 64,
       "pose": "single",
-      "roleReview": "Bronze Charioteer presents an authentic chariot figure with harness, horses and crew. Longest visible side is 64 CSS pixels.",
-      "file": "assets/derivatives/image-complete-20261011/actors/plates/troop-bronze-heavy.png",
-      "width": 1849,
-      "height": 1687,
-      "sha256": "a3d57853f4cd4575d6e937a53d4562475fe7fab5ce60b3847382dee17cec1247",
+      "roleReview": "Bronze Charioteer presents an authentic chariot figure with harness, horses and crew. Clean alpha, no floor slab. Longest visible side is 64 CSS pixels.",
+      "file": "assets/derivatives/actors/v4/troop-bronze-heavy.png",
+      "width": 2048,
+      "height": 2048,
+      "sha256": "253f5aa8636e36311c0acfe09d4006b2d0b070fadc549f402e9216e2b136655f",
       "sourceFile": "assets/high-res/final-native2k/troop-bronze-heavy.png",
-      "sourceSHA256": "516f33f65dd6557ee1ae03654d43651eb3857cd88dad4ae584ba51d8ea529c02",
-      "sourceToOutput": [
-        1,
-        0,
-        0,
-        1,
-        -159,
-        -200
-      ],
-      "cropROI": [
-        159,
-        200,
-        2008,
-        1887
-      ],
-      "matteRepair": "v4-chariot-crew-vehicle-20261012"
+      "sourceSHA256": "516f33f65dd6557ee1ae03654d43651eb3857cd88dad4ae584ba51d8ea529c02"
     },
     "4-heavy": {
       "maxVisibleCssPx": 64,
@@ -37,8 +22,13 @@
       "pose": "single"
     },
     "7-heavy": {
+      "file": "assets/derivatives/actors/troop-future-heavy.png",
+      "width": 2048,
+      "height": 2048,
+      "sha256": "b62d54ba66e4fc182cce33cffcb80f5ede566da19f7cb4ac5c3676194342d42d",
       "maxVisibleCssPx": 64,
-      "pose": "single"
+      "pose": "single",
+      "roleReview": "Future Hover Tank with full unclipped energy shield bubble and thruster glow. Clean alpha."
     },
     "0-ranged": {
       "file": "assets/derivatives/image-vertex-repair-20261009/actors/troops/troop-stone-ranged.png",
@@ -47,6 +37,7 @@
       "sha256": "53233e6284322f73650529bcfe08f8141e37897cca0a57b0b3454a547dd97ba3",
       "pose": "single",
       "maxVisibleCssPx": 130,
+      "provisional": null,
       "adopted": "2026-10-11: reviewed Stone Slinger (sling, stone pouch, hide tunic, binary clean alpha, no platform) replaces the provisional platform plate. Static single pose; not a rig."
     },
     "0-melee": {
@@ -117,21 +108,13 @@
       "matteRepair": "despill-20261011"
     },
     "3-heavy": {
-      "file": "assets/derivatives/image-complete-20261011/actors/plates/troop-medieval-heavy.png",
-      "width": 722,
-      "height": 770,
-      "sha256": "1b1fe4e2759c0a69df0a3fbdaa002b143cc8bf3715584ecaf94d6efb4352f910",
-      "sourceFile": "assets/delivery/stone-starter-20261003/derivatives/v2/live/plates/troop-medieval-heavy.png",
-      "sourceSHA256": "3975a00c07550ed44ae3817cf77cd54ad575915d9e12590a1faeeb44356423d6",
-      "sourceToOutput": [
-        1,
-        0,
-        0,
-        1,
-        0,
-        0
-      ],
-      "matteRepair": "despill-20261011"
+      "file": "assets/derivatives/visual-repair-20261221/troops/troop-medieval-heavy.png",
+      "width": 1931,
+      "height": 1598,
+      "sha256": "64e58f2365406e69c37f199063db9047950e8bf1aad6a12a17b4ffce7a2b0af2",
+      "pose": "single",
+      "maxVisibleCssPx": 64,
+      "roleReview": "Medieval Siege Knight mounted on armored warhorse with lance and pennant. Ground slab removed and rear-right/front-right hoof tips restored from source; armor highlights preserved."
     },
     "5-melee": {
       "file": "assets/derivatives/image-complete-20261011/actors/plates/troop-industrial-melee.png",
@@ -168,21 +151,13 @@
       "matteRepair": "despill-20261011"
     },
     "6-heavy": {
-      "file": "assets/derivatives/image-complete-20261011/actors/plates/troop-modern-heavy.png",
-      "width": 582,
-      "height": 908,
-      "sha256": "57d6e7fe929ee3021cb8f51a60514e2ac8d90a3e88d4b23510e2ad9127e1175d",
-      "sourceFile": "assets/delivery/stone-starter-20261003/derivatives/v2/live/plates/troop-modern-heavy.png",
-      "sourceSHA256": "bdb19011c9d2c4a6d6e9dd74a3a5a40910481c5c62b4ac2fc4738b901b5a11a2",
-      "sourceToOutput": [
-        1,
-        0,
-        0,
-        1,
-        0,
-        0
-      ],
-      "matteRepair": "despill-20261011"
+      "file": "assets/derivatives/visual-repair-20261221/troops/troop-modern-heavy.png",
+      "width": 1000,
+      "height": 570,
+      "sha256": "69e384563d5d643dbee2cfc9aaf2344305fc3a2af8cf3efcc3fbd0568c1a0a61",
+      "pose": "single",
+      "maxVisibleCssPx": 64,
+      "roleReview": "Modern Battle Tank with reactive armor, turret and main cannon. Tracks leveled (+4.3 deg slope, down from +17.3-18.4 deg) for flat ground contact; clean alpha."
     }
   },
   "creatures": {

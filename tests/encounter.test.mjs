@@ -208,6 +208,10 @@ test('a guard battle settles once, retreat keeps the guard, and skirmish stays i
   assert.throws(() => act(state, 'bad-strike', 'BATTLE', { action: 'strike', stackId: 'army-1', targetId: 'e0' }));
   assert.equal(state.battle, null);
   state = act(state, 'begin', 'BEGIN_ENCOUNTER');
+  assert.equal(state.battle.status, 'PENDING');
+  // F04 restoration: deploy and start battle before active combat actions.
+  state = act(state, 'begin-deploy', 'AUTO_DEPLOY_BATTLE');
+  state = act(state, 'begin-start', 'START_DEPLOYED_BATTLE');
   assert.equal(state.battle.positioned, true);
   assert.equal(state.battle.status, 'ACTIVE');
   const playerId = state.battle.stacks.find(item => item.side === 'p').id;
@@ -232,6 +236,9 @@ test('a guard battle settles once, retreat keeps the guard, and skirmish stays i
   retreated = reachGuard(retreated);
   const retreatOrigin = retreated.adventure.pendingEncounter.origin;
   retreated = act(retreated, 'begin-2', 'BEGIN_ENCOUNTER');
+  // F04 restoration: deploy and start battle before tactical retreat.
+  retreated = act(retreated, 'begin-2-deploy', 'AUTO_DEPLOY_BATTLE');
+  retreated = act(retreated, 'begin-2-start', 'START_DEPLOYED_BATTLE');
   const counts = retreated.battle.stacks
     .filter(item => item.side === 'p' && item.campaignId && item.count > 0)
     .map(item => ({ id: item.campaignId, count: item.count }));
