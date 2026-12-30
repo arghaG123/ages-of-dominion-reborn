@@ -18,15 +18,15 @@ test('Adventure map image labels describe the selected campaign world without a 
   assert.doesNotMatch(main, /campaignWorld\.title\} generated campaign world map/);
 });
 
-test('class choices prefer reviewed portraits and crop the age-correct body fallback', () => {
+test('class choices use age-matched portraits and bounded V5 crest medallions', () => {
   assert.match(main, /const reviewedPortrait = portraitCard\(id, state\.age\);\s*const card = reviewedPortrait \|\| heroBody\(id, state\.age\) \|\| pendingPortrait\(id, state\.age\);/);
   assert.match(main, /if \(!reviewedPortrait\) img\.className = 'portrait-body-crop';/);
   assert.match(main, /label\.className = 'portrait-choice-label';[\s\S]*?label\.textContent = data\.CLASSES\[id\]\.n;/);
-  assert.match(polish, /button\.portrait-choice img \{[^}]*object-fit: cover/);
-  assert.match(polish, /button\.portrait-choice \{[^}]*height: 56px; min-width: 48px; min-height: 48px/);
-  assert.match(polish, /button\.portrait-choice \.portrait-choice-label \{[^}]*font: 600 12px/);
-  assert.match(polish, /img\.portrait-body-crop \{ object-position: center 8%; \}/);
-  assert.match(polish, /button\.portrait-choice \.portrait-choice-label \{ font-size: 12px/);
+  assert.match(polish, /button\.portrait-choice \.portrait-choice-frame img \{[^}]*object-fit: cover/);
+  assert.match(polish, /#scene-ui\.hero button\.portrait-choice \{[^}]*width: 132px; height: 112px; min-width: 48px; min-height: 48px/);
+  assert.doesNotMatch(polish, /button\.portrait-choice\[data-current="1"\][^}]*0 0 16px/);
+  assert.match(polish, /button\.portrait-choice \.portrait-choice-label \{[^}]*position: static/);
+  assert.match(polish, /button\.portrait-choice \.portrait-choice-label \{[^}]*white-space: nowrap/);
 });
 
 test('context panel starts at the top when its screen, item or mode changes', () => {
@@ -37,10 +37,11 @@ test('context panel starts at the top when its screen, item or mode changes', ()
 
 test('resume notice is kept inside the campaign gate and never floats over play controls', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<details id="gate-report" hidden>[\s\S]*?<summary role="status">Away-time report<\/summary>[\s\S]*?<button type="button" id="gate-report-dismiss">Dismiss report<\/button>/);
+  assert.match(html, /<details id="gate-report" hidden>[\s\S]*?<summary class="gate-util-btn" role="status" aria-label="Away-time report"/);
+  assert.match(html, /<button type="button" id="gate-report-dismiss">Dismiss report<\/button>/);
   assert.match(main, /if \(resumeNote && !state\.battle && !state\.defense\) view = 'home';/);
-  assert.match(polish, /#gate-report \{ margin-top: 14px;[\s\S]*?\}/);
-  assert.match(polish, /#gate-report \{ margin-top: 6px; padding: 6px 8px; \}/);
+  assert.match(game, /#gate-utilities \{[\s\S]*?position: absolute;/);
+  assert.match(game, /\.gate-report-popover \{[\s\S]*?position: absolute;/);
   assert.doesNotMatch(html, /id="resume"/);
   assert.doesNotMatch(polish, /#resume\b/);
 });
@@ -73,24 +74,42 @@ test('M01 gate overlays preserve a playable Continue destination', () => {
   assert.match(main, /initial\.view === 'home' \|\| isResumableView\(initial\.view\) \? initial\.view : 'home'/);
 });
 test('campaign gate title copy keeps restrained shadows for readable lettering', () => {
-  assert.match(game, /#gate-kicker \{[\s\S]*?text-shadow: 0 1px 1px rgba\(0, 0, 0, 0\.9\);/);
   assert.match(game, /#gate-title \{[\s\S]*?text-shadow: 0 1px 2px rgba\(0, 0, 0, 0\.9\);/);
+  assert.match(game, /\.gate-title-main \{[\s\S]*?drop-shadow\(0 3px 9px rgba\(5, 8, 12, 0\.94\)\)/);
   assert.doesNotMatch(game, /0 0 24px rgba\(201, 163, 91, 0\.45\)/);
 });
 
-test('Hero equipment labels stay semantic and appear only on focus or hover', () => {
-  assert.match(main, /node\.setAttribute\('aria-label', `\$\{slotName\[slot\]\}: \$\{item \? itemTitle\(item\) : 'Empty'\}`\);/);
-  assert.match(polish, /#scene-ui\.hero \.hero-slot-label \{ display: none; \}/);
-  assert.match(polish, /button\[data-hero-slot\]:focus-visible \.hero-slot-label,[\s\S]*?button\[data-hero-slot\]:hover \.hero-slot-label \{ display: block; \}/);
+test('Hero equipment labels stay semantic and visible on the V5 sockets', () => {
+  assert.match(main, /node\.setAttribute\('aria-label', `\$\{slotName\[slot\]\}:/);
+  assert.match(main, /bonusText\(item\)/);
+  assert.match(main, /label\.className = 'hero-slot-label';/);
+  assert.match(polish, /#scene-ui\.hero \.hero-slot-label \{[^}]*display: block;/);
+  assert.doesNotMatch(polish, /button\[data-hero-slot\]:focus-visible \.hero-slot-label/);
 });
 
-test('Hero summary occupies the side inspector at desktop and stays readable below the equipment on short views', () => {
-  assert.match(polish, /#scene-ui\.hero \.copy \{ position: absolute; right: 18px; bottom: 112px; left: auto; transform: none; width: min\(254px, 25vw\)/);
-  assert.match(polish, /#stage-field\.panel-open #scene-ui\.hero \.copy \{ display: none; \}/);
-  assert.match(polish, /#scene-ui\.hero \.copy \{ right: 126px; bottom: 8px; left: auto; transform: none; width: min\(224px, calc\(100% - 200px\)\); max-width: calc\(100% - 24px\); display: block; padding: 8px 10px; \}/);
-  assert.match(polish, /#scene-ui\.hero \.copy p\[data-kit-note\]::after \{[^}]*font: 600 12px\/1\.2 "Segoe UI", sans-serif/);
-  assert.match(polish, /#scene-ui\.hero \.copy p\[data-kit-note\]::after \{[^}]*white-space: pre-line/);
-  assert.match(main, /dataset\.mobileSummary = `\$\{data\.CLASSES\[classId\]\.n\} · Lv \$\{state\.hero\.level\}\\nATK[\s\S]*?\\nMP/);
+test('Hero identity and progress stay in the bottom dock on desktop and compact views', () => {
+  assert.match(polish, /#scene-ui\.hero \.copy\.hero-bottom-dock \{[^}]*position: absolute;[^}]*bottom: 12px; left: 50%;/);
+  assert.match(polish, /\.hero-bottom-dock > \.hero-dock-stats/);
+  assert.match(polish, /\.hero-bottom-dock > \.hero-dock-progress/);
+  assert.match(polish, /@media \(max-width: 959px\), \(max-height: 500px\) \{[\s\S]*?\.copy\.hero-bottom-dock \{[\s\S]*?bottom: 4px;/);
+  assert.doesNotMatch(main, /heroNote\.dataset\.mobileSummary/);
+  assert.match(polish, /\.hero-bottom-dock > \.hero-dock-stats \{\s*grid-column: 1;\s*grid-row: 2;/);
+  assert.match(polish, /\.hero-bottom-dock > \.hero-xp-meter \{\s*grid-column: 2;\s*grid-row: 2;/);
+  assert.match(main, /statLine\.classList\.add\('hero-dock-stats'\)/);
+  assert.match(main, /progressLine\.classList\.add\('hero-dock-progress'\)/);
+});
+
+test('Hero V5 codex fills the locked 6C panel and reserves clear responsive space', () => {
+  assert.match(polish, /#app\[data-view="hero"\] #stage-field\.panel-open #panel:has\(\.hero-v5-codex\) \{\s*display: grid; grid-template-rows: minmax\(0, 1fr\); top: 64px; right: 24px; bottom: 76px; left: 24px;/);
+  assert.match(polish, /#app\[data-view="hero"\] #stage-field\.panel-open #panel:has\(\.hero-v5-codex\) > #choices\.hero-v5-codex \{\s*display: block; width: 100%; height: 100%; min-height: 0; padding: 0; overflow: hidden;/);
+  assert.match(polish, /#choices\.hero-v5-codex \.hero-codex-panes \{[\s\S]*?grid-template-columns: minmax\(0, 1\.16fr\) minmax\(0, \.84fr\);/);
+  assert.match(polish, /#stage-field\.hero-codex-context #world \{ opacity: 0\.28;/);
+  assert.match(polish, /#app\[data-view="hero"\]\[data-class-choice="1"\] #nav \{ display: none !important; \}/);
+  assert.match(polish, /#scene-ui\.hero\[data-hero-mode="codex"\] \.hero-equipment-pillar \{ display: none; \}/);
+  assert.match(polish, /#scene-ui\.hero\[data-hero-mode="inventory"\] \.hero-inventory-panel \{ bottom: 84px; \}/);
+  assert.match(polish, /@media \(max-width: 959px\), \(max-height: 500px\) \{[\s\S]*?top: 52px; right: 8px; bottom: 76px; left: 8px; width: auto;/);
+  assert.match(polish, /#scene-ui\.hero\[data-hero-mode="inventory"\] \.hero-inventory-slots button\[data-hero-slot\] \{ width: 73px; height: 55px; min-height: 48px;[^}]*\}/);
+  assert.match(main, /const codexOpen = panelOpen && !selectedHeroSlot/);
 });
 
 test('short landscape Settings keeps every control visible below the game header', () => {
@@ -129,8 +148,28 @@ test('army formation cards show rank once as stars and keep the full unit label 
   assert.match(polish, /#board \.board-row\[data-army-row="roster"\]::-webkit-scrollbar-thumb \{[^}]*background: #bfa779/);
 });
 
-test('class-selection portraits keep their hit areas clear of the Hero inspector shortcut', () => {
-  assert.match(main, /detailActions\[view\] && !\(view === 'hero' && classChoiceOpen\(\)\)/);
+test('Hero mode uses its own Hall and codex controls without a second inspector shortcut', () => {
+  assert.match(main, /detailActions\[view\] && view !== 'hero'/);
+  assert.match(main, /\['equipment', 'Equipment'/);
+  assert.match(main, /\['skills', 'Skills'/);
+  assert.match(main, /\['spells', 'Spellbook'/);
+});
+
+test('Hero V5 selection has a bounded portrait roster, stat chips, growth bars and one gold entry action', () => {
+  assert.match(main, /portraitFrame\.className = 'portrait-choice-frame'/);
+  assert.match(main, /node\.append\(portraitFrame, label\)/);
+  assert.match(main, /previewStats\.className = 'class-stat-grid'/);
+  assert.match(main, /previewGrowth\.className = 'class-growth-list'/);
+  assert.match(main, /classTag\.textContent = String\(cls\.d \|\| 'Hero'\)/);
+  assert.match(main, /previewArmy\.className = 'class-starting-army'/);
+  assert.match(main, /spellModeToggle\.classList\.add\('class-spell-learning-toggle'\)/);
+  assert.match(main, /previewBody\.append\(previewHeading, previewDesc, previewStats, previewGrowth, previewSpell, previewArmy\)/);
+  assert.match(main, /previewCard\.append\(previewBody, spellModeToggle, enterBtn\)/);
+  assert.match(main, /if \(classOpen\) \{\s*host\.replaceChildren\(left, mid, right\);\s*return;/);
+  assert.match(polish, /\.portrait-choice-label \{\s*position: static/);
+  assert.match(polish, /\.class-growth-track i \{ display: block; height: 100%;/);
+  assert.match(polish, /\.class-preview-card \.class-enter-cta \{[^}]*background: linear-gradient\(180deg/);
+  assert.match(polish, /#scene-ui\.hero\[data-hero-mode="selection"\] \.hero-selection-nameplate/);
 });
 
 test('Defense removes completed deployment actions and never labels an undeployed stack as deployed', () => {
@@ -160,21 +199,33 @@ test('short-landscape deployment keeps its roster strip and 48px actions in sepa
 
 test('Hero skills and spellbook have separate, compact and accessible workspaces', () => {
   assert.match(main, /let heroDetailTab = 'skills';/);
-  assert.match(main, /tabs\.setAttribute\('aria-label', 'Hero details'\)/);
-  assert.match(main, /node\.setAttribute\('aria-pressed', String\(heroDetailTab === id\)\)/);
-  assert.match(main, /skills\.className = 'sigil-grid hero-sigil-grid';/);
-  assert.match(main, /spells\.className = 'sigil-grid hero-sigil-grid hero-spell-grid';/);
-  assert.match(main, /node\.dataset\.skillOffer = offered \? 'available' : 'not-offered';/);
-  assert.match(main, /offerBadge\.textContent = 'OFFER';/);
-  assert.match(main, /stateBadge\.textContent = eligible \? 'LOW MP' : 'WIS ' \+ \(spell\.lv - 1\);/);
-  assert.match(main, /node\.setAttribute\('aria-label', spell\.n \+ '\. ' \+ spell\.d \+ ' ' \+ availability \+ ' Current mana '/);
-  assert.match(polish, /#choices \.hero-sigil-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(polish, /#choices \.hero-spell-grid \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-  assert.match(polish, /#choices \.hero-stat-grid \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(polish, /\.hero-spell-grid button\.sigil img \{[^}]*border-radius: 50%/);
-  assert.match(polish, /button\.sigil\[data-skill-offer="available"\] \{[^}]*#edcd77/);
-  assert.match(polish, /hero-spell-grid button\.sigil \.sigil-name \{[^}]*-webkit-line-clamp: 2[^}]*white-space: normal/);
-  assert.match(polish, /hero-spell-grid button\.sigil \.sigil-lock-badge \{/);
+  assert.match(main, /tabs\.setAttribute\('aria-label', 'Hero detail views'\)/);
+  assert.match(main, /node\.setAttribute\('aria-pressed', String\(id === heroDetailTab\)\)/);
+  assert.match(main, /treePane\.className = 'hero-skill-tree-pane';/);
+  assert.match(main, /spellPane\.className = 'hero-spellbook-pane';/);
+  assert.match(main, /skills\.className = 'hero-skill-path-cards';/);
+  assert.match(main, /spellGrid\.className = 'hero-sigil-grid hero-spell-grid';/);
+  assert.match(main, /inspect\.dataset\.skillOffer = offered \? 'available' : 'not-offered';/);
+  assert.match(main, /effect\.textContent = heroSkillRankEffect\(id, level\)/);
+  assert.match(main, /pips\.className = 'hero-skill-pips'/);
+  assert.match(main, /className = 'hero-skill-offer'/);
+  assert.match(main, /if \(codexMode\) modes\.push\(\['commander', 'Details'/);
+  assert.match(main, /if \(heroCommanderDetailsOpen\) \{\s*const footer = document\.createElement\('section'\)/);
+  assert.match(main, /mode\.setAttribute\('aria-expanded', String\(heroCommanderDetailsOpen\)\)/);
+  assert.match(main, /4\.2% per morale point, capped at 12\.6%/);
+  assert.match(main, /ruleSummary\.textContent = 'Full rule'/);
+  assert.doesNotMatch(main, /heroDetailTab === 'spells' && panelOpen && !selectedHeroSlot && terrainFile/);
+  assert.match(main, /const stateLabel = feedback === 'wisdom' \? `WIS/);
+  assert.match(main, /spellEffect\(id, stats\.pow\)/);
+  assert.match(polish, /\.hero-skill-path-cards \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(polish, /\.hero-spellbook-pane \.hero-spell-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(polish, /\.hero-spellbook-pane \.hero-spell-grid button\.sigil \.game-ui-icon[^}]*border-radius: 50%/);
+  assert.match(polish, /\.hero-spellbook-pane \.hero-spell-grid button\.sigil \.sigil-name[^}]*line-height: 1\.2/);
+  assert.match(polish, /\.hero-spellbook-pane \.hero-spell-grid button\.sigil \.sigil-lock-badge/);
+  assert.match(polish, /\.hero-skill-pips i\[data-active="true"\]/);
+  assert.match(polish, /\.hero-skill-offer button \{ min-width: 48px; min-height: 48px;/);
+  assert.match(polish, /grid-template-rows: 48px auto auto/);
+  assert.match(polish, /grid-template-rows: 32px auto auto/);
 });
 
 test('Forge opens its M22 recipe panel with four quality tiers and a reachable six-slot rail', () => {
@@ -199,8 +250,9 @@ test('Forge opens its M22 recipe panel with four quality tiers and a reachable s
   }
 });
 test('short landscape keeps home actions at 48px and fits the menu destination grid', () => {
-  assert.match(polish, /#gate-actions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 8px; \}/);
-  assert.match(polish, /#gate-actions button \{ min-height: 48px;/);
+  assert.match(game, /@media \(max-height: 500px\) \{[\s\S]*?#gate-actions button\.gate-primary-btn \{[\s\S]*?min-height: 48px;/);
+  assert.match(game, /@media \(max-height: 500px\) \{[\s\S]*?#gate-actions button\.gate-nav-link \{[\s\S]*?min-height: 48px;/);
+  assert.match(game, /@media \(max-height: 500px\) \{[\s\S]*?\.gate-util-btn \{[\s\S]*?min-height: 48px;/);
   assert.match(main, /panel\.dataset\.sheet = menuSheet \? 'menu' : resourceSheet \? 'resources' : siteChoices \? 'sites' : kingdomActionSheet \? 'kingdom-actions' : kingdomBuildSite \? 'kingdom-build' : view === 'market' \? 'market-inspector' : view === 'kingdom' && state\?\.plots\.some\(plot => plot\.id === selected\) \? 'kingdom-building' : view === 'defense' \? \(state\?\.defense \? 'defense-session' : 'defense-preparation'\) : 'content';/);
   assert.match(main, /startChoice\.classList\.add\('defense-start-action'\)/);
   assert.match(polish, /#panel\[data-sheet="defense-preparation"\] #panel-close \{ position: absolute; top: 8px; right: 8px; z-index: 11; margin: 0; \}/);
@@ -215,14 +267,16 @@ test('short landscape keeps home actions at 48px and fits the menu destination g
   assert.match(polish, /#scene-ui\.support:has\(\[data-market-good\]\) article > button \{ min-width: 0; min-height: 48px;/);
 });
 
-test('saved campaign gate groups its M01 primary and secondary actions', () => {
-  assert.match(polish, /#gate \{ width: clamp\(260px, 30vw, 400px\); \}/);
-  assert.match(polish, /#gate\[data-campaign-state="saved"\] #gate-actions \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*?margin-top: clamp\(16px, 4vh, 30px\);/);
-  assert.match(polish, /\[data-choice="continue"\],\s*#gate\[data-campaign-state="saved"\] #gate-actions \[data-choice="new-campaign"\] \{ grid-column: 1 \/ -1;/);
-  assert.match(polish, /#gate\[data-campaign-state="saved"\] #gate-actions \[data-choice="open-load"\] \{ grid-column: 2; grid-row: 3; \}/);
-  assert.match(polish, /#gate\[data-campaign-state="saved"\] #gate-actions \[data-choice="open-settings"\] \{ grid-column: 1; grid-row: 3; \}/);
-  assert.match(main, /add\('Save\/Load', 'open-load'/);
-  assert.match(polish, /#gate\[data-campaign-state="saved"\] \{ justify-content: space-between; padding-top: 12px; \}/);
+test('saved campaign gate groups its approved primary, secondary, and utility actions without World preview', () => {
+  assert.match(game, /\.gate-left \{[\s\S]*?width: min\(420px, 46%\);/);
+  assert.match(game, /\.gate-primary-wrap \{[\s\S]*?clip-path: polygon\(/);
+  assert.match(game, /#gate-actions button\.gate-nav-link \{[\s\S]*?background: transparent;/);
+  assert.match(indexHtml, /id="gate-utilities"[\s\S]*?data-choice="open-settings"[\s\S]*?data-choice="toggle-audio"[\s\S]*?id="gate-report"/);
+  assert.match(main, /makePrimary\('Continue', `\$\{ageName\} · Day \$\{state\.day\}`, 'continue', 'ui-play'/);
+  assert.match(main, /makeSecondary\('New Campaign', 'new-campaign', 'nav-war'/);
+  assert.match(main, /makeSecondary\('Load Game', 'open-load', 'ui-story'/);
+  const gateFn = main.slice(main.indexOf('function paintGate()'), main.indexOf('function home()'));
+  assert.doesNotMatch(gateFn, /open-world-preview/);
 });
 
 test('Defense preparation opens one inspector start action without cloning it into the dock', () => {
@@ -418,20 +472,29 @@ test('M23 Hero inventory binds real carried items to six equipment slots and ite
   assert.match(main, /GEAR_SLOTS\.forEach\(\(slot, index\) =>/);
   assert.match(main, /socket\.dataset\.slotNumber = String\(index \+ 1\)/);
   assert.match(main, /back\.setAttribute\('aria-label', 'Back to Hero details'\)/);
-  assert.match(main, /for \(const item of state\.inventory\)/);
-  assert.match(main, /selectGearIcon\(gearIcons\.icons, item\.slot, item\)/);
+  assert.match(main, /function visibleHeroInventoryItems\(filter = heroInventoryFilter\)/);
+  assert.match(main, /filterHeroInventoryItems\(state\?\.inventory, filter\)/);
+  assert.match(main, /function currentVisibleHeroInventoryItem\(expectedId\)/);
+  assert.match(main, /currentHeroInventoryItem\(visibleHeroInventoryItems\(\)\)/);
+  assert.match(main, /for \(const item of visibleItems\)/);
+  assert.match(main, /heroInventoryIcon\(item, ''\)/);
   assert.match(main, /aria-label', `\$\{itemTitle\(item\)\}\. \$\{bonusText\(item\)\}\. \$\{statProjection\(item\)\}\./);
-  assert.match(main, /button\('Equip', \(\) => act\('EQUIP', \{ itemId: item\.id \}\)/);
+  assert.match(main, /const target = currentVisibleHeroInventoryItem\(item\.id\);\s*if \(!target \|\| target\.slot !== item\.slot\) return;\s*act\('EQUIP', \{ itemId: target\.id \}\);/);
+  assert.match(main, /if \(!target \|\| target\.kind !== 'gear' \|\| target\.slot !== item\.slot\) return;/);
   assert.match(main, /button\(`Unequip \$\{slotName\[item\.slot\]\}`/);
-  assert.match(main, /button\('Compare in Forge'/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-slots \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-panel \{[\s\S]*?grid-template-columns: minmax\(0, 1\.25fr\) minmax\(280px, \.9fr\)/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-panel \{[\s\S]*?left: 9\.5%;[\s\S]*?bottom: 24px;[\s\S]*?width: min\(1045px, calc\(100% - 19%\)\);[\s\S]*?height: min\(388px, 54vh\)/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-detail \{[\s\S]*?grid-template-columns: 110px minmax\(0, 1fr\)/);
-  assert.match(polish, /\.hero-inventory-slots button\[data-hero-slot\]::after \{[\s\S]*?attr\(data-slot-number\)[\s\S]*?attr\(data-slot-name\)/);
-  assert.match(polish, /body:has\(#scene-ui\.hero\[data-hero-detail-tab="inventory"\]\) #nav/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-back \{[\s\S]*?top: 70px;[\s\S]*?width: 48px/);
-  assert.match(polish, /@media \(max-height: 500px\) \{\s*#scene-ui\.hero \.hero-inventory-slots/);
+  assert.match(main, /button\('Forge'/);
+  assert.match(main, /className = 'hero-inventory-empty'/);
+  assert.match(main, /currentHeroInventoryItem\(visibleHeroInventoryItems\(\)\);/);
+  assert.match(main, /setPanel\(false, \{ keepInventoryTab: true \}\);/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-slots \{[\s\S]*?grid-template-columns: 1fr/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-panel \{[\s\S]*?top: 78px; right: 12px; bottom: 16px; width: min\(650px, 46vw\)/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-panel \{[\s\S]*?grid-template-rows: auto auto minmax\(48px, 1fr\) auto/);
+  assert.match(polish, /#scene-ui\.hero \.hero-compare-deck \{ display: grid;[\s\S]*?grid-template-columns: minmax\(0, 1fr\) minmax\(0, \.9fr\) minmax\(0, 1fr\)/);
+  assert.match(polish, /\.hero-inventory-slots button\[data-hero-slot\]::after \{ content: attr\(data-slot-name\)/);
+  assert.match(polish, /#scene-ui\.hero\[data-hero-mode="inventory"\] \.hero-inventory-slots/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-back \{ top: 58px; left: 14px; \}/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-back \{ top: 58px; left: 72px; \}/);
+  assert.match(polish, /@media \(max-width: 959px\), \(max-height: 500px\) \{[\s\S]*?#scene-ui\.hero \.hero-inventory-panel \{ top: 59px; right: 5px; bottom: 5px/);
 });
 
 test('Workstream 1.4.2: Army showcase normalizes visible troop heights so Heavy >= Melee >= Ranged in every age', () => {
@@ -452,7 +515,8 @@ test('Workstream 1.4.2: Army showcase normalizes visible troop heights so Heavy 
 test('Workstream 1.3 & 1.4: clean button gradient, no Hero Room wireframe, chrome consistency, and native <dialog> confirm', () => {
   assert.doesNotMatch(polish, /15-supporting-ui-materials\.png/, 'ghost coin-circle sheet removed from buttons and sigils');
   assert.doesNotMatch(heroRoom, /hero-masonry|hero-floor|04-supporting-chapter-4\.png|for \(let i = -3; i <= 3/);
-  assert.match(polish, /#app\[data-class-choice="1"\] #nav,\s*#app\[data-class-choice="1"\] #resources,\s*#app\[data-class-choice="1"\] #status,\s*#app\[data-class-choice="1"\] #save \{\s*display: none !important;/);
+  assert.doesNotMatch(polish, /#app\[data-class-choice="1"\] #resources/);
+  assert.match(polish, /#app\[data-view="hero"\] #resources \{ gap: 6px; min-height: 34px;/);
   assert.match(main, /\$\('app'\)\.dataset\.classChoice = view === 'hero' && classChoiceOpen\(\) \? '1' : '0';/);
   assert.match(polish, /#app:not\(\[data-view="home"\]\):not\(\[data-view="campaignMapSelect"\]\):not\(\[data-combat="1"\]\):not\(\[data-class-choice="1"\]\):not\(\[data-bridge-focus="central-stone-bridge"\]\) #nav \{/);
   assert.match(game, /#app > header h1 \{\s*padding: 5px 12px;\s*border-radius: 999px;/);

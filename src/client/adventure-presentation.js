@@ -555,7 +555,7 @@ export function dioramaShrineOverride(assetId) {
   return null;
 }
 
-export const GRASSLANDS_SHRINE_COVER = `${ADVENTURE_DIORAMA}grasslands-shrine-ground-v2.webp`;
+export const GRASSLANDS_SHRINE_COVER = `${ADVENTURE_DIORAMA}grasslands-shrine-ground.webp`;
 
 export function travelSurfaceFor(worldId, geometry, x, y) {
   const cx = Math.floor(Number(x) || 0);

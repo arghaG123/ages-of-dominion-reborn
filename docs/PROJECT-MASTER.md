@@ -240,6 +240,7 @@ Phase D uses a separate Healer without the tutorial. Cover manual practice, both
 | QA | The owner deleted 29,565 QA files including test imports, saved witnesses and verification media. Find remaining dependencies before claiming a complete run. Historical Mage Day 369, revision 135268, 63 exports and 4,339 transactions, and Healer best 13 are recovery clues only. Do not fabricate a missing chain. |
 | Storage | The artwork archive was verified during cleanup. Generated web output, previous delivered APK, output, scratch and the mocks junction were removed. Documentation was consolidated and the previous text preserved. |
 | Acceptance | Independent desktop, visual, human listening and recognition, native, physical device and owner checks remain open. No fresh game test or build accompanied this documentation change. |
+| Hero Hall V5 | Repair is underway in the working tree. Inventory action safety and selection/codex layout have code and regression coverage, with 66/66 targeted tests passing. Full suite, all-age art corrections and live visual verification remain open. APK and owner acceptance remain on hold. |
 
 At handoff, update this table first. Keep `CURRENT-STATUS.md`, `docs/SESSION-HANDOFF.md` and `docs/BUILD-PROGRESS.md` as short dated pointers. Report changes, evidence and open risks in one place. Preserve missing or blocked rows and name the precise next action.
 

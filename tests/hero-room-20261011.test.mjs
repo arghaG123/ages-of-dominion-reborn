@@ -3,9 +3,61 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import heroBodies from '../src/data/hero-bodies-20261011.json' with { type: 'json' };
-import { bodyMatchesKit, fitBody, heroBody, kitEra, selectGearIcon } from '../src/client/hero-room.js';
+import heroKitEras from '../src/data/hero-kit-eras-20261017.json' with { type: 'json' };
+import heroHalls from '../src/data/hero-halls-20261228.json' with { type: 'json' };
+import { bodyMatchesKit, drawHeroRoom, fitBody, heroBody, heroHallBackdrop, kitEra, selectGearIcon } from '../src/client/hero-room.js';
 
-test('hero body contract: eight static standing bodies exist with pinned bytes', () => {
+function webpDimensions(bytes) {
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', 'WebP RIFF container');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', 'WebP signature');
+  assert.equal(bytes.toString('ascii', 12, 16), 'VP8 ', 'lossy VP8 image chunk');
+  assert.deepEqual([...bytes.subarray(23, 26)], [0x9d, 0x01, 0x2a], 'VP8 frame start code');
+  return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+}
+
+test('hero halls catalog covers all four eras with pinned files and frozen dais geometry', () => {
+  assert.equal(heroHalls.version, 'hero-halls-v5-20261228');
+  assert.deepEqual(heroHalls.stage, [1376, 768]);
+  assert.deepEqual(heroHalls.daisCenter, [688, 582]);
+  assert.equal(heroHalls.panelOffsetX, -218);
+  assert.equal(heroHalls.panelDaisX, 470);
+  assert.equal(heroHalls.inventoryOffsetX, -312);
+  assert.equal(heroHalls.inventoryDaisX, 376);
+  assert.deepEqual(Object.keys(heroHalls.eras), ['ancient', 'medieval', 'powder', 'mech']);
+  for (const [era, hall] of Object.entries(heroHalls.eras)) {
+    assert.equal(hall.width, 1376, `${era} hall width`);
+    assert.equal(hall.height, 768, `${era} hall height`);
+    assert.ok(fs.existsSync(hall.file), `${era} hall file exists`);
+    const bytes = fs.readFileSync(hall.file);
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), hall.sha256, `${era} hall SHA`);
+    assert.deepEqual(webpDimensions(bytes), [1376, 768], `${era} hall decodes to catalog dimensions`);
+  }
+  assert.deepEqual([0, 3, 4, 6].map(age => heroHallBackdrop(age).backgroundOffsetY), [0, 0, 0, 0]);
+});
+
+test('Ancient compass registration uses the full-bleed plate and keeps the hero foot on the common target', () => {
+  const makeNode = (name, attributes = {}) => ({
+    name,
+    attributes: { ...attributes },
+    children: [],
+    setAttribute(key, value) { this.attributes[key] = value; },
+    append(child) { this.children.push(child); },
+  });
+  const world = makeNode('svg');
+  const state = { age: 0, hero: { class: 'knight', equip: {} } };
+  const stage = drawHeroRoom(world, makeNode, { state, cssScale: 1, portraitCard: () => null, pendingPortrait: () => null, panelOpen: false, inventoryMode: false });
+  const backdrop = world.children.find(node => node.attributes['data-hall-backdrop'] === 'ancient');
+  const bodyGroup = world.children.find(node => node.attributes['data-actor'] === 'knight');
+  const body = bodyGroup?.children.find(node => node.attributes['data-body']);
+  assert.equal(backdrop?.attributes.y, 0);
+  assert.equal(backdrop?.attributes.width, 1376);
+  assert.equal(backdrop?.attributes.height, 768);
+  assert.equal(stage.figure.y, 582);
+  assert.ok(body);
+  assert.ok(Math.abs(Number(body.attributes.y) + Number(body.attributes.height) * heroBody('knight', 0).foot[1] - 582) < 0.001);
+});
+
+test('Hero Hall V5 body contract: eight Medieval bases and all 32 era plates share the pinned ground', () => {
   const ids = Object.keys(heroBodies.bodies);
   assert.equal(ids.length, 8);
   assert.ok(heroBodies.bodies.healer, 'Healer standing body must be present');
@@ -17,14 +69,21 @@ test('hero body contract: eight static standing bodies exist with pinned bytes',
     assert.equal(body.cropROIConvention, 'half-open-xyxy');
     assert.ok(body.cropROI[2] > body.cropROI[0] && body.cropROI[3] > body.cropROI[1]);
     assert.equal(body.notRig, true);
-    if (id === 'healer') {
-      assert.equal(body.status, 'COMPLETE_BODY_CANDIDATE');
-      assert.equal(body.assembly.method, 'complete-body-extraction');
-      assert.ok(body.foot[1] > 0.98, 'feet sit on the bottom of the plate');
-      assert.equal(body.matteRepair.staffExtendedBelowBoots, 0);
-    } else {
-      assert.equal(body.status, 'PARTIAL');
-      assert.ok(body.foot[1] > 0.9 && body.foot[1] <= 1, `${id} foot anchor must sit at the matte bottom`);
+    assert.equal(body.height, 816);
+    assert.deepEqual(body.foot, [0.5, 0.931373]);
+    assert.equal(body.status, 'COMPLETE_BODY_CANDIDATE');
+    assert.equal(body.matteRepair.staffExtendedBelowBoots, 0);
+    if (id === 'healer') assert.equal(body.assembly.method, 'complete-body-extraction');
+  }
+
+  for (const [id, eras] of Object.entries(heroKitEras.classes)) {
+    for (const [era, variant] of Object.entries(eras)) {
+      assert.equal(variant.height, 816, `${id}/${era} height`);
+      assert.deepEqual(variant.foot, [0.5, 0.931373], `${id}/${era} foot anchor`);
+      assert.equal(variant.propPixelsBelowBoots, 0, `${id}/${era} prop pixels below boots`);
+      assert.equal(variant.staffExtendedBelowBoots, 0, `${id}/${era} staff below boots`);
+      assert.ok(fs.existsSync(variant.file), `${id}/${era} file exists`);
+      assert.equal(crypto.createHash('sha256').update(fs.readFileSync(variant.file)).digest('hex'), variant.sha256);
     }
   }
 });
@@ -44,72 +103,17 @@ test('kitEra maps the eight ages onto the four MASTER-PLAN kit eras', () => {
   assert.equal(kitEra(99), 'ancient');
 });
 
-test('Paladin Ancient and Mech kit repairs resolve to complete transparent PNG sources', () => {
-  for (const [age, era] of [[0, 'ancient'], [6, 'mech']]) {
-    const body = heroBody('paladin', age);
-    const bytes = fs.readFileSync(body.file);
-    const sha = crypto.createHash('sha256').update(bytes).digest('hex');
-    assert.equal(body.depictedKitEra, era);
-    assert.equal(body.width, 1024);
-    assert.equal(body.height, 1536);
-    assert.equal(bytes.readUInt32BE(16), body.width, `${era} PNG width matches its catalog row`);
-    assert.equal(bytes.readUInt32BE(20), body.height, `${era} PNG height matches its catalog row`);
-    assert.equal(bytes[25], 6, `${era} PNG carries RGBA alpha`);
-    assert.equal(bytes.length, body.bytes, `${era} byte length matches its catalog row`);
-    assert.equal(sha, body.sha256, `${era} SHA-256 matches its catalog row`);
-    assert.ok(body.foot[1] > 0.97, `${era} foot anchor reaches the ground line`);
+test('all eight ages resolve the correct V5 class body era with a common foot anchor', () => {
+  for (let age = 0; age < 8; age++) {
+    const expectedEra = kitEra(age);
+    for (const classId of Object.keys(heroKitEras.classes)) {
+      const body = heroBody(classId, age);
+      assert.equal(body.depictedKitEra, expectedEra, `${classId} age ${age} era`);
+      assert.equal(body.height, 816);
+      assert.deepEqual(body.foot, [0.5, 0.931373]);
+      assert.equal(body.file, heroKitEras.classes[classId][expectedEra].file);
+    }
   }
-});
-
-test('Ranger Ancient uses the versioned transparent cutout with its reviewed foot anchor', () => {
-  const body = heroBody('ranger', 0);
-  const bytes = fs.readFileSync(body.file);
-  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
-  assert.equal(body.id, 'class-ranger-ancient-v2');
-  assert.equal(body.file.endsWith('/class-ranger-ancient-v2.png'), true);
-  assert.equal(body.width, 1100);
-  assert.equal(body.height, 1429);
-  assert.equal(bytes.readUInt32BE(16), body.width);
-  assert.equal(bytes.readUInt32BE(20), body.height);
-  assert.equal(bytes[25], 6, 'the replacement retains RGBA transparency');
-  assert.equal(bytes.length, body.bytes);
-  assert.equal(sha, body.sha256);
-  assert.deepEqual(body.foot, [0.683957, 1]);
-  assert.equal(body.depictedKitEra, 'ancient');
-});
-
-test('Healer Medieval uses the versioned matte repair, with centered boot contact and true alpha', () => {
-  const body = heroBody('healer', 3);
-  const bytes = fs.readFileSync(body.file);
-  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
-  assert.equal(body.id, 'class-healer-medieval-v2');
-  assert.equal(body.file.endsWith('/class-healer-medieval-v2.png'), true);
-  assert.equal(body.width, 966);
-  assert.equal(body.height, 1628);
-  assert.equal(bytes.readUInt32BE(16), body.width);
-  assert.equal(bytes.readUInt32BE(20), body.height);
-  assert.equal(bytes[25], 6, 'the replacement retains RGBA transparency');
-  assert.equal(bytes.length, body.bytes);
-  assert.equal(sha, body.sha256);
-  assert.deepEqual(body.foot, [0.586, 1]);
-  assert.equal(body.depictedKitEra, 'medieval');
-});
-
-test('Warlock Mech uses the versioned transparent cutout without a floor matte', () => {
-  const body = heroBody('warlock', 6);
-  const bytes = fs.readFileSync(body.file);
-  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
-  assert.equal(body.id, 'class-warlock-mech-v2');
-  assert.equal(body.file.endsWith('/class-warlock-mech-v2.png'), true);
-  assert.equal(body.width, 805);
-  assert.equal(body.height, 1954);
-  assert.equal(bytes.readUInt32BE(16), body.width);
-  assert.equal(bytes.readUInt32BE(20), body.height);
-  assert.equal(bytes[25], 6, 'the replacement retains RGBA transparency');
-  assert.equal(bytes.length, body.bytes);
-  assert.equal(sha, body.sha256);
-  assert.deepEqual(body.foot, [0.578, 1]);
-  assert.equal(body.depictedKitEra, 'mech');
 });
 
 test('the reviewed steel knight is not worn Stone gear, and icons follow the item age', () => {
@@ -117,7 +121,7 @@ test('the reviewed steel knight is not worn Stone gear, and icons follow the ite
   assert.equal(knight.depictedKitEra, 'medieval');
   assert.equal(bodyMatchesKit(knight, 0), false);
   assert.equal(bodyMatchesKit(knight, 3), true);
-  assert.equal(bodyMatchesKit(heroBody('ranger'), 0), false);
+  assert.equal(bodyMatchesKit(heroBody('ranger', 0), 0), true);
   const icons = [
     { id: 'stone', slot: 'weapon', age: 0 },
     { id: 'bronze', slot: 'weapon', age: 1 },

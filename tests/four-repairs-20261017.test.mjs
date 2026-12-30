@@ -338,7 +338,7 @@ test('food, wood, stone, gold, Menu and Save stay in separate bounds', () => {
   assert.equal(before - 25, state.resources.wood);
 });
 
-test('forge equip and unequip preserve item identity and only draw a supported body attachment', () => {
+test('Hero Hall equip and unequip preserve item identity with socket-only appearance', () => {
   let state = fresh();
   state.resources = { food: 1e12, wood: 1e12, stone: 1e12, gold: 1e12 };
   const layoutBalance = reload(state);
@@ -366,21 +366,10 @@ test('forge equip and unequip preserve item identity and only draw a supported b
     assert.ok(mark.socketIcon);
     const inventoryIcon = selectGearIcon(gearIcons.icons, slot, state.hero.equip[slot])?.file;
     assert.ok(inventoryIcon, `${slot} needs an age-matched inventory icon`);
-    const expectedAnchors = bodyJoints(heroBody(state.hero.class, state.age), state.hero.class);
-    if (slot === 'weapon' && state.age === 0) {
-      assert.equal(mark.appearance, 'attached-asset');
-      assert.equal(mark.appearanceFile, 'assets/derivatives/worn-gear-20261018/flint-club-stone.png');
-      assert.deepEqual(mark.anchor, expectedAnchors.weapon);
-      assert.notEqual(mark.appearanceFile, inventoryIcon, 'the inventory plate is not used as the held prop');
-    } else {
-      // F10 restored source-backed wearable layers across all six gear slots and ages.
-      assert.equal(mark.appearance, 'attached-asset', `${slot} uses its source-backed wearable layer`);
-      assert.ok(mark.appearanceFile, `${slot} provides a non-empty wearable layer path`);
-      assert.equal(fs.existsSync(mark.appearanceFile), true, `${slot} wearable layer file exists`);
-      assert.deepEqual(mark.anchor, expectedAnchors[slot]);
-      assert.notEqual(mark.appearanceFile, inventoryIcon, 'the inventory plate is not used as the worn layer');
-      assert.equal(mark.socketIcon, inventoryIcon, 'equipped item remains visible in its socket');
-    }
+    assert.equal(mark.appearance, 'socket-only', `${slot} has no Hero Hall body overlay`);
+    assert.equal(mark.appearanceFile, '', `${slot} has no body asset`);
+    assert.equal(mark.anchor, null, `${slot} has no body anchor`);
+    assert.equal(mark.socketIcon, inventoryIcon, 'equipped item remains visible in its socket');
     if (slot === 'weapon') {
       const wornSave = reload(state);
       assert.equal(wornSave.hero.equip.weapon.id, bagItem.id);
@@ -413,6 +402,8 @@ test('every class standing body matches the age kit, and the healer staff ends a
     for (const age of [0, 3, 4, 7]) {
       const body = heroBody(classId, age);
       assert.equal(body.depictedKitEra, kitEra(age), `${classId} at age ${age}`);
+      assert.equal(body.propPixelsBelowBoots, 0, `${classId} at age ${age} prop pixels`);
+      assert.equal(body.staffExtendedBelowBoots, 0, `${classId} at age ${age} staff pixels`);
       assert.equal(fs.existsSync(body.file), true);
       const sha = crypto.createHash('sha256').update(fs.readFileSync(body.file)).digest('hex');
       assert.equal(sha, body.sha256);
@@ -428,7 +419,9 @@ px = im.load()
 foot = int(round(float(sys.argv[2]) * h))
 below = 0
 for y in range(foot + 1, h):
-    below += sum(1 for x in range(w) if px[x, y][3] > 20)
+    # The grounded plate includes a dark baked contact shadow below the feet.
+    # Count visible colored foreground pixels so shadow alpha is not mistaken for a staff hit.
+    below += sum(1 for x in range(w) if max(px[x, y][0], px[x, y][1], px[x, y][2]) > 45)
 print(below)
 `, healer.file, String(healer.foot[1])], { encoding: 'utf8' });
   assert.equal(probe.status, 0, probe.stderr);

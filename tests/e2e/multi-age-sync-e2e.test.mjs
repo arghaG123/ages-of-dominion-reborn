@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 import contract from '../../src/data/implementation-contract.json' with { type: 'json' };
 import data from '../../src/data/reference-data.json' with { type: 'json' };
 import ageBuildings from '../../src/data/age-buildings.json' with { type: 'json' };
 import heroKitEras from '../../src/data/hero-kit-eras-20261017.json' with { type: 'json' };
+import heroHalls from '../../src/data/hero-halls-20261228.json' with { type: 'json' };
+import { portraitCard } from '../../src/client/portraits.js';
+import { kitEra } from '../../src/client/hero-room.js';
 import adventureWorlds from '../../src/data/adventure-worlds.json' with { type: 'json' };
 import { DISPLAY_HEIGHT, SIZE_LADDER, displayedCssHeight, mountForBiome, spriteWorldHeight } from '../../src/client/adventure-presentation.js';
 import { newCampaign, command, validate } from '../../src/core/campaign.js';
@@ -17,10 +22,7 @@ const AGE_NAMES = ['stone', 'bronze', 'iron', 'medieval', 'gunpowder', 'industri
 const KIT_ERAS = ['ancient', 'medieval', 'powder', 'mech'];
 
 function eraForAge(age) {
-  if (age <= 2) return 'ancient';
-  if (age <= 4) return 'medieval';
-  if (age <= 6) return 'powder';
-  return 'mech';
+  return kitEra(age);
 }
 
 // =========================================================================
@@ -149,6 +151,9 @@ test('F25.3: Age advance command updates age counter and unlocks era buildings',
   state.age = 3;
   assert.equal(eraForAge(state.age), 'medieval');
 
+  state.age = 4;
+  assert.equal(eraForAge(state.age), 'powder');
+
   // Advance to Gunpowder Age (5)
   state.age = 5;
   assert.equal(eraForAge(state.age), 'powder');
@@ -179,6 +184,44 @@ test('F25.5: Economic scaling: Recruit costs and market quotes scale progressive
 
   assert.ok(recruitMedieval.gold >= recruitStone.gold, 'Recruit cost scales up or stays solid by age');
   assert.ok(recruitFuture.gold >= recruitMedieval.gold, 'Future recruit cost scales up by age');
+});
+
+test('F25.6: All 32 V5 heroes and portraits synchronize with four halls across the eight age map', () => {
+  const agesByEra = { ancient: [0, 1, 2], medieval: [3], powder: [4, 5], mech: [6, 7] };
+  assert.deepEqual(Array.from({ length: 8 }, (_, age) => kitEra(age)), [
+    'ancient', 'ancient', 'ancient', 'medieval', 'powder', 'powder', 'mech', 'mech',
+  ]);
+  assert.deepEqual(Object.keys(heroHalls.eras), ['ancient', 'medieval', 'powder', 'mech']);
+  assert.deepEqual(heroHalls.daisCenter, [688, 582]);
+  let plateCount = 0;
+  let portraitCount = 0;
+  for (const [era, ages] of Object.entries(agesByEra)) {
+    const hall = heroHalls.eras[era];
+    assert.ok(fs.existsSync(hall.file), `${era} Hall exists`);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(hall.file)).digest('hex'), hall.sha256);
+    for (const [classId, eras] of Object.entries(heroKitEras.classes)) {
+      const plate = eras[era];
+      assert.ok(plate, `${classId}/${era} body exists`);
+      assert.equal(plate.height, 816);
+      assert.deepEqual(plate.foot, [0.5, 0.931373]);
+      assert.equal(plate.propPixelsBelowBoots, 0);
+      assert.equal(crypto.createHash('sha256').update(fs.readFileSync(plate.file)).digest('hex'), plate.sha256);
+      plateCount++;
+      for (const age of ages) {
+        const portrait = portraitCard(classId, age);
+        assert.ok(portrait, `${classId} portrait resolves at Age ${age}`);
+        assert.equal(portrait.era, era);
+        assert.equal(portrait.width, 320);
+        assert.equal(portrait.height, 320);
+        assert.match(portrait.file, new RegExp(`port-${classId}-${era}\\.webp$`));
+        portraitCount++;
+      }
+    }
+  }
+  assert.equal(plateCount, 32);
+  assert.equal(Object.keys(heroKitEras.classes).length, 8);
+  assert.equal(portraitCount, 64, 'the 32 portrait assets resolve across all ages sharing their four kit eras');
+  assert.equal(portraitCard('knight', 0).era, 'ancient', 'Knight portrait gap is closed at Age 0');
 });
 
 // =========================================================================

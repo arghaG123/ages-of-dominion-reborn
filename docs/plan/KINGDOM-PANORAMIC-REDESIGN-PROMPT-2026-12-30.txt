@@ -1,0 +1,57 @@
+# IMPLEMENTATION ASSIGNMENT: Ages of Dominion — Panoramic HD 3D Kingdom Redesign
+
+Implement the owner-approved **Panoramic HD 3D Living Kingdom** (all 8 Campaign Ages `0..7` + automatic Day-1 Early Frontier progression, 47 Blender 3D animated sprite-sheets, live AoE4 construction, automatic 7-state weather, automatic Day/Sunset/Dusk/Night lighting, procedural ambient audio, inertial camera, Cinema/Photo Mode, and Era-adaptive HUD) in `c:\dev\ages-of-dominion-reborn`.
+
+**Execute Tasks 1 through 9 in strict order. Do NOT skip steps, do NOT invent coordinates or styles, do NOT regenerate images or run Blender, and do NOT modify core campaign/rules/save/combat files or non-Kingdom screens.**
+
+---
+
+## 1. Read First (Authoritative Single Source of Truth)
+1. **Step-by-Step Implementation Plan (follow every task & checkbox verbatim):**
+   `docs/plan/KINGDOM-PANORAMIC-REDESIGN-IMPLEMENTATION-PLAN-2026-12-30.md`
+2. **Owner-Approved Playable Final Prototype (exact visuals, calibrated coordinates, shaders, weather, audio, UI):**
+   `docs/plan/references/kingdom-panoramic-20261230/panoramic-hd-kingdom-prototype.html`
+3. **Deterministic Production Asset Extractor (run in Task 1 — extracts all 61 WebP files + `src/data/kingdom-panoramic-20261230.json`):**
+   `docs/plan/references/kingdom-panoramic-20261230/scripts/extract_kingdom_panoramic_assets.py`
+
+---
+
+## 2. Hard Rules & Boundaries (Must Never Violate)
+1. **NEVER modify core engine or contract files:** Leave `src/core/campaign.js`, `src/core/rules.js`, `src/core/save.js`, `src/core/battle.js`, `src/core/mechanics.js`, `src/data/implementation-contract.json`, `src/data/stone-scene.json`, and `src/data/reference-data.json` completely untouched.
+2. **NEVER modify non-Kingdom screens:** Leave Home (`#gate`), Hero Hall V5 (`src/client/hero-room.js`, `hero-halls-20261228.json`, all 85 files in `assets/derivatives/hero-hall-v5-20261228/`), Adventure (`adventure-fx.js`, `adventure-presentation.js`), Tactical, Defense, Forge, Market, and Story untouched.
+3. **ZERO manual asset creation:** Run `python docs/plan/references/kingdom-panoramic-20261230/scripts/extract_kingdom_panoramic_assets.py` once to create all 61 verified WebP files (`4.00 MB`) under `assets/derivatives/kingdom-panoramic-20261230/` and `src/data/kingdom-panoramic-20261230.json`. Never delete legacy folders in `assets/derivatives/`.
+4. **ZERO prototype cheat/debug buttons on the shipped HUD:**
+   - **Age (`0..7`):** strictly driven by `state.age`.
+   - **Day-1 Early Frontier ↔ Settlement:** strictly automatic via `isDay1FrontierState(state)` (`age === 0 && builtNonHallPlots === 0 && walls.level === 0`).
+   - **Weather (all 7 states):** strictly automatic from `state.weather` (`clear`, `rain`, `storm`, `blizz`, `fog`, `sand`, `heat`).
+   - **Day → Golden Sunset → Lantern Dusk → Starlit Night:** strictly automatic via `computeAutomaticLighting()` (gameplay moves + gentle 10-minute ambient drift + End-Day overnight sweep + Defense night glow), with a client-only **Kingdom Lighting: Auto / Always Day** toggle inside Settings stored in `localStorage` key `'aod.kingdom.lighting'` (NEVER inside `state.settings`!).
+   - **Buildings, Upgrades, Walls, Flourishes, Barracks Drills & Construction Jobs:** strictly driven by real `state.plots`, `state.walls.level`, and `state.buildJobs`.
+5. **Hero Hall V5 Portrait Sync:** The Kingdom Hero Card (`#kingdom-hero-card`) MUST use `portraitCard(state.hero.class, state.age)` from `src/client/portraits.js` across all 8 classes and 4 eras — zero hardcoded 3-class portrait tables.
+6. **Copy Calibrated Prototype Coordinates Verbatim:** Do NOT approximate or truncate `RIVER_UPPER` (13), `RIVER_LOWER` (9), `ROAD_SPLINES` (4), `RAIL_SPLINE`, `PATROL_SPLINES` (2), `OCCLUDER_POLYS` (7), `CHIMNEYS` (6), `CITY_WINDOWS` (69), `WALL_TORCHES` (14), `FUTURE_BIODOMES` (9), or `DISTRICT_FLOURISHES` (9) when creating `src/client/kingdom-panoramic-sim.js`. Exact HTML line numbers are listed in Task 2 of the plan.
+7. **Keep Modular File Boundaries & Avoid Double-Transforms:** Do NOT dump the canvas renderer, camera, splines, or audio synth directly into `src/client/main.js`. Build the 4 focused modules (`kingdom-panoramic-sim.js`, `kingdom-panoramic-renderer.js`, `kingdom-panoramic-camera.js`, `kingdom-ambient-audio.js`) and wire them into `main.js` with minimal surgical hooks. In `fitScene()`, neutralize `#frame` (`width: 100%; height: 100%; transform: none;`) on Kingdom so `kingdomCamera` is the sole transform owner on `#kingdom-canvas` and `#world` (`1344×756`), and update the legacy `$('world')` click listener (`main.js` L12651–L12666) to use `kingdomCamera.screenToWorld` + `hitTestLandmark`. Use all **5** prototype Era chrome palettes (`ancient`, `medieval`, `industrial`, `modern`, `future`) and the full **8-builder AoE4 construction crew + jagged masonry-course building sprite rise reveal** (`age-buildings.json`).
+8. **Preserve Existing CSS & Test Contracts:**
+   - Do NOT delete or alter existing `#app[data-view="kingdom"]` rules in `src/client/polish.css` (lines 1993–2112) asserted by `tests/visual-responsive-20261018.test.mjs`, `tests/round3-repairs-20261221.test.mjs`, and `tests/workstream5-polish-20261213.test.mjs`.
+   - Keep `stepKingdomWorkersInPlace` in `paintLiveWorld()` and zero `replaceChildren()` inside animation frames (`tests/adventure-living-map-polish.test.mjs` L1211–1226).
+   - Update ONLY the two legacy Kingdom path test files listed in Task 1 (`tests/asset-dependencies.test.mjs` L41–42 and `tests/four-repairs-20261017.test.mjs` L48, L130–246, L442) plus add the new `tests/kingdom-panoramic-20261230.test.mjs`.
+9. **Windows PowerShell 5.1:** Do NOT use `&&` or `||` in PowerShell commands; run commands sequentially or use `; if ($LASTEXITCODE -eq 0) { ... }`.
+
+---
+
+## 3. Exact Execution Order
+1. **Task 1:** Run `extract_kingdom_panoramic_assets.py`, update `src/client/kingdom-view.js`, add `tests/kingdom-panoramic-20261230.test.mjs`, update the 2 legacy test files, verify `asset-dependencies.mjs` (`missing: []`, 61 assets).
+2. **Task 2:** Implement `src/client/kingdom-panoramic-sim.js` (verbatim prototype splines/tables + `computeAutomaticLighting` + 7-state `weatherVisualProfile` + `calcKingdomPower`) and pass unit tests.
+3. **Task 3:** Implement `src/client/kingdom-panoramic-renderer.js` Part 1 (61-asset preloader, `age-buildings.json` cache, bridge front-truss masks, volumetric puffs — skip unused `buildMicroHumanSheet`/`buildTransportSprites`, Layer 0 backdrops + age/Day-1 fades, Layer 1 landmarks/waterwheel/holo-spire/biodomes/river/traffic/curving articulated trains/Barracks 3D drills/Day-1 pioneer camp + campfire glow).
+4. **Task 4:** Complete `src/client/kingdom-panoramic-renderer.js` Part 2 (Layer 2 real `buildJobs` AoE4 rising building sprite with 11-step jagged masonry roofline clip + 8 Blender 3D builders [5 hammering + 3 hauling] + cranes + wall scaffolds + 1400ms completion sheen + Lv3–5 flourishes, Layer 3 chimneys/motes/mist/eagles/cloud-shadows + 4-mode Morning-Sunset-Dusk-Night lighting + 69 windows w/ Day-1 filter & rain/snow warm contrast + 14 torches + stars + all 7 core weather states, Layer 4 diegetic upgrade chevrons + pulsing visual harvest medallions & flying orbs + train/boat click micro-delights + hover spotlight/nameplate).
+5. **Task 5:** Implement `src/client/kingdom-panoramic-camera.js` (inertial pan/zoom `1.0x–2.25x`, synchronized `#kingdom-canvas` + `#world` SVG transform, Cinema/Photo Mode + PNG snapshot, Kingdom desktop hotkeys `C, D, H, M, Space/0, Esc`).
+6. **Task 6:** Export `getAudioNodes()` from `src/client/audio.js` and implement `src/client/kingdom-ambient-audio.js` (river murmur, weather breeze, rain/storm patter, dusk/night crickets, live AoE4 hammer/saw foley synced to `state.buildJobs`, clean suspend when off Kingdom).
+7. **Task 7:** Wire `index.html`, `src/client/main.js`, `src/client/game.css`, and `src/client/polish.css` (including Settings `Kingdom Lighting` toggle and `#kingdom-hero-card` with V5 portraits).
+8. **Task 8:** Run full verification: `node scripts/asset-dependencies.mjs`, `npm test`, and `npm run build`.
+9. **Task 9:** Run live Playwright/Chromium visual & interactive QA at Desktop `1280x720` and Mobile Landscape `825x375` & `933x424` across Day-1 Frontier, live AoE4 build/upgrade, Ages 0/3/5/7, automatic weather & End-Day dusk/night/dawn sweep, Cinema Mode, and cross-screen navigation with 0 console/page errors.
+
+---
+
+## 4. Required Completion Gate (Report Done ONLY When ALL Pass)
+1. `node scripts/asset-dependencies.mjs` -> `"missing": []`, `"unresolvedTemplates": []`, 61 assets under `assets/derivatives/kingdom-panoramic-20261230/`, 85 assets under `assets/derivatives/hero-hall-v5-20261228/`.
+2. `npm test` -> 100% PASS, 0 failures.
+3. `npm run build` -> PASS, `dist/dependency-closure.json` reports `"missing": []`, `"escaping": []`, `"networkDependency": false`.
+4. Live Playwright visual QA passed with 0 console/page errors at `1280x720`, `933x424`, and `825x375`, confirming all visuals match `panoramic-hd-kingdom-prototype.html`, all plots/buildings/walls/ages/weather/lighting reflect real campaign state, and non-Kingdom screens have zero regressions.

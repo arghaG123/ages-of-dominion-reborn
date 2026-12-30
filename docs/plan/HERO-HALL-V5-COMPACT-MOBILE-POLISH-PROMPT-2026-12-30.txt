@@ -1,0 +1,77 @@
+AGES OF DOMINION REBORN — HERO HALL V5 MICRO-POLISH PROMPT (3 TINY COMPACT-MOBILE & BAG-CARD FIXES)
+Date: 2026-12-30
+Scope: STRICTLY 3 small CSS/UI polish fixes in `src/client/polish.css` and `src/client/main.js`.
+DO NOT touch any Hero/Portrait/Hall/Icon image assets (`assets/`), DO NOT touch `src/core/`, `src/data/`, `index.html`, saved games, APKs, or the 2 pre-existing unrelated historical test fixtures (`tests/round3-repairs-20261221.test.mjs`, `tests/round4-closure-20261221.test.mjs`).
+
+CONTEXT
+The independent 2026-12-30 Hero Hall V5 multi-age visual re-verification PASSED across all 8 ages, 32 heroes, 32 portraits, 4 Era Halls, and all 4 viewports (`1376x768`, `1280x720`, `933x424`, `825x375`) with `106/106` E2E tests green. Only 3 tiny non-blocking UI polish items remain. Apply these 3 surgical fixes cleanly with zero regressions to desktop (`1376x768`, `1280x720`) or any other screen.
+
+================================================================================
+FIX 1 — RESTORE `Original Spell Learning` TOGGLE ON COMPACT MOBILE SELECTION (2A)
+================================================================================
+Exact Root Cause:
+- `src/client/polish.css:5982-5984` inside `@media (max-height: 500px)` currently hides the toggle:
+  `#scene-ui.hero[data-class-choice="true"] .class-spell-learning-toggle { display: none !important; }`
+- Live captures at `825x375` and `933x424` show ~36px–75px of unused vertical dark space inside `.class-preview-card` between `STARTING ARMY` and `ENTER THE VALLEY ->`, so hiding the toggle is unnecessary and prevents mobile players from choosing Standard vs. Original Spell Learning on campaign start.
+
+Required Repair (`src/client/polish.css`):
+1. Under `@media (max-height: 500px)`, replace `display: none !important;` on `#scene-ui.hero[data-class-choice="true"] .class-spell-learning-toggle` with a slim inline flex pill:
+   - `display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 4px !important;`
+   - `min-height: 24px !important; height: 24px !important; padding: 0 7px !important; font-size: 9.5px !important; margin-top: auto !important; flex: 0 0 auto !important;`
+   - Compact pill badge: `#scene-ui.hero[data-class-choice="true"] .class-spell-learning-toggle .class-spell-mode-pill { padding: 2px 5px !important; font-size: 8.5px !important; }`
+2. Ensure `#scene-ui.hero[data-class-choice="true"] .class-preview-card` uses `display: flex !important; flex-direction: column !important;` on `@media (max-height: 500px)` (with compact `.class-preview-body` gap `3px-4px`) so `Original Spell Learning | STANDARD` sits cleanly above `ENTER THE VALLEY ->` with ZERO clipping, ZERO vertical scroll/overflow, and full clickability across all 8 hero classes on both `825x375` and `933x424`.
+3. Do NOT change desktop (`1376x768`, `1280x720`) `2A` Selection styling.
+
+================================================================================
+FIX 2 — RESTORE SLOT SHEET TITLE (`#selected`) & FIT PRIMARY ACTIONS ABOVE FOLD ON COMPACT MOBILE
+================================================================================
+Exact Root Cause:
+- `src/client/polish.css:4067` (inside the compact mobile media query) currently hides `#selected`:
+  `#app[data-view="hero"] #stage-field.panel-open #panel:not(:has(.hero-v5-codex)) > #selected { display: none; }`
+- When a player taps a Hero Hall equipment slot (e.g., Weapon) on `825x375` or `933x424`, `src/client/main.js:7116` sets `$('selected').textContent = `${slotName[selectedHeroSlot]} Slot`` (`Weapon Slot`), but line 4067 hides it while `#panel-close` (`x`, `48x48px` floated right) still occupies ~52px at the top — creating a blank dark header band and pushing `Unequip` past the bottom edge on `825x375` (and clipping `Compare ...` on `933x424`).
+
+Required Repair (`src/client/polish.css`):
+1. Inside `@media (max-width: 959px), (max-height: 500px)` (placed AFTER line 4067 and scoped strictly to `#panel:has(.hero-slot-sheet)` so `6C` Codex and all non-Hero views are untouched):
+   - Restore `#selected` title visibility beside `x`:
+     `#app[data-view="hero"] #stage-field.panel-open #panel:has(.hero-slot-sheet) > #selected` -> `display: block !important; position: sticky !important; top: 0 !important; margin: 0 0 6px !important; padding: 6px 42px 6px 2px !important; background: transparent !important; color: #f6e1a9 !important; font: 700 14px/1.2 Georgia, serif !important; text-align: left !important;`
+   - Compact `#panel-close` inside `#panel:has(.hero-slot-sheet)` on compact mobile:
+     `width: 34px !important; height: 34px !important; min-width: 34px !important; min-height: 34px !important; font-size: 20px !important; margin: 0 0 4px 6px !important;`
+   - Tighten `.hero-slot-sheet` spacing so primary actions fit cleanly above the fold at `825x375` and `933x424`:
+     - `#panel .hero-slot-sheet { gap: 6px !important; }`
+     - `#panel .hero-slot-sheet-card { padding: 7px 9px !important; gap: 8px !important; border-radius: 9px !important; }`
+     - `#panel .hero-slot-sheet .hero-compare-socket { width: 42px !important; height: 42px !important; flex: 0 0 42px !important; }`
+     - `#panel .hero-slot-sheet .hero-compare-socket img, #panel .hero-slot-sheet .hero-compare-socket .game-ui-icon { width: 32px !important; height: 32px !important; max-width: 32px !important; max-height: 32px !important; }`
+     - `#panel .hero-slot-sheet .hero-compare-copy strong { font-size: 13px !important; }`
+     - `#panel .hero-slot-sheet-actions { gap: 5px !important; }`
+     - `#panel .hero-slot-sheet-actions button { min-height: 32px !important; height: 32px !important; padding: 4px 10px !important; font-size: 12px !important; }`
+2. Verify on `825x375` and `933x424` that `Weapon Slot` (and other slot names) displays clearly beside `x`, ZERO blank header gap exists, and the equipped card + `Equip / Swap in Armory` + `Unequip` + first `Compare ...` button sit cleanly visible above the fold (with smooth scroll for any remaining rows). Desktop (`1376x768` / `1280x720`) remains unchanged.
+
+================================================================================
+FIX 3 — CLEAN MULTI-STAT ARTIFACT FORMATTING & ZERO HARD-CLIPPING IN 5A+ BAG GRID
+================================================================================
+Exact Root Cause:
+- `Ancient Banner` (`src/data/reference-data.json:1184-1191`) has 3 stats (`{ morale: 1, atk: 1, def: 1 }`), so `heroBonusUpper(item)` (`src/client/main.js:6021-6026`) renders `"+1 MORALE · +1 ATK · +1 DEF"` (27 chars). Also `shootBon`, `hpBon`, `spdBon` artifacts render raw uppercase keys (`+0.25 SHOOTBON`, `+0.15 HPBON`, `+2 SPDBON`).
+- In `src/client/polish.css:5440-5454`, `.hero-inventory-card small.hero-inv-meta` has `overflow: hidden !important;` while `#scene-ui.hero .hero-inv-meta > span { flex: 0 0 auto !important; }` — causing `Ancient Banner` to hard-clip mid-letter (`+1 MORALE · +1 A` at `1376x768`, `+1 MORALE · +1 ATK ·` at `825x375`) and pushing the `.hero-inv-delta` (`▲`/`▼`) arrow completely off the right edge of the bag card.
+
+Required Repair (`src/client/main.js` & `src/client/polish.css`):
+1. In `src/client/main.js` (near `heroBonusUpper`, lines 6021-6026):
+   - Format bonus keys cleanly in `heroBonusUpper(item)` (keeping existing `ATK`, `DEF`, `POW`, `KNO`, `MORALE`, `LUCK`, `MOVE` labels intact, while turning percentage/speed artifact keys human-readable: `shootBon` -> `+${Math.round(amount * 100)}% SHOOT`, `hpBon` -> `+${Math.round(amount * 100)}% HP`, `spdBon` -> `+${amount} SPD`).
+   - Add a compact helper `heroBonusCardText(item)` used ONLY for the bag-grid card meta line (`src/client/main.js:6748`), while keeping full `heroBonusUpper(item)` on 4A Equipment Pillars, Comparison Deck, and Slot Sheet:
+     - For single-stat items: return `heroBonusUpper(item)` unchanged (e.g., `+14 ATK`, `+2 MORALE`, `+2 MOVE`).
+     - For multi-stat items (2+ entries): abbreviate `morale` -> `MOR`, `move` -> `MOV`, `spdBon` -> `SPD`, and when all numeric non-percent bonuses share the same value (like `Ancient Banner`: `{ morale: 1, atk: 1, def: 1 }`), render compactly as `+1 MOR/ATK/DEF` (otherwise `+1 MOR · +2 ATK`).
+   - Add class `hero-inv-bonus` to `bonusSpan` (`src/client/main.js:6747-6748`).
+2. In `src/client/polish.css`:
+   - Give `#scene-ui.hero .hero-inv-meta > span.hero-inv-bonus` `min-width: 0 !important; flex: 0 1 auto !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;` while keeping `.hero-rarity-pill` and `.hero-inv-delta` at `flex: 0 0 auto !important;`.
+   - Result: `Ancient Banner` reads cleanly as `RELIC  +1 MOR/ATK/DEF ▼` at `1376x768` and `+1 MOR/ATK/DEF ▼` at `825x375` with ZERO mid-letter clipping, and `.hero-inv-delta` (`▲`/`▼`) can never be pushed off-card on any viewport.
+
+================================================================================
+VERIFICATION REQUIRED BEFORE REPORTING DONE
+================================================================================
+1. Run `node scripts/asset-dependencies.mjs` (expect exit `0`, `missing: 0`).
+2. Run `node --test tests/e2e/*.test.mjs` with isolated temp `EARNED_SCOPE_OUT` and `SAVE_STRESS_QA_DIR` (expect `106/106` pass, `0` fail).
+3. Run unit/visual regression tests covering Hero UI (`node --test tests/visual-responsive-20261018.test.mjs tests/hero-codex-presentation-20261229.test.mjs tests/hero-inventory-selection-20261229.test.mjs tests/hero-room-20261011.test.mjs tests/f10-hero-wearables.test.mjs` — verify `0` Hero/UI failures).
+4. Visually verify in headless Chromium across `1376x768`, `1280x720`, `933x424`, and `825x375`:
+   - `2A` Selection (`825x375` & `933x424`): `Original Spell Learning | STANDARD` visible, clickable (`aria-pressed` toggles), `ENTER THE VALLEY ->` unclipped across all 8 classes, `0` overflow.
+   - `Weapon Slot` Sheet (`825x375` & `933x424`): `Weapon Slot` title clearly visible beside compact `x`, equipped card + `Equip / Swap in Armory` + `Unequip` cleanly above the fold, `0` overlap.
+   - `5A+` Inventory (`1376x768`, `1280x720`, `933x424`, `825x375`): `Ancient Banner` card shows full `+1 MOR/ATK/DEF` + `▼`/`▲` delta arrow with ZERO letter clipping, and selecting it still shows full stats in the Side-by-Side Comparison Deck.
+5. Report exact files/lines edited, test counts, and browser verification metrics (`0` console errors, `0` page errors, `0` overflow). Do NOT commit, push, or build APKs unless explicitly asked.

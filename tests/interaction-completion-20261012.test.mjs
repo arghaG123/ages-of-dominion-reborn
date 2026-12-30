@@ -4,6 +4,10 @@ import { drawPlate, plateOffset } from '../src/client/actor.js';
 import { kitEra, heroBody } from '../src/client/hero-room.js';
 import heroBodies from '../src/data/hero-bodies-20261011.json' with { type: 'json' };
 import { activeStackId, startBattle } from '../src/core/battle.js';
+import { newCampaign } from '../src/core/campaign.js';
+import contract from '../src/data/implementation-contract.json' with { type: 'json' };
+import data from '../src/data/reference-data.json' with { type: 'json' };
+import { computeComparisonDeltas } from '../src/client/hero-comparison.js';
 
 test('plateOffset and drawPlate apply motion clips to single-pose plates', () => {
   // Test plateOffset clips
@@ -66,9 +70,13 @@ test('tactical activeStackId accurately resolves active stack and queue', () => 
 test('hero-bodies healer uses the complete standing figure, not the failed paste', () => {
   const healer = heroBodies.bodies.healer;
   assert.equal(healer.assembly.method, 'complete-body-extraction');
-  assert.equal(healer.file, 'assets/derivatives/mock-led-20261016/bodies/class-healer-standing-body.png');
-  assert.deepEqual(healer.assembly.classFocusProps, ['staff', 'basket']);
-  assert.equal(healer.rejectedAssembly.method, 'five-part-composite');
+  assert.equal(healer.file, 'assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-medieval.png');
+  const medieval = heroBody('healer', 3);
+  assert.equal(medieval.depictedKitEra, 'medieval');
+  assert.match(medieval.depictedKitEvidence, /staff/i);
+  assert.equal(medieval.staffExtendedBelowBoots, 0);
+  assert.deepEqual(healer.assembly.classFocusProps, ['staff', 'apothecary satchel']);
+  assert.equal(healer.matteRepair.staffExtendedBelowBoots, 0);
   assert.equal(healer.notRig, true);
 });
 
@@ -81,6 +89,23 @@ test('kitEra covers all eight ages into the canonical four kit eras', () => {
   assert.equal(kitEra(5), 'powder'); // Industrial
   assert.equal(kitEra(6), 'mech'); // Modern
   assert.equal(kitEra(7), 'mech'); // Future
+});
+
+test('hero bag comparison computes upgrades, downgrades, empty slots and artifact swaps without mutating save state', () => {
+  const state = newCampaign(contract, data, 1000, 4201);
+  state.hero.equip.weapon = { id: 'worn-mid', kind: 'gear', slot: 'weapon', age: 4, quality: 2 };
+  const upgrade = computeComparisonDeltas(state, data, { id: 'bag-high', kind: 'gear', slot: 'weapon', age: 7, quality: 3 });
+  assert.ok(upgrade.some(row => row.key === 'atk' && row.delta > 0), 'upgrade has a positive attack delta');
+  const downgrade = computeComparisonDeltas(state, data, { id: 'bag-low', kind: 'gear', slot: 'weapon', age: 0, quality: 0 });
+  assert.ok(downgrade.some(row => row.key === 'atk' && row.delta < 0), 'downgrade has a negative attack delta');
+  assert.deepEqual(computeComparisonDeltas(state, data, { id: 'same', kind: 'gear', slot: 'weapon', age: 4, quality: 2 }), [], 'identical item is neutral');
+  const empty = computeComparisonDeltas(state, data, { id: 'empty-target', kind: 'gear', slot: 'armor', age: 0, quality: 0 });
+  assert.ok(empty.some(row => row.key === 'def' && row.delta > 0), 'empty slot receives the complete item bonus');
+  state.hero.equip.accessory = { id: 'worn-accessory', kind: 'gear', slot: 'accessory', age: 0, quality: 1 };
+  const artifactSwap = computeComparisonDeltas(state, data, { id: 'artifact', kind: 'artifact', artifactId: 'wolfamulet', slot: 'accessory' });
+  assert.ok(artifactSwap.some(row => row.key === 'morale' && row.delta > 0), 'artifact bonus is included');
+  assert.ok(artifactSwap.some(row => row.key === 'pow' && row.delta < 0), 'replaced gear bonus is removed');
+  assert.equal(state.hero.equip.weapon.id, 'worn-mid', 'comparison does not mutate the equipped item');
 });
 
 test('tactical figure clip distinguishes turn waiting, movement, attack strike and death', () => {

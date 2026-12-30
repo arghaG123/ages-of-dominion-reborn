@@ -15,14 +15,19 @@ import { adventureGeometryForWorld, adventureMap, isOpen, routeTo } from '../src
 const ROOT = process.cwd();
 
 test('1. All 40 painted game UI icons exist, hash-match provenance, and are <= 35 KB', () => {
-  const keys = Object.keys(GAME_UI_ICON_FILES);
-  assert.equal(keys.length, 40, 'Must define exactly 40 painted game UI icons');
+  const uiEntries = Object.entries(GAME_UI_ICON_FILES).filter(([id]) => id !== 'brand-crest');
+  assert.equal(uiEntries.length, 40, 'Must define exactly 40 painted game UI icons');
+  if (GAME_UI_ICON_FILES['brand-crest']) {
+    const crestPath = path.resolve(ROOT, GAME_UI_ICON_FILES['brand-crest']);
+    assert.ok(fs.existsSync(crestPath), `Brand crest file must exist: ${GAME_UI_ICON_FILES['brand-crest']}`);
+    assert.ok(fs.statSync(crestPath).size > 500, 'Brand crest file must be valid image');
+  }
 
   const provenancePath = path.resolve(ROOT, 'assets/derivatives/game-ui-icons-20261209/provenance.json');
   assert.ok(fs.existsSync(provenancePath), 'provenance.json must exist');
   const provenance = JSON.parse(fs.readFileSync(provenancePath, 'utf8'));
 
-  for (const [id, relPath] of Object.entries(GAME_UI_ICON_FILES)) {
+  for (const [id, relPath] of uiEntries) {
     const fullPath = path.resolve(ROOT, relPath);
     assert.ok(fs.existsSync(fullPath), `Icon file must exist: ${relPath}`);
     const stat = fs.statSync(fullPath);

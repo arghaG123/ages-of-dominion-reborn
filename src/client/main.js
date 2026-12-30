@@ -25,15 +25,18 @@ import { SaveQueue } from '../core/save-queue.js';
 import { saveButtonFeedback } from './save-feedback.js';
 import { camera, coverCamera, adventureCamera, wheelZoomAdventureCamera, lerpAdventureCameraCenter, minimapViewportFrustum, inverse, project, kingdomFocusBounds, targetSourceSize, wideBoardCamera, worldViewportWidth } from './projection.js';
 import { defenseMarkers, defensePreparationMarkers, settleDefenseParticipants } from '../core/defense.js';
-import { attackerPlate, beginActorFrame, clipAngles, creaturePlate, drawActor, drawAdventureTraveler, drawMount, drawPlate, paintWornSlots, plateForStack, plateOffset, projectilePlate, setWorldCssScale, towerPlate, troopPlate } from './actor.js';
+import { attackerPlate, beginActorFrame, clipAngles, creaturePlate, drawActor, drawAdventureTraveler, drawMount, drawPlate, plateForStack, plateOffset, projectilePlate, setWorldCssScale, towerPlate, troopPlate } from './actor.js';
 import { drawBoundActor } from './anatomy.js';
 import { pendingPortrait, portraitCard } from './portraits.js';
 import { armyRankStars, armyRosterCapacity, heroFocus, heroStage, KINGDOM_PAD_PRESENTATION } from './presentation.js';
-import { bodyJoints, drawHeroRoom, heroBody, kitEra, selectGearIcon, wornPayload, wornWeaponArt, forgeWeaponPreviewArt, forgeWeaponPreviewPose } from './hero-room.js';
+import { drawHeroRoom, heroBody, heroHallBackdrop, kitEra, selectGearIcon, wornWeaponArt, forgeWeaponPreviewArt, forgeWeaponPreviewPose } from './hero-room.js';
 import { storyHeaderTitle, storyScreen, storyChamberLine } from './story-view.js';
 import { armedChoice, parseChallenge } from './choices.js';
 import { VAST_TACTICAL_GEOMETRY, acceptMapActivation, battalionFormationOffsets, battleSpellAvailability, defaultIntent, deploymentRosterState, fireballAoECells, flyerArcPath, intentSentence, keepIntent, modeRows, moveLabel, primaryModeRows, rangedTrajectoryArc, retreatBlocksBackground, retreatFocusTarget, retreatNotice, secondaryModeRows, spellEffectSummary, spellLabel, stackCaption, strikeLabel, tacticalArenaBackdrop, tacticalBoardGeometry, tacticalHeroPlaqueCopy, viewDuringRetreat } from './tactical-ui.js';
 import { footAwareVisibleBox, showcaseSpriteMetrics, visibleBox } from './visible-size.js';
+import { computeComparisonDeltas } from './hero-comparison.js';
+import { filterHeroInventoryItems, resolveVisibleHeroInventoryItem } from './hero-inventory.js';
+import { heroSkillRankEffect } from './hero-codex.js';
 import adventureObjectManifest from '../../assets/derivatives/adventure-map-objects-20261025/manifest.json' with { type: 'json' };
 import { adventureAmbientEffects, adventureAnchorLabel, adventureGroundDetails, adventureTravelMotion, paintAdventureSites, appendFeatheredContactShadow, assetIdForCreature, assetIdForSite, bindAdventureManifest, biomeForAdventureWorld, contactShadowAttrs, depthComesAfter, describeBlockedCell, displayHeightFor, dioramaEnemyOverride, dioramaShrineOverride, exitPassageState, formatEncounterPackSummary, GRASSLANDS_SHRINE_COVER, guardDangerAssessment, HERO_DISPLAY_HEIGHT, HERO_ONFOOT_DISPLAY_HEIGHT, heroFigureScale, heroLocalHeight, hitRectangle, mountForAdventureWorld, permanentHeroLabel, readyAdventureAsset, resolveGuardThreatLevel, rowDepthScale, sampleRouteChevrons, segmentAdventureRoute, spriteWorldSize, travelSurfaceFor } from './adventure-presentation.js';
 bindAdventureManifest(adventureObjectManifest);
@@ -76,7 +79,6 @@ const CHAPTER_BACKDROPS = [
 ];
 const CHAMBER_BACKDROPS = {
   forge: 'assets/derivatives/mock-led-20261016/chambers/chamber-forge.png',
-  armory: 'assets/derivatives/mock-led-20261016/chambers/chamber-armory.png',
   garrison: 'assets/derivatives/mock-led-20261016/chambers/chamber-garrison.png',
   market: 'assets/derivatives/mock-led-20261016/chambers/chamber-market.png',
 };
@@ -297,8 +299,12 @@ let selectedCodexCreature = '';
 let armyTutorialDefaultedFor = '';
 let selectedHeroSlot = null;
 let heroDetailTab = 'skills';
+let adventureSpellbookTerrain = '';
 let heroInventorySelectedId = null;
+let heroInventoryFilter = 'all';
+let heroCommanderDetailsOpen = false;
 let heroSkillDetailId = 'offense';
+let heroSpellDetailId = 'arrow';
 let journalTab = 'chronicle';
 let storyQuickFocus = '';
 let settingsReturnView = 'kingdom';
@@ -1040,8 +1046,8 @@ function resources() {
       const icon = document.createElement('img');
       icon.src = resolveAssetUrl(iconFile);
       icon.alt = '';
-      icon.width = 18;
-      icon.height = 18;
+      icon.width = 22;
+      icon.height = 22;
       span.append(icon);
     }
     const chip = resourceChipLabel(k[0].toUpperCase() + k.slice(1), state.resources[k]);
@@ -1051,13 +1057,24 @@ function resources() {
       amount.className = 'amount';
       span.append(amount);
     }
-    amount.textContent = chip.text;
+    amount.textContent = /^\d{4}$/.test(chip.text)
+      ? `${chip.text.slice(0, 1)},${chip.text.slice(1)}`
+      : chip.text;
     span.title = chip.title;
     span.setAttribute('aria-label', chip.accessible);
+    span.dataset.resourceName = k[0].toUpperCase() + k.slice(1);
     const pulsing = resourcePulseLive(k);
     span.classList.toggle('is-reward-pulse', pulsing);
     if (pulsing) span.dataset.rewardPulse = k;
     else delete span.dataset.rewardPulse;
+  }
+  const headerBrand = document.querySelector('#app > header > h1');
+  if (headerBrand && !headerBrand.querySelector('.header-brand-crest')) {
+    const crest = gameIconElement('brand-crest', 'header-brand-crest');
+    if (crest) {
+      crest.setAttribute('aria-hidden', 'true');
+      headerBrand.prepend(crest);
+    }
   }
 }
 function clearSceneUi() {
@@ -2418,16 +2435,27 @@ function paintAdventureHeroPanel(host) {
   const existingPanels = [...host.querySelectorAll('.adventure-hero-panel')];
   for (const duplicate of existingPanels) if (duplicate !== panel) duplicate.remove();
   if (panel.parentElement !== host) host.append(panel);
+  const openHero = event => {
+    event.stopPropagation();
+    adventureSpellbookTerrain = $('world').dataset.adventureTerrainFile || '';
+    heroDetailTab = 'skills';
+    selectedHeroSlot = null;
+    heroInventoryFilter = 'all';
+    view = 'hero';
+    menuSheet = false;
+    setPanel(false);
+    render();
+  };
   let portrait = panel.querySelector('img');
   if (body?.file) {
     if (!portrait) { portrait = document.createElement('img'); portrait.alt = ''; panel.prepend(portrait); }
     if (portrait.getAttribute('src') !== resolveAssetUrl(body.file)) portrait.src = resolveAssetUrl(body.file);
     portrait.title = 'Open Hero character & equipment sheet';
-    portrait.onclick = event => { event.stopPropagation(); heroDetailTab = 'skills'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); };
+    portrait.onclick = openHero;
   } else portrait?.remove();
   let copy = panel.querySelector('.adventure-hero-copy');
   if (!copy) { copy = document.createElement('div'); copy.className = 'adventure-hero-copy'; panel.append(copy); }
-  copy.onclick = event => { event.stopPropagation(); heroDetailTab = 'skills'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); };
+  copy.onclick = openHero;
   let kicker = copy.querySelector('.adventure-hero-kicker');
   if (!kicker) { kicker = document.createElement('span'); kicker.className = 'adventure-hero-kicker'; copy.append(kicker); }
   kicker.textContent = state.hero?.name && state.hero.name !== 'Commander' ? state.hero.name : 'HERO';
@@ -2552,7 +2580,7 @@ function paintAdventureQuickAccess(host) {
   };
   const actions = [
     ['quests', 'Quests', 'Open saved quests', uiGlyphs.quests, () => openStory('quests')],
-    ['bag', 'Bag', 'Open hero inventory', uiGlyphs.bag, () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(true); render(); }],
+    ['bag', 'Bag', 'Open hero inventory', uiGlyphs.bag, () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; view = 'hero'; menuSheet = false; setPanel(false, { keepInventoryTab: true }); render(); }],
     ['camp', 'Camp', 'Rest or end the day', uiGlyphs.camp, () => { adventureCampOpen = !adventureCampOpen; adventurePlacesOpen = false; render(); }],
     ['diplomacy', 'Diplomacy', 'Open rival and story records', uiGlyphs.diplomacy, () => openStory('rival')],
   ];
@@ -5970,78 +5998,216 @@ function slotMark(slot) {
     accessory: 'M12 7 A6.5 6.5 0 1 0 12.01 7 Z M12 9.5 A4 4 0 1 1 11.99 9.5 Z M9.5 6 L12 2.5 L14.5 6 Z',
   }[slot];
 }
-function heroSlotButton(slot) {
+function heroItemDisplayName(item) {
+  if (!item) return '';
+  if (item.kind === 'artifact') return data.ARTIFACTS[item.artifactId]?.n || item.artifactId;
+  const offhandNames = ['Stone Buckler', 'Bronze Shield', 'Iron Kite Shield', 'Crown Kite Shield', 'Cavalry Buckler', 'Ironclad Buckler', 'Ballistic Shield', 'Energy Aegis'];
+  const named = item.slot === 'offhand'
+    ? (offhandNames[item.age] || data.GEAR[item.slot]?.names?.[item.age])
+    : data.GEAR[item.slot]?.names?.[item.age];
+  return named || slotName[item.slot] || item.slot;
+}
+function rarityPillText(item) {
+  if (!item) return 'OPEN';
+  if (item.kind === 'artifact') return 'RELIC';
+  const q = item.quality ?? 0;
+  return ['CRUDE', 'FINE', 'MASTER', 'RELIC'][q] || String(data.QUAL[q]?.n || 'CRUDE').toUpperCase();
+}
+function rarityStarsText(item) {
+  if (!item) return '';
+  const count = item.kind === 'artifact' ? 4 : Math.min(4, Math.max(1, (item.quality ?? 0) + 1));
+  return '★'.repeat(count);
+}
+function formatHeroBonusEntry(key, amount, { compact = false } = {}) {
+  if (key === 'shootBon') return `+${Math.round(amount * 100)}% SHOOT`;
+  if (key === 'hpBon') return `+${Math.round(amount * 100)}% HP`;
+  if (key === 'spdBon') return `+${amount} SPD`;
+  const labels = compact
+    ? { morale: 'MOR', move: 'MOV' }
+    : { morale: 'MORALE', move: 'MOVE' };
+  const label = labels[key] || key.toUpperCase();
+  return `+${amount} ${label}`;
+}
+function heroBonusUpper(item) {
+  if (!item) return '+ Equip';
+  const bonus = item.kind === 'gear' ? gearBonus(item) : (data.ARTIFACTS[item.artifactId]?.b || {});
+  const text = Object.entries(bonus).map(([key, amount]) => formatHeroBonusEntry(key, amount)).join(' · ');
+  return text || 'EQUIPPED';
+}
+function heroBonusCardText(item) {
+  if (!item) return '+ Equip';
+  const bonus = item.kind === 'gear' ? gearBonus(item) : (data.ARTIFACTS[item.artifactId]?.b || {});
+  const entries = Object.entries(bonus);
+  if (!entries.length) return 'EQUIPPED';
+  if (entries.length === 1) return heroBonusUpper(item);
+  const percentKeys = new Set(['shootBon', 'hpBon']);
+  const allNonPercent = entries.every(([key]) => !percentKeys.has(key));
+  const sharedValue = entries[0][1];
+  if (allNonPercent && entries.every(([, amount]) => amount === sharedValue)) {
+    const compactLabels = { morale: 'MOR', move: 'MOV', spdBon: 'SPD' };
+    const names = entries.map(([key]) => compactLabels[key] || key.toUpperCase());
+    return `+${sharedValue} ${names.join('/')}`;
+  }
+  return entries.map(([key, amount]) => formatHeroBonusEntry(key, amount, { compact: true })).join(' · ');
+}
+function heroSlotButton(slot, { inventoryRail = false } = {}) {
   const item = state.hero.equip[slot];
-  const node = button('', () => { selectedHeroSlot = slot; setPanel(true); render(); }, false, `scene-hero-slot:${slot}`);
+  const node = button('', () => {
+    if (inventoryRail) {
+      heroInventoryFilter = slot;
+      selectedHeroSlot = null;
+      currentHeroInventoryItem(visibleHeroInventoryItems());
+      setPanel(false, { keepInventoryTab: true });
+    } else {
+      selectedHeroSlot = slot;
+      setPanel(true);
+    }
+    render();
+  }, false, `scene-hero-slot:${slot}`);
   node.dataset.heroSlot = slot;
   node.dataset.worn = item ? '1' : '0';
-  const displayTitle = item ? itemTitle(item) : slotName[slot];
-  node.dataset.slotTitle = displayTitle;
-  node.title = `${slotName[slot]} · ${item ? itemTitle(item) : 'Empty'}`;
-  node.setAttribute('aria-label', `${slotName[slot]}: ${item ? itemTitle(item) : 'Empty'}`);
+  node.dataset.rarity = item?.kind === 'artifact' ? 'artifact' : item ? String(item.quality ?? 0) : 'empty';
+  const displayTitle = item ? heroItemDisplayName(item) : 'Empty Socket';
+  node.dataset.slotTitle = item ? itemTitle(item) : slotName[slot];
+  node.title = `${slotName[slot]} - ${item ? itemTitle(item) : 'Empty'}`;
+  node.setAttribute('aria-label', `${slotName[slot]}: ${item ? `${itemTitle(item)}. ${bonusText(item)}` : 'Empty socket. Choose equipment.'}`);
+
+  const art = document.createElement('span');
+  art.className = 'hero-slot-art';
+  art.dataset.rarity = node.dataset.rarity;
   const icon = item ? selectGearIcon(gearIcons.icons, slot, item) : null;
-  if (icon?.file) {
-    const img = document.createElement('img');
-    img.src = resolveAssetUrl(icon.file);
-    img.setAttribute('href', resolveAssetUrl(icon.file));
-    img.alt = '';
-    img.dataset.gearIcon = icon.id;
-    node.append(img);
+  if (item?.kind === 'artifact') {
+    const artifactIcon = gameIconElement(artifactIconId(item.artifactId), 'hero-artifact-icon');
+    if (artifactIcon) art.append(artifactIcon);
+  } else if (icon?.file) {
+    const image = document.createElement('img');
+    image.src = resolveAssetUrl(icon.file);
+    image.setAttribute('href', resolveAssetUrl(icon.file));
+    image.alt = '';
+    image.dataset.gearIcon = icon.id;
+    if (slot === 'weapon' && (item.age === 1 || item.age === 3)) image.classList.add('weapon-diag');
+    art.append(image);
   } else {
     const emptyIcon = gameIconElement(`slot-${slot}`, 'slot-placeholder-icon');
-    if (emptyIcon) {
-      node.append(emptyIcon);
-    } else {
+    if (emptyIcon) art.append(emptyIcon);
+    else {
       const preview = selectGearIcon(gearIcons.icons, slot, { kind: 'gear', slot, age: state.age, quality: 0 });
       if (preview?.file) {
-        const art = document.createElement('img');
-        art.src = resolveAssetUrl(preview.file);
-        art.alt = '';
-        art.className = 'socket-ghost';
-        node.append(art);
-      } else node.append(glyph(slotMark(slot)));
+        const image = document.createElement('img');
+        image.src = resolveAssetUrl(preview.file);
+        image.alt = '';
+        image.className = 'socket-ghost';
+        art.append(image);
+      } else art.append(glyph(slotMark(slot)));
     }
+  }
+  if (!item) {
     const empty = document.createElement('span');
     empty.className = 'socket-empty';
     empty.setAttribute('aria-hidden', 'true');
     empty.textContent = '+';
-    node.append(empty);
+    art.append(empty);
+  } else {
+    const stars = document.createElement('span');
+    stars.className = 'hero-slot-stars';
+    stars.setAttribute('aria-hidden', 'true');
+    stars.textContent = rarityStarsText(item);
+    art.append(stars);
   }
+
+  const copy = document.createElement('span');
+  copy.className = 'hero-slot-copy';
+  const meta = document.createElement('small');
+  meta.className = 'hero-slot-meta';
+  meta.textContent = slotName[slot].toUpperCase();
   const label = document.createElement('span');
   label.className = 'hero-slot-label';
   label.setAttribute('data-slot-title', '');
   label.textContent = displayTitle;
-  node.append(label);
+  const bonus = document.createElement('span');
+  bonus.className = 'hero-slot-bonus';
+  const pill = document.createElement('span');
+  pill.className = 'hero-rarity-pill';
+  pill.dataset.rarity = node.dataset.rarity;
+  pill.textContent = rarityPillText(item);
+  const statText = document.createElement('span');
+  statText.className = 'hero-slot-stat';
+  statText.textContent = heroBonusUpper(item);
+  bonus.append(pill, statText);
+  copy.append(meta, label, bonus);
+  node.append(art, copy);
   return node;
+}
+function artifactIconId(artifactId) {
+  return ({
+    wolfamulet: 'skill-leadership',
+    bloodstone: 'skill-offense',
+    aegis: 'skill-armorer',
+    codex: 'skill-wisdom',
+    orb: 'spell-bolt',
+    clover: 'skill-luck',
+    lens: 'skill-archery',
+    vitality: 'skill-firstaid',
+    swiftboots: 'skill-logistics',
+    banner: 'brand-crest',
+  })[artifactId] || 'brand-crest';
 }
 function mountHeroChrome() {
   const host = $('scene-ui');
   const panelOpen = Boolean($('panel')?.classList?.contains('open'));
-  if (heroDetailTab === 'spells' && panelOpen && !selectedHeroSlot && state?.adventureWorldId && !classChoiceOpen()) {
-    host.hidden = true;
-    host.className = '';
-    host.replaceChildren();
-    return;
-  }
+  const classOpen = classChoiceOpen();
+  const appEl = $('app');
+  if (appEl) appEl.dataset.classChoice = classOpen ? '1' : '0';
   host.hidden = false;
   host.className = 'hero';
   const left = document.createElement('div');
   left.className = 'col equipment-left';
   const mid = document.createElement('div');
-  mid.className = 'copy';
+  mid.className = classOpen ? 'copy hero-bottom-dock hero-selection-nameplate' : 'copy hero-bottom-dock';
   const right = document.createElement('div');
   right.className = 'col equipment-right';
   const classId = state.hero.class;
   const era = kitEra(state.age);
-  const classOpen = classChoiceOpen();
   const inventoryMode = heroDetailTab === 'inventory' && !classOpen;
+  const codexMode = panelOpen && !selectedHeroSlot && (heroDetailTab === 'skills' || heroDetailTab === 'spells') && !classOpen;
   host.dataset.heroDetailTab = inventoryMode ? 'inventory' : heroDetailTab;
-  const heroNote = sceneCopy(`${data.CLASSES[classId].n} · Level ${state.hero.level}`, 'kitNote');
+  host.dataset.heroMode = classOpen ? 'selection' : inventoryMode ? 'inventory' : codexMode ? 'codex' : selectedHeroSlot ? 'slot' : 'hall';
+  host.dataset.panelOpen = panelOpen && !classOpen ? '1' : '0';
+  if (selectedHeroSlot) host.dataset.selectedSlotSide = GEAR_SLOTS.indexOf(selectedHeroSlot) >= 3 ? 'right' : 'left';
+  else delete host.dataset.selectedSlotSide;
+  const commanderName = state.hero?.name && state.hero.name !== 'Commander' ? state.hero.name : 'Commander';
+  const xpNeededDock = state.hero.level * 140;
+  const xpPctDock = Math.round(Math.min(1, Math.max(0, state.hero.xp / Math.max(1, xpNeededDock))) * 100);
+  const heroNote = sceneCopy('', 'kitNote');
+  heroNote.classList.add('hero-dock-identity');
+  if (classOpen) {
+    heroNote.textContent = `${commanderName} · ${data.CLASSES[classId].n} · ${data.AGES[state.age]?.n || 'Age'}`;
+  } else {
+    const idName = document.createElement('span');
+    idName.className = 'hero-dock-name';
+    idName.textContent = `${commanderName.toUpperCase()} · ${data.CLASSES[classId].n.toUpperCase()}`;
+    const idLv = document.createElement('span');
+    idLv.className = 'hero-dock-lv';
+    idLv.textContent = `LV ${state.hero.level}`;
+    const idXp = document.createElement('span');
+    idXp.className = 'hero-dock-xp-inline';
+    const idXpFill = document.createElement('i');
+    idXpFill.style.width = `${xpPctDock}%`;
+    idXp.append(idXpFill);
+    const idAge = document.createElement('span');
+    idAge.className = 'hero-dock-age';
+    idAge.textContent = data.AGES[state.age]?.n || 'Age';
+    heroNote.append(idName, idLv, idXp, idAge);
+  }
   mid.append(heroNote);
   host.dataset.classChoice = classOpen ? 'true' : 'false';
   let inventorySlots = null;
   if (classOpen) {
     left.classList.add('portraits');
+    const rosterHeading = document.createElement('h2');
+    rosterHeading.className = 'hero-roster-heading';
+    rosterHeading.textContent = 'Choose Your Hero';
+    left.append(rosterHeading);
     for (const id of Object.keys(data.CLASSES)) {
       const node = button('', () => act('SET_CLASS', { class: id }), false, `scene-class:${id}`);
       node.classList.add('portrait-choice');
@@ -6051,29 +6217,27 @@ function mountHeroChrome() {
       if (id === classId) node.setAttribute('aria-current', 'true');
       const reviewedPortrait = portraitCard(id, state.age);
       const card = reviewedPortrait || heroBody(id, state.age) || pendingPortrait(id, state.age);
+      const portraitFrame = document.createElement('span');
+      portraitFrame.className = 'portrait-choice-frame';
+      portraitFrame.setAttribute('aria-hidden', 'true');
       if (card?.file) {
         const img = document.createElement('img');
         img.src = resolveAssetUrl(card.file);
         img.alt = '';
         if (!reviewedPortrait) img.className = 'portrait-body-crop';
-        node.append(img);
-      } else node.append(gameIconElement('nav-hero') || glyph(navGlyphs.hero));
+        portraitFrame.append(img);
+      } else portraitFrame.append(gameIconElement('nav-hero') || glyph(navGlyphs.hero));
       const label = document.createElement('span');
       label.className = 'portrait-choice-label';
       label.setAttribute('aria-hidden', 'true');
       label.textContent = data.CLASSES[id].n;
-      node.append(label);
+      node.append(portraitFrame, label);
       left.append(node);
     }
     const valleyLabel = valleyEntered ? 'Return to the kingdom' : 'Enter the valley';
     const cls = data.CLASSES[classId];
     const spell = data.SPELLS[cls.spell];
-    const statLabels = { atk: 'Attack', def: 'Defense', pow: 'Power', kno: 'Knowledge' };
-    const topGrowth = Object.entries(cls.g || {})
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
-      .map(([k]) => statLabels[k])
-      .join(' & ');
+    const statRows = [['atk', 'ATK', 'Attack'], ['def', 'DEF', 'Defense'], ['pow', 'PWR', 'Power'], ['kno', 'KNO', 'Knowledge']];
     const armyPreview = (state.army || []).map(stack => {
       const unitName = stack.kind === 'role'
         ? (data.ROLES[stack.type]?.names?.[stack.age] || stack.type)
@@ -6083,58 +6247,147 @@ function mountHeroChrome() {
     const previewCard = document.createElement('section');
     previewCard.className = 'class-preview-card';
     previewCard.setAttribute('aria-label', `${cls.n} class preview`);
+    const previewHeading = document.createElement('header');
+    previewHeading.className = 'class-preview-heading';
     const previewTitle = document.createElement('h3');
     previewTitle.textContent = cls.n;
+    const classTag = document.createElement('span');
+    classTag.className = 'class-class-tag';
+    classTag.textContent = String(cls.d || 'Hero').split(/[.!?]/, 1)[0];
+    previewHeading.append(previewTitle, classTag);
     const previewDesc = document.createElement('p');
     previewDesc.className = 'class-archetype-desc';
-    previewDesc.textContent = `${cls.d} Focus: ${topGrowth}.`;
-    const previewStats = document.createElement('p');
-    previewStats.className = 'class-preview-meta';
-    previewStats.textContent = `Stats: ATK ${cls.start.atk} · DEF ${cls.start.def} · PWR ${cls.start.pow} · KNO ${cls.start.kno}`;
-    const previewGrowth = document.createElement('p');
-    previewGrowth.className = 'class-preview-meta';
-    previewGrowth.textContent = `Growth: ATK ${Math.round((cls.g?.atk || 0) * 100)}% · DEF ${Math.round((cls.g?.def || 0) * 100)}% · PWR ${Math.round((cls.g?.pow || 0) * 100)}% · KNO ${Math.round((cls.g?.kno || 0) * 100)}%`;
-    const previewSpell = document.createElement('p');
-    previewSpell.className = 'class-preview-meta';
-    previewSpell.textContent = `Specialty: ${spell ? `${spell.n} (Lv ${spell.lv}, ${spell.mana} MP · ${spell.d})` : 'None'}`;
-    const previewArmy = document.createElement('p');
-    previewArmy.className = 'class-preview-meta';
-    previewArmy.textContent = `Starting Army: ${armyPreview || 'None'}`;
+    previewDesc.textContent = cls.d;
+    const previewStats = document.createElement('div');
+    previewStats.className = 'class-stat-grid';
+    previewStats.setAttribute('aria-label', 'Starting hero attributes');
+    for (const [key, shortName, label] of statRows) {
+      const chip = document.createElement('div');
+      chip.className = 'class-stat-chip';
+      chip.setAttribute('aria-label', `${label} ${cls.start[key]}`);
+      const statLabel = document.createElement('small');
+      statLabel.textContent = shortName;
+      const statValue = document.createElement('strong');
+      statValue.textContent = String(cls.start[key]);
+      chip.append(statLabel, statValue);
+      previewStats.append(chip);
+    }
+    const previewGrowth = document.createElement('div');
+    previewGrowth.className = 'class-growth-list';
+    previewGrowth.setAttribute('aria-label', 'Hero attribute growth');
+    const maxGrowth = 0.50;
+    for (const [key, shortName, label] of statRows) {
+      const growth = Number(cls.g?.[key] || 0);
+      const row = document.createElement('div');
+      row.className = 'class-growth-row';
+      row.dataset.stat = key;
+      row.setAttribute('aria-label', `${label} growth ${Math.round(growth * 100)} percent`);
+      const growthLabel = document.createElement('span');
+      growthLabel.textContent = shortName;
+      const track = document.createElement('span');
+      track.className = 'class-growth-track';
+      const fill = document.createElement('i');
+      fill.dataset.stat = key;
+      fill.style.width = `${Math.min(100, Math.round((growth / maxGrowth) * 100))}%`;
+      track.append(fill);
+      const value = document.createElement('strong');
+      value.textContent = `${Math.round(growth * 100)}%`;
+      row.append(growthLabel, track, value);
+      previewGrowth.append(row);
+    }
+    const previewSpell = document.createElement('div');
+    previewSpell.className = 'class-specialty-spell';
+    const specialtyIcon = gameIconElement(`spell-${cls.spell}`, 'class-specialty-icon');
+    if (specialtyIcon) previewSpell.append(specialtyIcon);
+    const specialtyCopy = document.createElement('div');
+    specialtyCopy.className = 'class-specialty-copy';
+    const specialtyKicker = document.createElement('span');
+    specialtyKicker.className = 'class-specialty-kicker';
+    specialtyKicker.textContent = 'SPECIALTY SPELL';
+    const specialtyTitle = document.createElement('strong');
+    specialtyTitle.textContent = spell ? `${spell.n} · Lv ${spell.lv}` : 'No specialty spell';
+    const specialtyMeta = document.createElement('small');
+    specialtyMeta.textContent = spell ? `${spell.mana} MP · ${spell.d}` : '';
+    specialtyCopy.append(specialtyKicker, specialtyTitle, specialtyMeta);
+    previewSpell.append(specialtyCopy);
+    const previewArmy = document.createElement('div');
+    previewArmy.className = 'class-starting-army';
+    const armyHeading = document.createElement('strong');
+    armyHeading.textContent = 'Starting Army';
+    const armyCopy = document.createElement('span');
+    armyCopy.textContent = armyPreview || 'None';
+    previewArmy.append(armyHeading, armyCopy);
     const spellModeToggle = button(
-      state.originalSpellLearning ? 'Original spell learning: On' : 'Original spell learning: Off',
+      '',
       () => act('SET_ORIGINAL_SPELL_LEARNING', { enabled: !state.originalSpellLearning }),
       false,
       'scene-original-spell-learning',
     );
+    const smLabel = document.createElement('span');
+    smLabel.textContent = 'Original Spell Learning';
+    const smState = document.createElement('strong');
+    smState.className = 'class-spell-mode-pill';
+    smState.textContent = state.originalSpellLearning ? 'ORIGINAL' : 'STANDARD';
+    spellModeToggle.append(smLabel, smState);
     spellModeToggle.setAttribute('aria-pressed', String(Boolean(state.originalSpellLearning)));
     spellModeToggle.title = state.originalSpellLearning
       ? 'Start with your class specialty + Magic Arrow; learn new spells for 200g at settlements, shrines, or teachers.'
       : 'Standard Reborn: all 4 Wisdom-unlocked spell tiers are available in battle.';
-    previewCard.append(previewTitle, previewDesc, previewStats, previewGrowth, previewSpell, previewArmy, spellModeToggle);
-    right.append(previewCard);
-    const enterBtn = button(valleyLabel, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'scene-enter-valley');
+    spellModeToggle.classList.add('class-spell-learning-toggle');
+    const enterBtn = button(`${valleyLabel} →`, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'scene-enter-valley');
     enterBtn.classList.add('class-enter-cta');
-    right.append(enterBtn);
+    const previewBody = document.createElement('div');
+    previewBody.className = 'class-preview-body';
+    previewBody.append(previewHeading, previewDesc, previewStats, previewGrowth, previewSpell, previewArmy);
+    previewCard.append(previewBody, spellModeToggle, enterBtn);
+    right.append(previewCard);
   } else if (inventoryMode) {
     inventorySlots = document.createElement('div');
     inventorySlots.className = 'hero-inventory-slots';
     inventorySlots.setAttribute('aria-label', 'Six equipment slots');
     GEAR_SLOTS.forEach((slot, index) => {
-      const socket = heroSlotButton(slot);
+      const socket = heroSlotButton(slot, { inventoryRail: true });
       socket.dataset.slotNumber = String(index + 1);
       socket.dataset.slotName = slotName[slot];
       inventorySlots.append(socket);
     });
   } else {
+    left.classList.add('hero-equipment-pillar');
+    left.dataset.pillarSide = 'left';
+    right.classList.add('hero-equipment-pillar');
+    right.dataset.pillarSide = 'right';
     GEAR_SLOTS.slice(0, 3).forEach(slot => left.append(heroSlotButton(slot)));
     GEAR_SLOTS.slice(3).forEach(slot => right.append(heroSlotButton(slot)));
+  }
+  if (classOpen) {
+    host.replaceChildren(left, mid, right);
+    return;
   }
   const stats = heroStats(state, data);
   const xpNeeded = state.hero.level * 140;
   const xpRatio = Math.min(1, Math.max(0, state.hero.xp / xpNeeded));
-  heroNote.dataset.mobileSummary = `${data.CLASSES[classId].n} · Lv ${state.hero.level}\nATK ${stats.atk} · DEF ${stats.def} · PWR ${stats.pow} · KNO ${stats.kno}\nMP ${state.hero.mana}/${manaMax(state, data)} · XP ${state.hero.xp}/${xpNeeded} · ${state.hero.points} pts`;
-  mid.append(sceneCopy(`ATK ${stats.atk} · DEF ${stats.def} · PWR ${stats.pow} · KNO ${stats.kno}`, 'stat'));
-  mid.append(sceneCopy(`Mana ${state.hero.mana}/${manaMax(state, data)} · XP ${state.hero.xp}/${xpNeeded} · ${state.hero.points} points`, 'progress'));
+  const statLine = sceneCopy('', 'stat');
+  statLine.classList.add('hero-dock-stats');
+  for (const [clsName, lbl, val] of [
+    ['stat-atk', 'ATK', stats.atk],
+    ['stat-def', 'DEF', stats.def],
+    ['stat-pow', 'PWR', stats.pow],
+    ['stat-kno', 'KNO', stats.kno],
+    ['stat-mp', 'MP', `${state.hero.mana}/${manaMax(state, data)}`],
+  ]) {
+    const chip = document.createElement('span');
+    chip.className = `hero-dock-stat ${clsName}`;
+    chip.append(`${lbl} `);
+    const strong = document.createElement('strong');
+    strong.textContent = String(val);
+    chip.append(strong);
+    statLine.append(chip);
+  }
+  mid.append(statLine);
+  const moves = state.adventure ? state.adventure.moves : dailyMoves(state, data);
+  const progressLine = sceneCopy(`Mana ${state.hero.mana}/${manaMax(state, data)} · Moves ${moves} · ${state.hero.points} points`, 'progress');
+  progressLine.classList.add('hero-dock-progress');
+  mid.append(progressLine);
   const xpWrap = document.createElement('div');
   xpWrap.className = 'hero-xp-meter';
   xpWrap.setAttribute('role', 'progressbar');
@@ -6152,6 +6405,45 @@ function mountHeroChrome() {
   xpTrack.append(xpFill);
   xpWrap.append(xpLabel, xpTrack);
   mid.append(xpWrap);
+  if (!classOpen) {
+    const modeSwitch = document.createElement('nav');
+    modeSwitch.className = 'hero-mode-switch';
+    modeSwitch.setAttribute('aria-label', 'Hero room modes');
+    const hasOffer = state.hero.offers.some(item => !item.chosen && !item.declined);
+    const bagCount = state.inventory?.length || 0;
+    const modeBadges = {
+      inventory: bagCount > 0 ? { text: String(bagCount), tone: 'bag' } : null,
+      skills: state.hero.points > 0 ? { text: `${state.hero.points} PTS`, tone: 'pts' } : hasOffer ? { text: 'OFFER', tone: 'pts' } : null,
+    };
+    const modes = [
+      ['equipment', 'Equipment', () => { heroDetailTab = 'skills'; selectedHeroSlot = null; setPanel(false); render(); }],
+      ['inventory', 'Inventory', () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; setPanel(false, { keepInventoryTab: true }); render(); }],
+      ['skills', 'Skills', () => { heroDetailTab = 'skills'; selectedHeroSlot = null; setPanel(true); render(); }],
+      ['spells', 'Spellbook', () => { heroDetailTab = 'spells'; selectedHeroSlot = null; setPanel(true); render(); }],
+    ];
+    if (codexMode) modes.push(['commander', 'Details', () => { heroCommanderDetailsOpen = !heroCommanderDetailsOpen; render(); }]);
+    for (const [id, label, run] of modes) {
+      const mode = button(label, run, false, `hero-tab:${id}`);
+      const badge = modeBadges[id];
+      if (badge) {
+        const b = document.createElement('span');
+        b.className = `hero-mode-badge is-${badge.tone}`;
+        b.textContent = badge.text;
+        mode.append(b);
+      }
+      const active = id === 'commander' ? heroCommanderDetailsOpen : id === 'equipment'
+        ? !panelOpen && !inventoryMode && !selectedHeroSlot
+        : id === 'inventory' ? inventoryMode
+          : id === heroDetailTab && panelOpen && !selectedHeroSlot;
+      mode.setAttribute('aria-pressed', String(active));
+      if (id === 'commander') {
+        mode.setAttribute('aria-expanded', String(heroCommanderDetailsOpen));
+        mode.setAttribute('aria-controls', 'hero-commander-footer');
+      }
+      modeSwitch.append(mode);
+    }
+    mid.append(modeSwitch);
+  }
   if (inventoryMode) {
     const back = button('', () => {
       heroDetailTab = 'skills';
@@ -6171,22 +6463,25 @@ function paintHero() {
   const world = $('world');
   const stageField = $('stage-field');
   const panelOpen = Boolean($('panel')?.classList?.contains('open'));
-  const campaignWorld = adventureWorlds.find(entry => entry.id === state?.adventureWorldId);
-  const terrainFile = campaignMapImage(campaignWorld);
-  if (heroDetailTab === 'spells' && panelOpen && !selectedHeroSlot && terrainFile && !classChoiceOpen()) {
-    stageField.classList.add('hero-spellbook-context');
-    stageField.style.setProperty('--spellbook-world-image', `url("${new URL(resolveAssetUrl(terrainFile), document.baseURI).href}")`);
-    $('terrain').alt = `${campaignWorld.title} campaign world behind the Spellbook`;
-    world.dataset.screen = 'hero-spellbook';
-    world.dataset.heroContext = 'adventure';
-    world.dataset.adventureWorldId = campaignWorld.id;
-    world.dataset.adventureTerrainFile = terrainFile;
-    world.setAttribute('aria-label', `${campaignWorld.title} campaign world behind the Spellbook`);
-    world.setAttribute('pointer-events', 'none');
-    return;
+  const codexOpen = panelOpen && !selectedHeroSlot && (heroDetailTab === 'skills' || heroDetailTab === 'spells') && !classChoiceOpen();
+  stageField?.classList?.toggle('hero-codex-context', codexOpen);
+  if (!codexOpen && (selectedHeroSlot || heroDetailTab === 'inventory')) adventureSpellbookTerrain = '';
+  const adventureBook = codexOpen && heroDetailTab === 'spells' && adventureSpellbookTerrain;
+  stageField?.classList?.toggle('hero-spellbook-context', Boolean(adventureBook));
+  if (adventureBook) {
+    const terrainUrl = new URL(resolveAssetUrl(adventureBook), document.baseURI);
+    stageField.style.setProperty('--spellbook-world-image', `url("${terrainUrl.href}")`);
   }
-  stageField?.classList?.remove('hero-spellbook-context');
-  stageField?.style?.removeProperty('--spellbook-world-image');
+  else stageField?.style?.removeProperty('--spellbook-world-image');
+  if (stageField && !codexOpen) {
+    const hallInfo = heroHallBackdrop(state.age);
+    if (hallInfo?.file) {
+      const hallUrl = new URL(resolveAssetUrl(hallInfo.file), document.baseURI);
+      stageField.style.setProperty('--hero-hall-bg', `url("${hallUrl.href}")`);
+    }
+  } else {
+    stageField?.style?.removeProperty('--hero-hall-bg');
+  }
   world.removeAttribute('pointer-events');
   delete world.dataset.heroContext;
   delete world.dataset.adventureWorldId;
@@ -6203,7 +6498,10 @@ function paintHero() {
 function itemTitle(item) {
   if (!item) return 'empty';
   if (item.kind === 'artifact') return data.ARTIFACTS[item.artifactId]?.n || item.artifactId;
-  const named = data.GEAR[item.slot]?.names?.[item.age];
+  const offhandNames = ['Stone Buckler', 'Bronze Shield', 'Iron Kite Shield', 'Crown Kite Shield', 'Cavalry Buckler', 'Ironclad Buckler', 'Ballistic Shield', 'Energy Aegis'];
+  const named = item.slot === 'offhand'
+    ? (offhandNames[item.age] || data.GEAR[item.slot]?.names?.[item.age])
+    : data.GEAR[item.slot]?.names?.[item.age];
   const quality = data.QUAL[item.quality]?.n || `Q${item.quality + 1}`;
   return `${named || slotName[item.slot] || item.slot} · ${quality}`;
 }
@@ -6214,65 +6512,178 @@ function bonusText(item) {
   return text || 'no stat change';
 }
 function statProjection(item) {
-  const before = heroStats(state, data);
-  const worn = state.hero.equip[item.slot];
-  const next = { ...before };
-  const remove = worn ? (worn.kind === 'gear' ? gearBonus(worn) : (data.ARTIFACTS[worn.artifactId]?.b || {})) : {};
-  const add = item.kind === 'gear' ? gearBonus(item) : (data.ARTIFACTS[item.artifactId]?.b || {});
-  for (const key of ['atk', 'def', 'pow', 'kno']) {
-    next[key] = before[key] - (remove[key] || 0) + (add[key] || 0);
-  }
-  return ['atk', 'def', 'pow', 'kno'].filter(key => next[key] !== before[key]).map(key => `${key} ${before[key]} to ${next[key]}`).join(', ') || 'stats unchanged';
+  const rows = computeComparisonDeltas(state, data, item);
+  return rows.map(row => `${row.label} ${row.before} to ${row.after}`).join(', ') || 'stats unchanged';
 }
-function currentHeroInventoryItem() {
-  const selected = state.inventory.find(item => item.id === heroInventorySelectedId) || state.inventory[0] || null;
+function visibleHeroInventoryItems(filter = heroInventoryFilter) {
+  return filterHeroInventoryItems(state?.inventory, filter);
+}
+function currentHeroInventoryItem(visibleItems = visibleHeroInventoryItems()) {
+  const selected = resolveVisibleHeroInventoryItem(visibleItems, heroInventorySelectedId);
   heroInventorySelectedId = selected?.id || null;
   return selected;
 }
-function appendHeroInventoryDetails(host, item) {
+function currentVisibleHeroInventoryItem(expectedId) {
+  const selected = currentHeroInventoryItem(visibleHeroInventoryItems());
+  return selected?.id === expectedId ? selected : null;
+}
+function heroInventoryIcon(item, className = '') {
+  if (item?.kind === 'artifact') return gameIconElement(artifactIconId(item.artifactId), className || 'hero-artifact-icon');
+  const icon = selectGearIcon(gearIcons.icons, item?.slot, item);
+  if (!icon?.file) return null;
+  const img = document.createElement('img');
+  img.src = resolveAssetUrl(icon.file);
+  img.alt = '';
+  if (className) img.className = className;
+  if (item?.slot === 'weapon' && (item.age === 1 || item.age === 3)) img.classList.add('weapon-diag');
+  return img;
+}
+function heroComparisonItemCard(label, item) {
+  const card = document.createElement('section');
+  card.className = 'hero-compare-item';
+  const rarityKey = item ? (item.kind === 'artifact' ? 'artifact' : String(item.quality ?? 0)) : 'empty';
+  card.dataset.rarity = rarityKey;
+  const heading = document.createElement('h3');
+  heading.textContent = label;
+  const iconBox = document.createElement('div');
+  iconBox.className = 'hero-compare-socket';
+  iconBox.dataset.rarity = rarityKey;
+  const icon = heroInventoryIcon(item, 'hero-compare-icon');
+  if (icon) iconBox.append(icon);
+  if (item) {
+    const stars = document.createElement('span');
+    stars.className = 'hero-slot-stars';
+    stars.setAttribute('aria-hidden', 'true');
+    stars.textContent = rarityStarsText(item);
+    iconBox.append(stars);
+  }
+  const meta = document.createElement('div');
+  meta.className = 'hero-compare-copy';
+  const title = document.createElement('strong');
+  title.textContent = item ? heroItemDisplayName(item) : 'Empty';
+  const copy = document.createElement('small');
+  if (item) {
+    const pill = document.createElement('span');
+    pill.className = 'hero-rarity-pill';
+    pill.dataset.rarity = rarityKey;
+    pill.textContent = rarityPillText(item);
+    const statText = document.createElement('span');
+    statText.textContent = heroBonusUpper(item);
+    copy.append(pill, statText);
+  } else {
+    copy.textContent = 'No item equipped';
+  }
+  meta.append(heading, title, copy);
+  card.append(iconBox, meta);
+  return card;
+}
+function heroComparisonDeck(item, slotContext = null) {
+  const deck = document.createElement('section');
+  deck.className = 'hero-compare-deck';
+  deck.setAttribute('aria-label', 'Side-by-side equipment comparison');
+  const slot = item?.slot || (GEAR_SLOTS.includes(slotContext) ? slotContext : null);
+  const equipped = slot ? state.hero.equip[slot] : null;
+  const rows = computeComparisonDeltas(state, data, item);
+  const netDelta = rows.reduce((sum, row) => sum + Number(row.delta || 0), 0);
+  const header = document.createElement('div');
+  header.className = 'hero-compare-header';
+  const hLabel = document.createElement('span');
+  hLabel.textContent = slot ? `SIDE-BY-SIDE COMPARISON · ${slotName[slot].toUpperCase()} SLOT` : 'SIDE-BY-SIDE COMPARISON';
+  const hStatus = document.createElement('span');
+  hStatus.className = `hero-compare-verdict ${netDelta > 0 ? 'positive' : netDelta < 0 ? 'negative' : 'neutral'}`;
+  hStatus.textContent = !item ? 'SELECT AN ITEM' : netDelta > 0 ? `▲ UPGRADE (+${Number(netDelta.toFixed(1))})` : netDelta < 0 ? `▼ DOWNGRADE (${Number(netDelta.toFixed(1))})` : '= NO CHANGE';
+  header.append(hLabel, hStatus);
+  const body = document.createElement('div');
+  body.className = 'hero-compare-body';
+  body.append(heroComparisonItemCard('CURRENTLY EQUIPPED', equipped));
+  const impact = document.createElement('section');
+  impact.className = 'hero-compare-impact';
+  const heading = document.createElement('h3');
+  heading.textContent = 'STAT IMPACT';
+  const values = document.createElement('div');
+  values.className = 'hero-compare-deltas';
+  if (rows.length) {
+    for (const row of rows) {
+      const value = document.createElement('span');
+      value.className = row.delta > 0 ? 'positive' : row.delta < 0 ? 'negative' : 'neutral';
+      value.dataset.stat = row.key;
+      const arrow = row.delta > 0 ? ' ▲' : row.delta < 0 ? ' ▼' : '';
+      value.textContent = `${row.label} ${row.before} → ${row.after} · ${row.delta > 0 ? '+' : ''}${Number(row.delta.toFixed(2))}${arrow}`;
+      values.append(value);
+    }
+  } else {
+    const neutral = document.createElement('span');
+    neutral.className = 'neutral';
+    neutral.textContent = item ? '= 0 No stat change' : slot ? 'No bag item selected' : 'Select an item';
+    values.append(neutral);
+  }
+  impact.append(heading, values);
+  body.append(impact, heroComparisonItemCard('SELECTED IN BAG', item));
+  deck.append(header, body);
+  return deck;
+}
+function appendHeroInventoryDetails(host, item, slotContext = null) {
   const detail = document.createElement('section');
   detail.className = 'hero-inventory-detail';
-  detail.setAttribute('aria-label', item ? `Selected ${itemTitle(item)}` : 'Selected inventory item');
-  if (!item) {
-    const empty = document.createElement('p');
-    empty.className = 'hero-inventory-empty';
-    empty.textContent = 'No carried items. Items found or crafted appear here.';
-    detail.append(empty);
-    host.append(detail);
-    return;
-  }
-  const icon = selectGearIcon(gearIcons.icons, item.slot, item);
-  if (icon?.file) {
-    const image = document.createElement('img');
-    image.src = resolveAssetUrl(icon.file);
-    image.alt = '';
-    image.className = 'hero-inventory-selected-icon';
-    detail.append(image);
-  }
-  const copy = document.createElement('div');
-  copy.className = 'hero-inventory-selected-copy';
-  const title = document.createElement('h3');
-  title.textContent = itemTitle(item);
-  const identity = document.createElement('p');
-  const itemAge = Number.isInteger(item.age) ? data.AGES[item.age]?.n : 'Artifact';
-  identity.textContent = `${slotName[item.slot] || item.slot || 'Artifact'} · ${itemAge}`;
-  const bonus = document.createElement('p');
-  bonus.textContent = `Effects · ${bonusText(item)}`;
-  const projection = document.createElement('p');
-  projection.textContent = `Compared with worn gear · ${statProjection(item)}`;
-  const worn = item.slot ? state.hero.equip[item.slot] : null;
-  const wornLine = document.createElement('p');
-  wornLine.textContent = `Equipped · ${itemTitle(worn)}`;
-  copy.append(title, identity, bonus, projection, wornLine);
-  detail.append(copy);
+  const slot = item?.slot || (GEAR_SLOTS.includes(slotContext) ? slotContext : null);
+  const worn = slot ? state.hero.equip[slot] : null;
+  detail.setAttribute('aria-label', item ? `Selected ${itemTitle(item)}` : slot ? `${slotName[slot]} inventory` : 'Inventory comparison');
+  const deck = heroComparisonDeck(item, slot);
   const actions = document.createElement('div');
   actions.className = 'hero-inventory-actions';
-  if (item.slot && GEAR_SLOTS.includes(item.slot)) {
-    actions.append(button('Equip', () => act('EQUIP', { itemId: item.id }), false, `hero-inventory-equip:${item.id}`));
-    if (worn) actions.append(button(`Unequip ${slotName[item.slot]}`, () => act('UNEQUIP', { slot: item.slot }), false, `hero-inventory-unequip:${item.slot}`));
-    actions.append(button('Compare in Forge', () => { forgePreview = item.id; forgeSlot = item.slot; view = 'forge'; render(); }, false, `hero-inventory-compare:${item.id}`));
+  const leftActions = document.createElement('div');
+  leftActions.className = 'hero-inventory-actions-left';
+  if (item && item.slot && GEAR_SLOTS.includes(item.slot)) {
+    if (item.kind === 'gear') {
+      const forgeBtn = button('Forge', () => {
+        const target = currentVisibleHeroInventoryItem(item.id);
+        if (!target || target.kind !== 'gear' || target.slot !== item.slot) return;
+        forgePreview = target.id;
+        forgeSlot = target.slot;
+        selectedHeroSlot = null;
+        view = 'forge';
+        render();
+      }, false, `hero-inventory-compare:${item.id}`);
+      forgeBtn.classList.add('hero-action-secondary');
+      leftActions.append(forgeBtn);
+    }
+    if (worn) {
+      const unequipBtn = button(`Unequip ${slotName[item.slot]}`, () => {
+        const target = currentVisibleHeroInventoryItem(item.id);
+        if (!target || target.slot !== item.slot || !state.hero.equip[item.slot]) return;
+        act('UNEQUIP', { slot: target.slot });
+      }, false, `hero-inventory-unequip:${item.slot}`);
+      unequipBtn.classList.add('hero-action-secondary');
+      leftActions.append(unequipBtn);
+    }
+    const equipBtn = button(`EQUIP ${slotName[item.slot].toUpperCase()}`, () => {
+      const target = currentVisibleHeroInventoryItem(item.id);
+      if (!target || target.slot !== item.slot) return;
+      act('EQUIP', { itemId: target.id });
+    }, false, `hero-inventory-equip:${item.id}`);
+    equipBtn.classList.add('hero-action-primary');
+    actions.append(leftActions, equipBtn);
+  } else if (slot && worn) {
+    const unequipBtn = button(`Unequip ${slotName[slot]}`, () => {
+      if (heroInventoryFilter !== slot || !state.hero.equip[slot]) return;
+      act('UNEQUIP', { slot });
+    }, false, `hero-inventory-unequip:${slot}`);
+    unequipBtn.classList.add('hero-action-secondary');
+    leftActions.append(unequipBtn);
+    actions.append(leftActions);
   }
-  detail.append(actions);
+  for (const action of [...leftActions.children, ...actions.children]) {
+    if (!action.dataset?.choice) continue;
+    const kind = action.dataset.choice.split(':')[0];
+    const icon = gameIconElement({
+      'hero-inventory-equip': 'ui-equip',
+      'hero-inventory-unequip': 'ui-unequip',
+      'hero-inventory-compare': 'ui-forge',
+    }[kind]);
+    if (icon) action.prepend(icon);
+  }
+  if (actions.children.length) deck.append(actions);
+  detail.append(deck);
   host.append(detail);
 }
 function buildHeroInventoryPanel() {
@@ -6285,52 +6696,425 @@ function buildHeroInventoryPanel() {
   title.textContent = 'Armory';
   const count = document.createElement('span');
   count.textContent = `${state.inventory.length} carried ${state.inventory.length === 1 ? 'item' : 'items'}`;
-  const tabs = document.createElement('div');
-  tabs.className = 'hero-inventory-shortcuts';
-  tabs.append(
-    button('Skills', () => { heroDetailTab = 'skills'; setPanel(true); render(); }, false, 'hero-inventory-skills'),
-    button('Spellbook', () => { heroDetailTab = 'spells'; setPanel(true); render(); }, false, 'hero-inventory-spells'),
-  );
-  heading.append(title, count, tabs);
+  heading.append(gameIconElement('ui-bag'), title, count);
+  const filters = document.createElement('div');
+  filters.className = 'hero-inventory-filters';
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', 'Filter carried equipment by slot');
+  const filterShortLabels = { offhand: 'Shield', accessory: 'Relic' };
+  for (const [id, label] of [['all', 'All'], ...GEAR_SLOTS.map(slot => [slot, filterShortLabels[slot] || slotName[slot]])]) {
+    const countForFilter = filterHeroInventoryItems(state?.inventory, id).length;
+    const filter = button(`${label} (${countForFilter})`, () => {
+      heroInventoryFilter = id;
+      selectedHeroSlot = null;
+      currentHeroInventoryItem(visibleHeroInventoryItems());
+      setPanel(false, { keepInventoryTab: true });
+      render();
+    }, false, `hero-inventory-filter:${id}`);
+    filter.setAttribute('aria-pressed', String(heroInventoryFilter === id));
+    filters.append(filter);
+  }
   const grid = document.createElement('div');
   grid.className = 'hero-inventory-grid';
   grid.setAttribute('aria-label', 'Carried equipment');
-  if (!state.inventory.length) {
+  const visibleItems = visibleHeroInventoryItems();
+  const selectedItem = currentHeroInventoryItem(visibleItems);
+  if (!visibleItems.length) {
     const empty = document.createElement('p');
     empty.className = 'hero-inventory-empty';
-    empty.textContent = 'No carried items yet.';
+    empty.textContent = state.inventory.length
+      ? `No ${slotName[heroInventoryFilter]?.toLowerCase() || ''} items in the bag.`
+      : 'No carried items yet.';
     grid.append(empty);
   }
-  for (const item of state.inventory) {
-    const selected = item.id === currentHeroInventoryItem()?.id;
-    const icon = selectGearIcon(gearIcons.icons, item.slot, item);
+  for (const item of visibleItems) {
+    const selected = item.id === selectedItem?.id;
+    const rarityKey = item.kind === 'artifact' ? 'artifact' : String(item.quality ?? 0);
+    const deltas = computeComparisonDeltas(state, data, item);
+    const netDelta = deltas.reduce((sum, row) => sum + Number(row.delta || 0), 0);
+    const iconBox = document.createElement('span');
+    iconBox.className = 'hero-inv-socket';
+    iconBox.dataset.rarity = rarityKey;
+    const icon = heroInventoryIcon(item, '');
+    if (icon) iconBox.append(icon);
+    const stars = document.createElement('span');
+    stars.className = 'hero-slot-stars';
+    stars.setAttribute('aria-hidden', 'true');
+    stars.textContent = rarityStarsText(item);
+    iconBox.append(stars);
     const card = button('', () => {
-      heroInventorySelectedId = item.id;
+      const visible = visibleHeroInventoryItems().find(candidate => candidate?.id === item.id);
+      if (!visible) return;
+      heroInventorySelectedId = visible.id;
       selectedHeroSlot = null;
-      setPanel(true);
+      setPanel(false, { keepInventoryTab: true });
       render();
     }, false, `hero-inventory:${item.id}`);
     card.className = 'hero-inventory-card';
+    card.dataset.rarity = rarityKey;
+    card.dataset.age = item.kind === 'gear' ? data.AGES[item.age].n : 'Artifact';
+    card.title = itemTitle(item);
     card.setAttribute('aria-label', `${itemTitle(item)}. ${bonusText(item)}. ${statProjection(item)}. Select for details.`);
     card.setAttribute('aria-pressed', String(selected));
-    if (icon?.file) {
-      const image = document.createElement('img');
-      image.src = resolveAssetUrl(icon.file);
-      image.alt = '';
-      card.append(image);
-    }
+    card.append(iconBox);
+    const copyWrap = document.createElement('span');
+    copyWrap.className = 'hero-inv-copy';
     const itemName = document.createElement('span');
-    itemName.textContent = itemTitle(item);
-    const itemBonus = document.createElement('small');
-    itemBonus.textContent = bonusText(item);
-    card.append(itemName, itemBonus);
+    itemName.className = 'hero-inv-name';
+    itemName.textContent = heroItemDisplayName(item);
+    const itemSub = document.createElement('small');
+    itemSub.className = 'hero-inv-sub';
+    itemSub.textContent = `${slotName[item.slot] || item.slot} · ${card.dataset.age}`;
+    const itemMeta = document.createElement('small');
+    itemMeta.className = 'hero-inv-meta';
+    const pill = document.createElement('span');
+    pill.className = 'hero-rarity-pill';
+    pill.dataset.rarity = rarityKey;
+    pill.textContent = rarityPillText(item);
+    const bonusSpan = document.createElement('span');
+    bonusSpan.className = 'hero-inv-bonus';
+    bonusSpan.textContent = heroBonusCardText(item);
+    itemMeta.append(pill, bonusSpan);
+    if (netDelta !== 0) {
+      const marker = document.createElement('span');
+      marker.className = `hero-inv-delta ${netDelta > 0 ? 'positive' : 'negative'}`;
+      marker.textContent = netDelta > 0 ? '▲' : '▼';
+      itemMeta.append(marker);
+    }
+    copyWrap.append(itemName, itemSub, itemMeta);
+    card.append(copyWrap);
     grid.append(card);
   }
-  const selectedItem = currentHeroInventoryItem();
-  panel.append(heading, grid);
-  appendHeroInventoryDetails(panel, selectedItem);
+  panel.append(heading, filters, grid);
+  appendHeroInventoryDetails(panel, selectedItem, heroInventoryFilter === 'all' ? null : heroInventoryFilter);
   return panel;
 }
+function renderHeroV5Codex(choices, stats) {
+  choices.classList.add('hero-v5-codex');
+  choices.dataset.codexTab = heroDetailTab;
+  choices.replaceChildren();
+  const workspace = document.createElement('section');
+  workspace.className = 'hero-codex-workspace';
+  const ribbon = document.createElement('header');
+  ribbon.className = 'hero-codex-ribbon';
+  const portrait = portraitCard(state.hero.class, state.age);
+  if (portrait?.file) {
+    const image = document.createElement('img');
+    image.src = resolveAssetUrl(portrait.file);
+    image.alt = '';
+    image.className = 'hero-codex-portrait';
+    ribbon.append(image);
+  }
+  const identity = document.createElement('div');
+  identity.className = 'hero-codex-identity';
+  const name = state.hero?.name && state.hero.name !== 'Commander' ? state.hero.name : 'Commander';
+  const title = document.createElement('h2');
+  title.textContent = `${name} · ${data.CLASSES[state.hero.class].n} · Lv ${state.hero.level} · ${data.AGES[state.age]?.n || 'Age'}`;
+  const xpNeeded = state.hero.level * 140;
+  const xp = document.createElement('div');
+  xp.className = 'hero-codex-xp';
+  xp.setAttribute('role', 'progressbar');
+  xp.setAttribute('aria-label', `Hero experience ${state.hero.xp} of ${xpNeeded}`);
+  xp.setAttribute('aria-valuemin', '0');
+  xp.setAttribute('aria-valuemax', String(xpNeeded));
+  xp.setAttribute('aria-valuenow', String(state.hero.xp));
+  const xpText = document.createElement('span');
+  xpText.textContent = `XP ${state.hero.xp} / ${xpNeeded}`;
+  const track = document.createElement('span');
+  track.className = 'hero-codex-xp-track';
+  const fill = document.createElement('i');
+  fill.style.width = `${Math.round(Math.min(1, state.hero.xp / Math.max(1, xpNeeded)) * 100)}%`;
+  track.append(fill);
+  xp.append(xpText, track);
+  identity.append(title, xp);
+  ribbon.append(identity);
+  const statStrip = document.createElement('div');
+  statStrip.className = 'hero-codex-stat-strip';
+  if (state.hero.points > 0) {
+    const ptsBadge = document.createElement('div');
+    ptsBadge.className = 'hero-codex-pts-badge';
+    ptsBadge.textContent = `${state.hero.points} ATTRIBUTE ${state.hero.points === 1 ? 'PT' : 'PTS'}`;
+    statStrip.append(ptsBadge);
+  }
+  const statNames = { atk: 'ATK', def: 'DEF', pow: 'PWR', kno: 'KNO' };
+  for (const key of Object.keys(statNames)) {
+    const stat = document.createElement('div');
+    stat.className = 'hero-codex-stat';
+    stat.textContent = `${statNames[key]} ${stats[key]}`;
+    if (state.hero.points > 0) {
+      const spend = button('+1', () => act('SPEND_POINT', { stat: key }), false, `spend:${key}`);
+      spend.setAttribute('aria-label', `Spend one point on ${statNames[key]}`);
+      stat.append(spend);
+    }
+    statStrip.append(stat);
+  }
+  const wisdom = state.hero.skills.wisdom || 0;
+  const mana = document.createElement('div');
+  mana.className = 'hero-codex-live-mana';
+  mana.textContent = `Mana ${state.hero.mana}/${manaMax(state, data)} · Wisdom Tier ${Math.min(4, wisdom + 1)}`;
+  statStrip.append(mana);
+  ribbon.append(statStrip);
+  const tabs = document.createElement('nav');
+  tabs.className = 'hero-codex-tabs';
+  tabs.setAttribute('aria-label', 'Hero detail views');
+  const tabRows = [
+    ['skills', 'Skill Tree', () => { heroDetailTab = 'skills'; setPanel(true); render(); }],
+    ['spells', 'Spellbook', () => { heroDetailTab = 'spells'; setPanel(true); render(); }],
+    ['inventory', 'Armory', () => { heroDetailTab = 'inventory'; selectedHeroSlot = null; setPanel(false, { keepInventoryTab: true }); render(); }],
+    ['back', 'Equipment', () => { heroDetailTab = 'skills'; setPanel(false); render(); }],
+  ];
+  for (const [id, label, run] of tabRows) {
+    const node = button(label, run, false, id === 'back' ? 'hero-inventory-back' : `hero-tab:${id}`);
+    node.setAttribute('aria-pressed', String(id === heroDetailTab));
+    tabs.append(node);
+  }
+  ribbon.append(tabs);
+  workspace.append(ribbon);
+
+  const panes = document.createElement('div');
+  panes.className = 'hero-codex-panes';
+  const treePane = document.createElement('section');
+  treePane.className = 'hero-skill-tree-pane';
+  treePane.setAttribute('aria-label', 'Three-path skill tree');
+  const treeContent = document.createElement('div');
+  treeContent.className = 'hero-skill-tree-content';
+  const treeHeading = document.createElement('h2');
+  treeHeading.textContent = 'Grand Mastery · Three Paths';
+  treeContent.append(treeHeading);
+  const offer = state.hero.offers.find(item => !item.chosen && !item.declined);
+  const offerChoices = Array.isArray(offer?.choices)
+    ? offer.choices.filter(id => SKILL_IDS.includes(id) && (state.hero.skills[id] || 0) < 3)
+    : [];
+  const paths = [
+    ['warfare', 'Warfare Mastery', ['offense', 'archery', 'armorer']],
+    ['command', 'Command & Mobility', ['leadership', 'tactics', 'logistics']],
+    ['arcane', 'Arcane & Fortune', ['wisdom', 'luck', 'firstaid']],
+  ];
+  const rememberedDetailId = SKILL_IDS.includes(heroSkillDetailId) ? heroSkillDetailId : 'offense';
+  const detailId = offerChoices.includes(rememberedDetailId) ? rememberedDetailId : offerChoices[0] || rememberedDetailId;
+  heroSkillDetailId = detailId;
+  for (const [pathKey, pathName, ids] of paths) {
+    const row = document.createElement('section');
+    row.className = 'hero-skill-path';
+    row.dataset.path = pathKey;
+    const pathHeading = document.createElement('h3');
+    pathHeading.textContent = pathName;
+    const skills = document.createElement('div');
+    skills.className = 'hero-skill-path-cards';
+    for (const id of ids) {
+      const skill = data.SKILLS[id];
+      const level = state.hero.skills[id] || 0;
+      const offered = Boolean(offer?.choices?.includes(id) && level < 3);
+      const skillRule = id === 'leadership'
+        ? `${skill.d} Positive morale grants one immediate bonus action per stack each round: 4.2% per morale point, capped at 12.6%. Bonus actions cannot chain or Wait.`
+        : skill.d;
+      const card = document.createElement('article');
+      card.className = 'hero-skill-card';
+      card.dataset.skillState = offered ? 'offered' : level ? 'learned' : 'locked';
+      if (id === detailId) card.dataset.current = '1';
+      const inspect = button('', () => { heroSkillDetailId = id; render(); }, false, `skill:${id}`);
+      inspect.classList.add('sigil', 'hero-skill-choice');
+      inspect.dataset.skillOffer = offered ? 'available' : 'not-offered';
+      if (offered) inspect.setAttribute('aria-description', 'Available level-up offer');
+      inspect.setAttribute('aria-current', String(id === detailId));
+      inspect.setAttribute('aria-label', `${skill.n}, rank ${level} of 3. ${skillRule}`);
+      inspect.title = skillRule;
+      const icon = gameIconElement(`skill-${id}`);
+      if (icon) inspect.append(icon);
+      const copy = document.createElement('span');
+      copy.className = 'hero-skill-copy';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'sigil-name';
+      nameEl.textContent = skill.n;
+      const effect = document.createElement('span');
+      effect.className = 'hero-skill-effect';
+      effect.textContent = heroSkillRankEffect(id, level);
+      const pipRow = document.createElement('span');
+      pipRow.className = 'hero-skill-pip-row';
+      const pips = document.createElement('span');
+      pips.className = 'hero-skill-pips';
+      pips.setAttribute('aria-label', `${level} of 3 ranks learned`);
+      for (let index = 0; index < 3; index++) {
+        const pip = document.createElement('i');
+        pip.dataset.active = String(index < level);
+        pips.append(pip);
+      }
+      const rank = document.createElement('span');
+      rank.className = 'sigil-rank';
+      rank.textContent = `${level}/3`;
+      pipRow.append(pips, rank);
+      copy.append(nameEl, effect, pipRow);
+      inspect.append(copy);
+      card.append(inspect);
+      skills.append(card);
+    }
+    row.append(pathHeading, skills);
+    treeContent.append(row);
+  }
+  const selectedSkill = data.SKILLS[detailId];
+  const selectedSkillRank = state.hero.skills[detailId] || 0;
+  const skillDetail = document.createElement('section');
+  skillDetail.className = 'hero-skill-detail';
+  skillDetail.setAttribute('aria-label', `${selectedSkill.n} skill details`);
+  const skillDetailHeading = document.createElement('h3');
+  skillDetailHeading.textContent = `${selectedSkill.n} · Rank ${selectedSkillRank}/3`;
+  const currentEffect = document.createElement('p');
+  currentEffect.textContent = `Current: ${heroSkillRankEffect(detailId, selectedSkillRank)}`;
+  const nextEffect = document.createElement('p');
+  nextEffect.textContent = selectedSkillRank < 3
+    ? `Next rank: ${heroSkillRankEffect(detailId, selectedSkillRank + 1)}`
+    : 'Next rank: Maximum rank reached';
+  const skillRule = detailId === 'leadership'
+    ? `${selectedSkill.d} Positive morale grants one immediate bonus action per stack each round: 4.2% per morale point, capped at 12.6%. Bonus actions cannot chain or Wait.`
+    : selectedSkill.d;
+  const ruleDetails = document.createElement('details');
+  ruleDetails.className = 'hero-skill-rule';
+  const ruleSummary = document.createElement('summary');
+  ruleSummary.textContent = 'Full rule';
+  const ruleCopy = document.createElement('p');
+  ruleCopy.textContent = skillRule;
+  ruleDetails.append(ruleSummary, ruleCopy);
+  skillDetail.append(skillDetailHeading, currentEffect, nextEffect, ruleDetails);
+  treeContent.append(skillDetail);
+  treePane.append(treeContent);
+  if (offerChoices.length) {
+    const offerId = offerChoices.includes(detailId) ? detailId : offerChoices[0];
+    const offeredSkill = data.SKILLS[offerId];
+    const offeredRank = state.hero.skills[offerId] || 0;
+    const offerBar = document.createElement('section');
+    offerBar.className = 'hero-skill-offer';
+    offerBar.setAttribute('aria-label', `Level-up offer for ${offeredSkill.n}`);
+    const offerCopy = document.createElement('div');
+    const offerHeading = document.createElement('strong');
+    offerHeading.textContent = 'Level-up offer';
+    const offerText = document.createElement('span');
+    offerText.textContent = `Learn ${offeredSkill.n} · Rank ${offeredRank} to ${offeredRank + 1}`;
+    offerCopy.append(offerHeading, offerText);
+    const learn = button(`Learn ${offeredSkill.n}`, () => previewAction('CHOOSE_SKILL', { skill: offerId }, `Learn ${offeredSkill.n}`, {}, `${offeredSkill.d} Rank ${offeredRank} to ${offeredRank + 1}. This consumes the saved skill offer; primary stat points stay unchanged.`, `skill:${offerId}`), false, `skill-learn:${offerId}`);
+    learn.className = 'hero-skill-learn';
+    const decline = button('Decline', () => act('DECLINE_SKILL', {}), false, 'decline-skill');
+    offerBar.append(offerCopy, learn, decline);
+    treePane.append(offerBar);
+  }
+
+  const spellPane = document.createElement('section');
+  spellPane.className = 'hero-spellbook-pane';
+  spellPane.setAttribute('aria-label', 'Live eight-spell grimoire');
+  const spellHeadRow = document.createElement('div');
+  spellHeadRow.className = 'hero-spellbook-header';
+  const spellHead = document.createElement('h2');
+  spellHead.textContent = 'Hero Spellbook (8 Spells)';
+  const wisdomTier = 1 + wisdom;
+  const spellTierMeta = document.createElement('span');
+  spellTierMeta.className = 'hero-spellbook-tier-meta';
+  spellTierMeta.textContent = `Wisdom ${wisdom} · Tiers 1–${Math.min(4, wisdomTier)} Unlocked`;
+  spellHeadRow.append(spellHead, spellTierMeta);
+  const spellGrid = document.createElement('div');
+  spellGrid.className = 'hero-sigil-grid hero-spell-grid';
+  spellGrid.dataset.spellFeedback = 'empty';
+  const currentSpellId = Object.hasOwn(data.SPELLS, heroSpellDetailId) ? heroSpellDetailId : 'arrow';
+  const currentSpell = data.SPELLS[currentSpellId];
+  const learnedSpells = state.originalSpellLearning === true && Array.isArray(state.hero.spells) ? new Set(state.hero.spells) : null;
+  const currentMana = state.hero.mana;
+  const maximumMana = manaMax(state, data);
+  let currentFeedback = 'available';
+  const spellReadout = document.createElement('p');
+  spellReadout.className = 'spellbook-heading';
+  spellReadout.setAttribute('role', 'status');
+  spellReadout.setAttribute('aria-live', 'polite');
+  const spellState = spell => {
+    if (spell.lv > wisdomTier) return 'wisdom';
+    if (learnedSpells && !learnedSpells.has(Object.keys(data.SPELLS).find(id => data.SPELLS[id] === spell))) return 'unlearned';
+    if (currentMana < spell.mana) return 'low-mana';
+    return 'available';
+  };
+  currentFeedback = spellState(currentSpell);
+  const setSpellReadout = (id, feedback) => {
+    const spell = data.SPELLS[id];
+    const stateLabel = feedback === 'wisdom' ? `WIS ${spell.lv - 1}` : feedback === 'unlearned' ? 'UNLEARNED' : feedback === 'low-mana' ? 'LOW MP' : 'Available in Battle';
+    spellReadout.dataset.spellFeedback = feedback;
+    const effect = spellEffect(id, stats.pow);
+    const effectLabel = effect == null ? '' : ` · Effect ${effect}`;
+    const spIcon = gameIconElement(`spell-${id}`, 'spell-readout-icon');
+    const spCopy = document.createElement('span');
+    spCopy.className = 'spell-readout-copy';
+    const spTitle = document.createElement('strong');
+    spTitle.textContent = `${spell.n} · Lv ${spell.lv} · ${spell.mana} MP · ${stateLabel}`;
+    const spDesc = document.createElement('small');
+    spDesc.textContent = `${spell.d}${effectLabel}`;
+    spCopy.append(spTitle, spDesc);
+    spellReadout.replaceChildren(...(spIcon ? [spIcon, spCopy] : [spCopy]));
+  };
+  setSpellReadout(currentSpellId, currentFeedback);
+  for (const [id, spell] of Object.entries(data.SPELLS)) {
+    const feedback = spellState(spell);
+    const card = button('', () => { heroSpellDetailId = id; render(); }, false, `spell:${id}`);
+    card.classList.add('sigil');
+    card.dataset.spellState = feedback === 'wisdom' ? 'locked' : feedback;
+    const icon = gameIconElement(`spell-${id}`);
+    if (icon) card.append(icon);
+    const nameLabel = document.createElement('span');
+    nameLabel.className = 'sigil-name';
+    nameLabel.textContent = spell.n;
+    const tier = document.createElement('small');
+    tier.className = 'spell-tier-tag';
+    tier.textContent = `T${spell.lv}`;
+    const manaBadge = document.createElement('span');
+    manaBadge.className = 'spell-mana-badge';
+    manaBadge.textContent = `${spell.mana} MP`;
+    const status = document.createElement('span');
+    status.className = 'sigil-lock-badge';
+    status.textContent = feedback === 'wisdom' ? `WIS ${spell.lv - 1}` : feedback === 'unlearned' ? 'NOT LEARNED' : feedback === 'low-mana' ? 'LOW MP' : 'READY';
+    const accessibleStatus = feedback === 'wisdom' ? `Wisdom ${spell.lv - 1} required` : feedback === 'unlearned' ? 'Unlearned' : feedback === 'low-mana' ? 'Low mana' : 'Available';
+    card.setAttribute('aria-label', `${spell.n}. ${spell.d}. ${accessibleStatus}. Mana ${spell.mana}. Effect ${spellEffect(id, stats.pow)}.`);
+    card.setAttribute('aria-current', String(id === currentSpellId));
+    card.append(nameLabel, tier, manaBadge, status);
+    spellGrid.append(card);
+  }
+  spellPane.append(spellHeadRow, spellGrid, spellReadout);
+  if (state.originalSpellLearning === true && (!state.adventure || state.adventure.atTown)) {
+    const offerSpell = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
+    const offerName = offerSpell ? (data.SPELLS[offerSpell.spellId]?.n || offerSpell.spellId) : null;
+    spellPane.append(costButton(offerName ? `Learn ${offerName}` : 'Learn Spell (200g)', { gold: 200 }, () => act('LEARN_SPELL', offerSpell ? { spellId: offerSpell.spellId } : {}), state.resources.gold < 200, 'hero-learn-spell', false, offerName ? `Learn ${offerName} for 200 gold.` : 'Consult the town spell teacher (200 gold).'));
+  }
+  panes.append(treePane, spellPane);
+  workspace.append(panes);
+
+  if (heroCommanderDetailsOpen) {
+  const footer = document.createElement('section');
+  footer.className = 'hero-commander-footer';
+  footer.id = 'hero-commander-footer';
+  footer.setAttribute('aria-label', 'Commander identity and spell rules');
+  const summary = document.createElement('h3');
+  summary.className = 'hero-commander-heading';
+  summary.textContent = 'Commander Identity & Spell Rules';
+  const controls = document.createElement('div');
+  controls.className = 'hero-commander-controls';
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.maxLength = 32;
+  nameInput.value = state.hero?.name || 'Commander';
+  nameInput.setAttribute('aria-label', 'Commander name');
+  nameInput.dataset.choice = 'hero-name-input';
+  controls.append(nameInput, button('Save name', () => act('SET_HERO_NAME', { name: nameInput.value }), false, 'hero-name-save'));
+  for (const banner of HERO_BANNERS) {
+    const label = banner.replace(/^crest-/, '');
+    const buttonNode = button(label[0].toUpperCase() + label.slice(1), () => act('SET_HERO_BANNER', { banner }), false, `hero-banner:${banner}`);
+    buttonNode.setAttribute('aria-pressed', String((state.hero?.banner || 'crest-sun') === banner));
+    controls.append(buttonNode);
+  }
+  controls.append(button(
+    state.originalSpellLearning ? 'Original spell learning: On' : 'Original spell learning: Off',
+    () => act('SET_ORIGINAL_SPELL_LEARNING', { enabled: !state.originalSpellLearning }),
+    false,
+    'scene-original-spell-learning',
+  ));
+  footer.append(summary, controls);
+  workspace.append(footer);
+  }
+  choices.append(workspace);
+}
+
 function hero() {
   clearWorld();
   const stats = heroStats(state, data);
@@ -6340,251 +7124,78 @@ function hero() {
   $('selected').textContent = heroTitleName;
   paintHero();
   mountHeroChrome();
-  if (selectedHeroSlot && !classChoiceOpen()) {
-    $('selected').textContent = slotName[selectedHeroSlot];
-    const item = state.hero.equip[selectedHeroSlot];
-    choiceHeading(slotName[selectedHeroSlot]);
-    $('choices').append(sceneCopy(item ? `${itemTitle(item)}. ${bonusText(item)}.` : 'This equipment socket is empty.', 'equipment-detail'));
-    if (item) $('choices').append(button('Unequip', () => act('UNEQUIP', { slot: selectedHeroSlot }), false, `hero-unequip:${selectedHeroSlot}`));
-    for (const carried of state.inventory.filter(entry => entry.slot === selectedHeroSlot)) {
-      $('choices').append(button(`Compare ${itemTitle(carried)}`, () => { forgePreview = carried.id; forgeSlot = selectedHeroSlot; view = 'forge'; render(); }, false, `hero-compare:${carried.id}`));
-    }
-    $('choices').append(button('Open forge', () => { forgeSlot = selectedHeroSlot; view = 'forge'; render(); }, false, `hero-forge:${selectedHeroSlot}`));
-    $('choices').append(button('Back to Hero details', () => { selectedHeroSlot = null; setPanel(true); render(); }, false, 'hero-slot-details-back'));
+  const isPanelOpen = Boolean($('panel')?.classList?.contains('open'));
+  const isClassChoice = classChoiceOpen();
+  if (isClassChoice) {
+    $('choices').classList.remove('hero-v5-codex');
+    $('choices').replaceChildren();
+    say('Choose your hero, review the starting army and specialty spell, then enter the valley.');
     return;
   }
-  const classOpen = classChoiceOpen();
-  if (classOpen) {
-    const ids = Object.keys(data.CLASSES);
-    choiceHeading('Class');
-    for (const id of ids) $('choices').append(button(data.CLASSES[id].n, () => act('SET_CLASS', { class: id }), false, `class:${id}`));
-    choiceHeading('Spell rules');
-    const spellToggle = button(
-      state.originalSpellLearning ? 'Original spell learning: On' : 'Original spell learning: Off',
-      () => act('SET_ORIGINAL_SPELL_LEARNING', { enabled: !state.originalSpellLearning }),
-      false,
-      'toggle-original-spell-learning',
-    );
-    spellToggle.setAttribute('aria-pressed', String(Boolean(state.originalSpellLearning)));
-    $('choices').append(spellToggle);
-    $('choices').append(sceneCopy(
-      state.originalSpellLearning
-        ? 'Original mode: start with class specialty + Magic Arrow; learn new spells for 200 gold at friendly settlements, shrines, or teachers.'
-        : 'Standard Reborn: all 4 Wisdom-unlocked spell tiers are ready in battle.',
-      'spell-learning-mode-note',
-    ));
-    const valleyLabel = valleyEntered ? 'Return to the kingdom' : 'Enter the valley';
-    const enterCta = button(valleyLabel, () => { valleyEntered = true; state.story.flags.enteredValley = true; view = 'kingdom'; persist(); render(); }, false, 'enter-valley');
-    enterCta.classList.add('class-enter-cta');
-    $('choices').append(enterCta);
+  if (heroDetailTab === 'inventory') {
+    $('choices').classList.remove('hero-v5-codex');
+    $('choices').replaceChildren();
+    say('Armory inventory is open. Select an item to compare it with the equipped slot.');
+    return;
   }
-  const offer = state.hero.offers.find(item => !item.chosen && !item.declined);
-  if (!classOpen) {
-    const xpNeeded = state.hero.level * 140;
-    const xpRatio = Math.min(1, Math.max(0, state.hero.xp / xpNeeded));
-    const xpInspector = document.createElement('div');
-    xpInspector.className = 'hero-inspector-xp';
-    xpInspector.setAttribute('role', 'progressbar');
-    xpInspector.setAttribute('aria-label', `Hero experience: ${state.hero.xp} of ${xpNeeded} to level ${state.hero.level + 1}`);
-    xpInspector.setAttribute('aria-valuemin', '0');
-    xpInspector.setAttribute('aria-valuemax', String(xpNeeded));
-    xpInspector.setAttribute('aria-valuenow', String(state.hero.xp));
-    const xpHead = document.createElement('div');
-    xpHead.className = 'hero-inspector-xp-head';
-    const xpLevel = document.createElement('strong');
-    xpLevel.textContent = `Level ${state.hero.level}`;
-    const xpValue = document.createElement('span');
-    xpValue.textContent = `${state.hero.xp} / ${xpNeeded} XP`;
-    xpHead.append(xpLevel, xpValue);
-    const xpTrack = document.createElement('span');
-    xpTrack.className = 'hero-bar hero-bar-xp';
-    const xpFill = document.createElement('i');
-    xpFill.style.width = `${Math.round(xpRatio * 100)}%`;
-    xpTrack.append(xpFill);
-    xpInspector.append(xpHead, xpTrack);
-    $('choices').append(xpInspector);
-    const tabs = document.createElement('div');
-    tabs.className = 'hero-detail-tabs';
-    tabs.setAttribute('role', 'group');
-    tabs.setAttribute('aria-label', 'Hero details');
-    for (const [id, label] of [['skills', 'Skill tree'], ['spells', 'Spellbook'], ['inventory', 'Inventory']]) {
-      const node = button(label, () => { heroDetailTab = id; setPanel(id !== 'inventory', { keepInventoryTab: id === 'inventory' }); render(); }, false, `hero-tab:${id}`);
-      node.classList.add('hero-detail-tab');
-      node.setAttribute('aria-pressed', String(heroDetailTab === id));
-      tabs.append(node);
+  if (selectedHeroSlot && !classChoiceOpen()) {
+    $('selected').textContent = `${slotName[selectedHeroSlot]} Slot`;
+    const item = state.hero.equip[selectedHeroSlot];
+    const sheet = document.createElement('section');
+    sheet.className = 'hero-slot-sheet';
+    const rarityKey = item ? (item.kind === 'artifact' ? 'artifact' : String(item.quality ?? 0)) : 'empty';
+    const heroCard = document.createElement('div');
+    heroCard.className = 'hero-slot-sheet-card';
+    heroCard.dataset.rarity = rarityKey;
+    const sock = document.createElement('div');
+    sock.className = 'hero-compare-socket';
+    sock.dataset.rarity = rarityKey;
+    const icon = item ? heroInventoryIcon(item, 'hero-compare-icon') : gameIconElement(`slot-${selectedHeroSlot}`, 'slot-placeholder-icon');
+    if (icon) sock.append(icon);
+    const copy = document.createElement('div');
+    copy.className = 'hero-compare-copy';
+    const title = document.createElement('strong');
+    title.textContent = item ? heroItemDisplayName(item) : 'Empty Socket';
+    const sub = document.createElement('small');
+    if (item) {
+      const pill = document.createElement('span');
+      pill.className = 'hero-rarity-pill';
+      pill.dataset.rarity = rarityKey;
+      pill.textContent = rarityPillText(item);
+      const stat = document.createElement('span');
+      stat.textContent = heroBonusUpper(item);
+      sub.append(pill, stat);
+    } else sub.textContent = 'No item equipped in this slot.';
+    copy.append(title, sub);
+    heroCard.append(sock, copy);
+    sheet.append(heroCard);
+    const actions = document.createElement('div');
+    actions.className = 'hero-slot-sheet-actions';
+    actions.append(button('Equip / Swap in Armory', () => { heroInventoryFilter = selectedHeroSlot; selectedHeroSlot = null; heroDetailTab = 'inventory'; setPanel(false, { keepInventoryTab: true }); render(); }, false, `hero-slot-armory:${selectedHeroSlot}`));
+    if (item) actions.append(button('Unequip', () => act('UNEQUIP', { slot: selectedHeroSlot }), false, `hero-unequip:${selectedHeroSlot}`));
+    for (const carried of state.inventory.filter(entry => entry.slot === selectedHeroSlot)) {
+      actions.append(button(`Compare ${heroItemDisplayName(carried)}`, () => { forgePreview = carried.id; forgeSlot = selectedHeroSlot; view = 'forge'; render(); }, false, `hero-compare:${carried.id}`));
     }
-    $('choices').append(tabs);
-    if (heroDetailTab === 'inventory') {
-      appendHeroInventoryDetails($('choices'), currentHeroInventoryItem());
-    } else if (heroDetailTab === 'skills') {
-      if (state.hero.points > 0) {
-        choiceHeading(`Attribute points · ${state.hero.points}`);
-        const statGrid = document.createElement('div');
-        statGrid.className = 'hero-stat-grid';
-        const statNames = { atk: 'Attack', def: 'Defense', pow: 'Power', kno: 'Knowledge' };
-        for (const stat of Object.keys(statNames)) {
-          const node = button(`${statNames[stat]} +1`, () => act('SPEND_POINT', { stat }), false, `spend:${stat}`);
-          node.classList.add('hero-stat-point');
-          node.setAttribute('aria-label', `Spend one attribute point on ${statNames[stat]}; current ${stats[stat]}`);
-          statGrid.append(node);
-        }
-        $('choices').append(statGrid);
-      }
-      choiceHeading('Skills');
-      const skills = document.createElement('div');
-      skills.className = 'sigil-grid hero-sigil-grid';
-      const detailId = SKILL_IDS.includes(heroSkillDetailId) ? heroSkillDetailId : 'offense';
-      const detail = document.createElement('section');
-      detail.className = 'hero-skill-detail';
-      detail.dataset.skillDetail = detailId;
-      detail.setAttribute('role', 'status');
-      detail.setAttribute('aria-live', 'polite');
-      const detailTitle = document.createElement('h3');
-      const detailCopy = document.createElement('p');
-      const updateSkillDetail = id => {
-        heroSkillDetailId = id;
-        const selected = data.SKILLS[id];
-        const selectedLevel = state.hero.skills[id];
-        const offered = offer?.choices.includes(id) && selectedLevel < 3;
-        const stateCopy = heroSkillStateCopy(selectedLevel, offered);
-        detail.dataset.skillDetail = id;
-        detailTitle.textContent = selected.n + ' · ' + stateCopy;
-        detailCopy.textContent = `${selected.d}${id === 'leadership' ? ' Positive morale grants one immediate bonus action per stack each round: 4.2% per morale point, capped at 12.6%; bonus actions cannot chain or Wait.' : ''}`;
-        for (const card of skills.querySelectorAll('button.sigil')) card.removeAttribute('aria-current');
-        skills.querySelector(`[data-choice="skill:${CSS.escape(id)}"]`)?.setAttribute('aria-current', 'true');
-      };
-      for (const id of SKILL_IDS) {
-        const skill = data.SKILLS[id];
-        const level = state.hero.skills[id];
-        const offered = offer?.choices.includes(id) && level < 3;
-        const node = button('', () => {
-          updateSkillDetail(id);
-          detail.scrollIntoView({ block: 'nearest' });
-          if (offered) previewAction('CHOOSE_SKILL', { skill: id }, `Learn ${skill.n}`, {}, `${skill.d} Rank ${level} → ${level + 1}. This consumes the saved skill offer; primary stat points stay unchanged.`, `skill:${id}`);
-        }, false, `skill:${id}`);
-        node.classList.add('sigil');
-        node.dataset.skillOffer = offered ? 'available' : 'not-offered';
-        node.dataset.skillState = offered ? 'available' : level > 0 ? 'learned' : 'not-offered';
-        if (id === detailId) node.setAttribute('aria-current', 'true');
-        const cardStateCopy = heroSkillStateCopy(level, offered);
-        node.setAttribute('aria-label', skill.n + '. ' + cardStateCopy + ' ' + skill.d);
-        const img = document.createElement('img');
-        img.src = resolveAssetUrl(`assets/derivatives/image-residual-executor-20261007/environment/icons/skills/skill-${id}.png`);
-        img.alt = '';
-        const offerBadge = offered ? document.createElement('span') : null;
-        if (offerBadge) {
-          offerBadge.className = 'sigil-offer-badge';
-          offerBadge.textContent = 'OFFER';
-        }
-        const rank = document.createElement('span');
-        rank.className = 'sigil-rank';
-        rank.textContent = `${level}/3`;
-        const name = document.createElement('span');
-        name.className = 'sigil-name';
-        name.textContent = skill.n;
-        node.append(img, ...(offerBadge ? [offerBadge] : []), name, rank);
-        skills.append(node);
-      }
-      $('choices').append(skills);
-      updateSkillDetail(detailId);
-      detail.append(detailTitle, detailCopy);
-      $('choices').append(detail);
-      if (offer) $('choices').append(button('Decline skill offer', () => act('DECLINE_SKILL', {}), false, 'decline-skill'));
-      choiceHeading('Commander identity');
-      const nameRow = document.createElement('div');
-      nameRow.className = 'commander-name-row';
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.maxLength = 32;
-      nameInput.value = state.hero?.name || 'Commander';
-      nameInput.setAttribute('aria-label', 'Commander name');
-      nameInput.dataset.choice = 'hero-name-input';
-      const saveNameBtn = button('Save name', () => act('SET_HERO_NAME', { name: nameInput.value }), false, 'hero-name-save');
-      nameRow.append(nameInput, saveNameBtn);
-      $('choices').append(nameRow);
-      const bannerRow = document.createElement('div');
-      bannerRow.className = 'commander-banner-row';
-      bannerRow.setAttribute('role', 'group');
-      bannerRow.setAttribute('aria-label', 'Commander banner');
-      for (const banner of HERO_BANNERS) {
-        const label = banner.replace(/^crest-/, '');
-        const bBtn = button(label[0].toUpperCase() + label.slice(1), () => act('SET_HERO_BANNER', { banner }), false, `hero-banner:${banner}`);
-        bBtn.setAttribute('aria-pressed', String((state.hero?.banner || 'crest-sun') === banner));
-        bannerRow.append(bBtn);
-      }
-      $('choices').append(bannerRow);
-    } else {
-      const wisdom = state.hero.skills.wisdom || 0;
-      const currentMana = state.hero.mana;
-      const maximumMana = manaMax(state, data);
-      const spellLearnMode = state.originalSpellLearning === true;
-      const learnedSpells = spellLearnMode && Array.isArray(state.hero.spells) ? new Set(state.hero.spells) : null;
-      choiceHeading('Spellbook · Mana ' + currentMana + '/' + maximumMana);
-      const spellHeading = $('choices').lastElementChild;
-      spellHeading.classList.add('spellbook-heading');
-      spellHeading.dataset.spellFeedback = 'empty';
-      spellHeading.setAttribute('role', 'status');
-      spellHeading.setAttribute('aria-live', 'polite');
-      const spells = document.createElement('div');
-      spells.className = 'sigil-grid hero-sigil-grid hero-spell-grid';
-      spells.dataset.spellFeedback = 'empty';
-      for (const [id, spell] of Object.entries(data.SPELLS)) {
-        const eligible = spell.lv <= 1 + wisdom;
-        const learned = !learnedSpells || learnedSpells.has(id);
-        const hasMana = currentMana >= spell.mana;
-        const feedbackState = !eligible ? 'locked' : !learned ? 'unlearned' : hasMana ? 'available' : 'low-mana';
-        const manaCopy = 'Mana ' + currentMana + '/' + maximumMana + '; spell cost ' + spell.mana;
-        const effect = spellEffect(id, stats.pow);
-        const node = button('', () => {
-          spells.dataset.spellFeedback = 'selected';
-          for (const card of spells.querySelectorAll('button.sigil')) card.removeAttribute('aria-current');
-          node.setAttribute('aria-current', 'true');
-          spellHeading.dataset.spellFeedback = feedbackState;
-          const availability = !eligible
-            ? 'Locked · Requires Wisdom ' + (spell.lv - 1)
-            : !learned
-              ? 'Not yet learned · Learn at a settlement, shrine, or teacher (200g)'
-              : hasMana ? 'Available in battle' : 'Unlocked · Not enough mana';
-          spellHeading.textContent = spell.n + ' · ' + availability + ' · ' + manaCopy + ' · ' + spell.d + (effect == null ? '' : ' · Effect ' + effect);
-        }, false, 'spell:' + id);
-        node.dataset.spellState = feedbackState;
-        if (!eligible || !learned) node.setAttribute('aria-disabled', 'true');
-        node.classList.add('sigil');
-        const availability = !eligible
-          ? 'Locked until Wisdom ' + (spell.lv - 1) + '.'
-          : !learned
-            ? 'Not yet learned in Original spell learning mode.'
-            : hasMana ? 'Unlocked and mana is sufficient.' : 'Unlocked but current mana is insufficient.';
-        node.setAttribute('aria-label', spell.n + '. ' + spell.d + ' ' + availability + ' Current mana ' + currentMana + ' of ' + maximumMana + '; spell cost ' + spell.mana + '.');
-        const img = document.createElement('img');
-        img.src = resolveAssetUrl(`assets/derivatives/image-residual-executor-20261007/environment/icons/spells/spell-${id}.png`);
-        img.alt = '';
-        const stateBadge = !eligible || !learned || !hasMana ? document.createElement('span') : null;
-        if (stateBadge) {
-          stateBadge.className = 'sigil-lock-badge';
-          stateBadge.textContent = eligible ? 'LOW MP' : 'WIS ' + (spell.lv - 1);
-          if (eligible && !learned) stateBadge.textContent = 'UNLEARNED';
-        }
-        const rank = document.createElement('span');
-        rank.className = 'sigil-rank';
-        rank.textContent = String(spell.mana);
-        const name = document.createElement('span');
-        name.className = 'sigil-name';
-        name.textContent = spell.n;
-        node.append(img, ...(stateBadge ? [stateBadge] : []), name, rank);
-        spells.append(node);
-      }
-      $('choices').append(spells);
-      if (spellLearnMode && (!state.adventure || state.adventure.atTown)) {
-        const offerSpell = state.hero.spellOffer && !state.hero.spellOffer.claimed ? state.hero.spellOffer : null;
-        const offerName = offerSpell ? (data.SPELLS[offerSpell.spellId]?.n || offerSpell.spellId) : null;
-        $('choices').append(costButton(offerName ? `Learn ${offerName}` : 'Learn spell', { gold: 200 }, () => act('LEARN_SPELL', offerSpell ? { spellId: offerSpell.spellId } : {}), state.resources.gold < 200, 'hero-learn-spell', false, offerName ? `Learn ${offerName} for 200 gold.` : 'Consult the town spell teacher (200 gold).'));
-      }
-    }
+    actions.append(button('Open Forge', () => { forgeSlot = selectedHeroSlot; view = 'forge'; render(); }, false, `hero-forge:${selectedHeroSlot}`));
+    actions.append(button('Back to Hero Hall', () => { selectedHeroSlot = null; setPanel(false); render(); }, false, 'hero-slot-details-back'));
+    sheet.append(actions);
+    $('choices').classList.remove('hero-v5-codex');
+    $('choices').replaceChildren(sheet);
+    say('');
+    return;
   }
-  const equipped = GEAR_SLOTS.map(slot => `${slotName[slot]}: ${itemTitle(state.hero.equip[slot])}`).join('; ');
-  const offerLine = offer ? ` ${blocked.skills}` : '';
-  say(`Attack ${stats.atk}, Defense ${stats.def}, Power ${stats.pow}, Knowledge ${stats.kno}. Mana ${state.hero.mana}/${manaMax(state, data)}. Daily moves ${dailyMoves(state, data)}. Points ${state.hero.points}. ${equipped}.${offerLine}`);
+  if (isPanelOpen && (heroDetailTab === 'skills' || heroDetailTab === 'spells')) {
+    renderHeroV5Codex($('choices'), stats);
+    const equipped = GEAR_SLOTS.map(slot => `${slotName[slot]}: ${itemTitle(state.hero.equip[slot])}`).join('; ');
+    const offer = state.hero.offers.find(item => !item.chosen && !item.declined);
+    say(`Attack ${stats.atk}, Defense ${stats.def}, Power ${stats.pow}, Knowledge ${stats.kno}. Mana ${state.hero.mana}/${manaMax(state, data)}. Daily moves ${dailyMoves(state, data)}. Points ${state.hero.points}. ${equipped}${offer ? ` ${blocked.skills}` : ''}`);
+    return;
+  }
+  $('choices').classList.remove('hero-v5-codex');
+  $('choices').replaceChildren();
+  const equipmentSummary = GEAR_SLOTS.map(slot => `${slotName[slot]}: ${itemTitle(state.hero.equip[slot])}`).join('; ');
+  say(`Attack ${stats.atk}, Defense ${stats.def}, Power ${stats.pow}, Knowledge ${stats.kno}. Mana ${state.hero.mana}/${manaMax(state, data)}. Daily moves ${dailyMoves(state, data)}. Points ${state.hero.points}. ${equipmentSummary}`);
+  return;
 }
 
 function armyCard(src, caption, capCss, attrs, onSelect = null) {
@@ -9973,10 +10584,6 @@ function paintDefenseEntities(layer, markers, session, matrix, reduced, now) {
           'data-depicted-kit': body.depictedKitEra || 'unverified',
           'data-hero-height': String(HERO_DEFENSE_HEIGHT),
         }));
-        paintWornSlots(figure, element, wornPayload(state), spriteBox, {
-          anchors: bodyJoints(body, state.hero.class),
-          footY: fy,
-        });
         holder.append(figure);
       } else {
         const heroFigure = { x: at[0], y: at[1] + 8, clip: 'idle', time: now, reduced, worn: wornKit() };
@@ -10309,49 +10916,253 @@ function campaignMapSelect() {
   $('choices').append(button('Return to campaign gate', () => { view = 'home'; setPanel(false); render(); }, false, 'cancel-world-select'));
   say('New campaigns begin in the Sunlit Riverlands. This preview starts an optional scenario in the selected region. Earned travel still continues into the next region.');
 }
+let lastAudioLevels = { music: 0.6, sfx: 0.6 };
+let gateMotesRaf = 0;
+let gateMotesCanvas = null;
+let gateMotesCtx = null;
+let gateMotesPts = null;
+let gateMoteSprite = null;
+let gateMotesW = 0;
+let gateMotesH = 0;
+let gateMotesBound = false;
+
+function buildGateMoteSprite() {
+  const size = 64;
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const ctx = sprite.getContext('2d');
+  if (!ctx) return null;
+  const half = size * 0.5;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, 'rgba(255,240,185,1)');
+  grad.addColorStop(1, 'rgba(245,185,66,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return sprite;
+}
+
+function gateAudioSvg(muted) {
+  return muted
+    ? `<svg class="gate-icon-glow" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="auGate" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFF4D0"/><stop offset="45%" stop-color="#E7B95A"/><stop offset="100%" stop-color="#8C5914"/></linearGradient></defs><path fill="url(#auGate)" opacity="0.62" d="M3 9v6h4l5 4.5V4.5L7 9H3z"/><line x1="16" y1="9" x2="21.5" y2="15" stroke="#f0b6a0" stroke-width="2.1" stroke-linecap="round"/><line x1="21.5" y1="9" x2="16" y2="15" stroke="#f0b6a0" stroke-width="2.1" stroke-linecap="round"/></svg>`
+    : `<svg class="gate-icon-glow" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="auGate" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFF4D0"/><stop offset="45%" stop-color="#E7B95A"/><stop offset="100%" stop-color="#8C5914"/></linearGradient></defs><path fill="url(#auGate)" d="M3 9v6h4l5 4.5V4.5L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>`;
+}
+
+function stopGateMotes() {
+  if (gateMotesRaf) {
+    cancelAnimationFrame(gateMotesRaf);
+    gateMotesRaf = 0;
+  }
+  if (gateMotesCtx && gateMotesCanvas) {
+    gateMotesCtx.globalAlpha = 1;
+    gateMotesCtx.clearRect(0, 0, gateMotesW || gateMotesCanvas.width, gateMotesH || gateMotesCanvas.height);
+  }
+}
+
+function fitGateMotes() {
+  if (!gateMotesCanvas || !gateMotesCtx) return;
+  const rect = gateMotesCanvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  gateMotesW = Math.max(1, rect.width);
+  gateMotesH = Math.max(1, rect.height);
+  const w = Math.max(1, Math.round(gateMotesW * dpr));
+  const h = Math.max(1, Math.round(gateMotesH * dpr));
+  if (gateMotesCanvas.width !== w || gateMotesCanvas.height !== h) {
+    gateMotesCanvas.width = w;
+    gateMotesCanvas.height = h;
+  }
+  gateMotesCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function syncGateMotes() {
+  const shouldRun = view === 'home' && !document.hidden && !isAdventureReducedMotion();
+  if (!shouldRun) {
+    stopGateMotes();
+    return;
+  }
+  const canvas = $('gate-motes');
+  if (!canvas || !canvas.getContext) return;
+  if (gateMotesCanvas !== canvas) {
+    gateMotesCanvas = canvas;
+    gateMotesCtx = canvas.getContext('2d');
+  }
+  if (!gateMotesCtx) return;
+  if (!gateMoteSprite) gateMoteSprite = buildGateMoteSprite();
+  if (!gateMoteSprite) return;
+  if (!gateMotesPts) {
+    gateMotesPts = [];
+    for (let i = 0; i < 28; i += 1) {
+      gateMotesPts.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.9 + Math.random() * 1.9,
+        vx: 0.00018 + Math.random() * 0.00028,
+        vy: -(0.00014 + Math.random() * 0.00024),
+        a: 0.25 + Math.random() * 0.55,
+        p: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+  if (!gateMotesBound) {
+    gateMotesBound = true;
+    document.addEventListener('visibilitychange', () => syncGateMotes());
+    window.addEventListener('resize', () => {
+      if (view === 'home' && gateMotesRaf) fitGateMotes();
+    });
+  }
+  fitGateMotes();
+  if (gateMotesRaf) return;
+  const tick = (t) => {
+    if (view !== 'home' || document.hidden || isAdventureReducedMotion()) {
+      stopGateMotes();
+      return;
+    }
+    const w = gateMotesW;
+    const h = gateMotesH;
+    gateMotesCtx.globalAlpha = 1;
+    gateMotesCtx.clearRect(0, 0, w, h);
+    for (let i = 0; i < gateMotesPts.length; i += 1) {
+      const p = gateMotesPts[i];
+      p.x += p.vx;
+      p.y += p.vy + Math.sin(t * 0.0012 + p.p) * 0.00007;
+      if (p.x > 1.04) p.x = -0.04;
+      if (p.y < -0.04) {
+        p.y = 1.04;
+        p.x = Math.random() * 0.9;
+      }
+      const al = p.a * (0.55 + 0.45 * Math.sin(t * 0.0025 + p.p));
+      const size = p.r * 6;
+      const half = size * 0.5;
+      gateMotesCtx.globalAlpha = al;
+      gateMotesCtx.drawImage(gateMoteSprite, p.x * w - half, p.y * h - half, size, size);
+    }
+    gateMotesCtx.globalAlpha = 1;
+    gateMotesRaf = requestAnimationFrame(tick);
+  };
+  gateMotesRaf = requestAnimationFrame(tick);
+}
+
 function paintGate() {
   const gate = $('gate');
   gate.hidden = false;
   gate.dataset.campaignState = state ? 'saved' : 'empty';
+  const crestHost = $('gate-crest');
+  if (crestHost && !crestHost.querySelector('[data-icon-id="brand-crest"]')) {
+    const crestImg = gameIconElement('brand-crest');
+    crestHost.replaceChildren(crestImg);
+  }
   const damagedRaw = initial.raw ?? localStorage.getItem(SAVE_KEY);
   const recoveryCopy = damagedSaveRecoveryCopy({ hasBackup: Boolean(initial.backup), hasDamagedBytes: damagedRaw != null });
-  const line = initial.status === 'UNAVAILABLE' ? initial.error : !state && initial.status === 'DAMAGED'
-    ? recoveryCopy
-    : state
-      ? `${adventureWorlds.find(world => world.id === state.adventureWorldId)?.title || 'Campaign'} · ${data.AGES[state.age].n}, day ${state.day}. Continue keeps this save.`
-      : 'Your valley awaits. Forge a new campaign or import a saved realm to begin.';
-  $('gate-kicker').textContent = 'Campaign I: The Shattered Kingdom';
-  $('gate-line').textContent = line;
+  const gateLine = $('gate-line');
+  const showWarning = initial.status === 'UNAVAILABLE' || (!state && initial.status === 'DAMAGED');
+  gateLine.hidden = !showWarning;
+  gateLine.textContent = initial.status === 'UNAVAILABLE' ? initial.error : !state && initial.status === 'DAMAGED' ? recoveryCopy : '';
   const report = $('gate-report');
   const showResume = shouldShowResumeNote(resumeNote, view, state);
   report.hidden = !showResume;
+  if (!showResume) report.open = false;
   $('gate-report-copy').textContent = showResume ? `${resumeNote} Dismissing this report does not credit the clock again.` : '';
+  const reportIconHost = report.querySelector('.gate-report-icon');
+  if (reportIconHost && !reportIconHost.querySelector('[data-icon-id="ui-quests"]')) {
+    reportIconHost.replaceChildren(gameIconElement('ui-quests', 'gate-icon-glow'));
+  }
+  const settingsBtn = document.querySelector('#gate-utilities [data-choice="open-settings"]');
+  if (settingsBtn) {
+    if (!settingsBtn.querySelector('[data-icon-id="ui-settings"]')) {
+      settingsBtn.replaceChildren(gameIconElement('ui-settings', 'gate-icon-glow'));
+    }
+    if (!settingsBtn.dataset.gateBound) {
+      settingsBtn.dataset.gateBound = '1';
+      settingsBtn.addEventListener('click', () => openSettings('home'));
+    }
+  }
+  const audioBtn = document.querySelector('#gate-utilities [data-choice="toggle-audio"]');
+  if (audioBtn) {
+    const musicVol = Number(state?.settings?.music ?? 0);
+    const sfxVol = Number(state?.settings?.sfx ?? 0);
+    const isMuted = Boolean(state) && musicVol <= 0 && sfxVol <= 0;
+    audioBtn.setAttribute('aria-pressed', String(isMuted));
+    audioBtn.setAttribute('aria-label', !state ? 'Toggle audio (available in campaign)' : isMuted ? 'Unmute audio' : 'Mute audio');
+    audioBtn.title = !state ? 'Audio' : isMuted ? 'Unmute audio' : 'Mute audio';
+    audioBtn.disabled = !state;
+    audioBtn.innerHTML = gateAudioSvg(!state || isMuted);
+    if (!audioBtn.dataset.gateBound) {
+      audioBtn.dataset.gateBound = '1';
+      audioBtn.addEventListener('click', () => {
+        if (!state) return;
+        const curMusic = Number(state.settings?.music ?? 0);
+        const curSfx = Number(state.settings?.sfx ?? 0);
+        if (curMusic > 0 || curSfx > 0) {
+          lastAudioLevels = {
+            music: curMusic > 0 ? curMusic : (lastAudioLevels.music || 0.6),
+            sfx: curSfx > 0 ? curSfx : (lastAudioLevels.sfx || 0.6),
+          };
+          act('SETTINGS', { ...state.settings, music: 0, sfx: 0 });
+        } else {
+          act('SETTINGS', {
+            ...state.settings,
+            music: lastAudioLevels.music || 0.6,
+            sfx: lastAudioLevels.sfx || 0.6,
+          });
+        }
+      });
+    }
+  }
   const actions = $('gate-actions');
   actions.replaceChildren();
-  const add = (label, choiceId, mark, onClick, isPrimary = false) => {
+  const makePrimary = (label, subtext, choiceId, iconId, onClick) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'gate-primary-wrap';
     const node = document.createElement('button');
     node.type = 'button';
-    if (isPrimary) node.className = 'primary';
+    node.className = 'primary gate-primary-btn';
     node.dataset.choice = choiceId;
     node.setAttribute('aria-label', label);
     node.addEventListener('click', onClick);
-    const homeIcon = choiceId === 'continue' ? 'ui-play'
-      : choiceId === 'new-campaign' ? 'nav-hero'
-      : choiceId === 'open-world-preview' ? 'nav-adventure'
-      : choiceId === 'open-load' ? 'ui-save'
-      : choiceId === 'open-settings' ? 'ui-settings'
-      : null;
-    node.append(gameIconElement(homeIcon) || glyph(mark));
+    node.append(gameIconElement(iconId, 'gate-icon-glow'));
+    const copy = document.createElement('span');
+    copy.className = 'gate-primary-copy';
+    const title = document.createElement('span');
+    title.className = 'gate-primary-label';
+    title.textContent = label;
+    const sub = document.createElement('span');
+    sub.className = 'gate-primary-sub';
+    sub.textContent = subtext;
+    copy.append(title, sub);
+    node.append(copy);
+    wrap.append(node);
+    actions.append(wrap);
+  };
+  const secondary = document.createElement('div');
+  secondary.className = 'gate-secondary-links';
+  const makeSecondary = (label, choiceId, iconId, onClick) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'gate-nav-link';
+    node.dataset.choice = choiceId;
+    node.setAttribute('aria-label', label);
+    node.addEventListener('click', onClick);
+    node.append(gameIconElement(iconId, 'gate-icon-glow'));
     const text = document.createElement('span');
     text.textContent = label;
     node.append(text);
-    actions.append(node);
+    secondary.append(node);
   };
-  if (state) add('Continue', 'continue', 'M8 5 L18 12 L8 19 Z', () => { updateSaveFeedback(); setPanel(false); view = resumeDestination(); render(); }, true);
-  add('New campaign', 'new-campaign', navGlyphs.hero, startNormalNewCampaign, !state);
-  add('World preview', 'open-world-preview', navGlyphs.adventure, openCampaignWorldSelect, false);
-  add('Save/Load', 'open-load', headerGlyphs.save, () => { setPanel(true); render(); });
-  add('Settings', 'open-settings', 'M12 4 L14 8 L18 9 L15 12 L16 17 L12 15 L8 17 L9 12 L6 9 L10 8 Z', () => openSettings('home'));
+  if (state) {
+    const ageName = data.AGES[state.age].n;
+    makePrimary('Continue', `${ageName} · Day ${state.day}`, 'continue', 'ui-play', () => {
+      updateSaveFeedback();
+      setPanel(false);
+      view = resumeDestination();
+      render();
+    });
+    makeSecondary('New Campaign', 'new-campaign', 'nav-war', startNormalNewCampaign);
+  } else {
+    makePrimary('New Campaign', 'Begin Your Reign', 'new-campaign', 'nav-war', startNormalNewCampaign);
+  }
+  makeSecondary('Load Game', 'open-load', 'ui-story', () => { setPanel(true); render(); });
+  actions.append(secondary);
+  syncGateMotes();
 }
 function home() {
   clearWorld();
@@ -10463,6 +11274,12 @@ function render() {
   if ((battleLive || state?.battle?.pendingSettlement) && !sessionOverlay) view = 'tactical';
   else if ((defenseLive || state?.defense?.pendingSettlement) && !sessionOverlay) view = 'defense';
   if (battleLive) view = viewDuringRetreat(view, { retreatArmed, battleActive: true });
+  if (view !== 'hero') {
+    adventureSpellbookTerrain = '';
+    const stageField = $('stage-field');
+    stageField?.classList?.remove('hero-codex-context', 'hero-spellbook-context');
+    stageField?.style?.removeProperty('--spellbook-world-image');
+  }
   if (view !== 'tactical') {
     $('stage-field')?.querySelectorAll('.tactical-hero-plaque, .tactical-round-badge, .tactical-spell-cancel-pill, .tactical-hover-tip').forEach(node => node.remove());
     closeTacticalGrimoire();
@@ -10525,7 +11342,7 @@ function render() {
       const node = button('', () => {
         view = name;
         menuSheet = false;
-        if (name === 'hero') heroDetailTab = 'skills';
+          if (name === 'hero') { heroDetailTab = 'skills'; selectedHeroSlot = null; heroInventoryFilter = 'all'; }
         if (name === 'market') { marketEditing = false; selected = ''; kingdomBuildSite = ''; kingdomActionSheet = false; siteChoices = null; }
         setPanel(false);
         if (state && name !== 'hero') { state.story.flags.enteredValley = true; persist(); }
@@ -10557,7 +11374,7 @@ function render() {
   $('app').dataset.adventureTown = view === 'adventure' && (!state?.adventure || state?.adventure?.atTown) ? '1' : '0';
   if (view !== 'adventure') hideAdventureFx();
   else if ($('adventure-fx')) $('adventure-fx').hidden = false;
-  if (view !== 'home') $('gate').hidden = true;
+  if (view !== 'home') { $('gate').hidden = true; stopGateMotes(); }
   if (state && isResumableView(view)) lastSavedView = view;
   if (view === 'forge' && (forgePreview || viewChanged)) setPanel(true);
   if (view === 'market' && viewChanged && !menuSheet && !resourceSheet) setPanel(true);
@@ -10616,7 +11433,7 @@ function render() {
     settings: ['Adjust settings', uiGlyphs.settings],
   };
   const tacticalDeploying = view === 'tactical' && state?.battle?.status === 'PENDING' && Boolean(state?.battle?.deployment);
-  if (detailActions[view] && !(view === 'hero' && classChoiceOpen()) && !tacticalDeploying && !menuSheet && !resourceSheet && !panel.classList.contains('open')) {
+  if (detailActions[view] && view !== 'hero' && !tacticalDeploying && !menuSheet && !resourceSheet && !panel.classList.contains('open')) {
     const isAdventureRoad = view === 'adventure' && state?.adventure && !state.adventure.atTown;
     if (!isAdventureRoad) {
       const [label, mark, customAction] = detailActions[view];
@@ -10645,7 +11462,7 @@ function render() {
     for (const [name, label] of menuDestinations) {
       if ((state?.battle || state?.defense) && !['home', 'settings', 'help'].includes(name)) continue;
       const visibleLabel = name === 'home' && resumeNote && !state?.battle && !state?.defense ? 'Away-time report & saves' : label;
-      const node = button('', () => { if (name === 'settings') openSettings(view); else { view = name; menuSheet = false; if (name === 'hero') heroDetailTab = 'skills'; if (name === 'market') { marketEditing = false; selected = ''; kingdomBuildSite = ''; kingdomActionSheet = false; siteChoices = null; } setPanel(name === 'market'); render(); } }, false, `menu:${name}`);
+  const node = button('', () => { if (name === 'settings') openSettings(view); else { view = name; menuSheet = false; if (name === 'hero') { heroDetailTab = 'skills'; selectedHeroSlot = null; heroInventoryFilter = 'all'; } if (name === 'market') { marketEditing = false; selected = ''; kingdomBuildSite = ''; kingdomActionSheet = false; siteChoices = null; } setPanel(name === 'market'); render(); } }, false, `menu:${name}`);
       node.classList.add('menu-row');
       node.setAttribute('aria-label', visibleLabel);
       const menuIconMap = {
@@ -11762,6 +12579,22 @@ window.rebornHandleBack = () => {
     render();
     return true;
   }
+  if (view === 'hero' && heroDetailTab === 'inventory') {
+    heroDetailTab = 'skills';
+    selectedHeroSlot = null;
+    heroInventoryFilter = 'all';
+    heroInventorySelectedId = null;
+    setPanel(false);
+    render();
+    return true;
+  }
+  if (view === 'hero' && selectedHeroSlot) {
+    selectedHeroSlot = null;
+    heroDetailTab = 'skills';
+    setPanel(false);
+    render();
+    return true;
+  }
   const panel = $('panel');
   if (panel && panel.classList.contains('open')) {
     const wasHostilePanel = Boolean(view === 'adventure' && panel.querySelector('[data-choice="go-around-stronghold"]'));
@@ -11859,7 +12692,7 @@ if (state) {
   persist();
   installLifecycle();
 }
-if ($('gate-report-dismiss')) $('gate-report-dismiss').addEventListener('click', () => { resumeNote = ''; render(); });
+if ($('gate-report-dismiss')) $('gate-report-dismiss').addEventListener('click', () => { const report = $('gate-report'); if (report) report.open = false; resumeNote = ''; render(); });
 if (initial.status === 'DAMAGED') view = 'home';
 bindTacticalGrimoire();
 render();

@@ -25,9 +25,9 @@ export function heroStage() {
   const slot = { width: 272, height: 128, gap: 20, top: 104 };
   const column = index => ({ y: slot.top + index * (slot.height + slot.gap), width: slot.width, height: slot.height });
   return {
-    card: { x: 448, y: 72, width: 480, height: 628 },
-    figure: { x: 688, y: 700 },
-    ground: { x1: 40, y: 700, x2: 1330 },
+    card: { x: 448, y: 98, width: 480, height: 484 },
+    figure: { x: 688, y: 582 },
+    ground: { x1: 40, y: 582, x2: 1336 },
     title: { x: 72, y: 72 },
     slots: {
       left: HERO_SLOT_COLUMNS.left.map((id, index) => ({ id, x: 72, ...column(index) })),

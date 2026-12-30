@@ -147,10 +147,10 @@ test('Round 3 (Art & catalog integrity): Siege Knight matte, leveled Tank, Plasm
   assert.equal(sha256File(fw.file), fw.sha256);
 
   const heroRoom = fs.readFileSync('src/client/hero-room.js', 'utf8');
-  const hlFile = 'assets/derivatives/visual-repair-20261221/bodies/class-healer-mech-nooffhand.png';
-  const rgFile = 'assets/derivatives/visual-repair-20261221/bodies/class-ranger-ancient-v2-nobow.png';
-  assert.ok(heroRoom.includes(sha256File(hlFile)), 'hero-room.js must match Healer no-offhand SHA256');
-  assert.ok(heroRoom.includes(sha256File(rgFile)), 'hero-room.js must match Ranger no-bow SHA256');
+  assert.match(heroRoom, /data-body-sha256/);
+  assert.match(heroRoom, /data-hall-backdrop/);
+  assert.doesNotMatch(heroRoom, /paintWornSlots|data-worn-slot|data-boot-mask/,
+    'Hero Hall renders complete V5 plates without body-sticker layers or masks');
 });
 
 test('Round 3 (Compact UI & exit sizing): Exit heights stay within 72-92px across rows, Hero tabs >=44px, Army fonts >=12px', () => {
@@ -160,7 +160,7 @@ test('Round 3 (Compact UI & exit sizing): Exit heights stay within 72-92px acros
     assert.ok(h >= 72 && h <= 92, `Exit height at row ${row} was ${h.toFixed(1)}px, expected 72-92px`);
   }
   const css = fs.readFileSync('src/client/polish.css', 'utf8');
-  assert.match(css, /\.hero-detail-tab\s*\{\s*min-height:\s*44px;/);
+    assert.match(css, /\.hero-mode-switch button\s*\{\s*min-height:\s*48px;/);
   assert.match(css, /\.adventure-army-summary\s*\{[\s\S]*?min-height:\s*44px;/);
   assert.match(css, /#app\[data-view="kingdom"\] #tutorial-banner\s*\{[\s\S]*?bottom:\s*8px;/);
   const main = fs.readFileSync('src/client/main.js', 'utf8');

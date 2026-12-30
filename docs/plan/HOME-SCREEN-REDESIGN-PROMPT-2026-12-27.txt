@@ -1,0 +1,90 @@
+# IMPLEMENTATION ASSIGNMENT: Ages of Dominion — Home Screen Redesign (Approved Painted Game Icons Direction)
+
+You are implementing the owner-approved redesign of the **Home Screen / Campaign Gate** (`view === 'home'`, `#gate`) for **Ages of Dominion** (`c:\dev\ages-of-dominion-reborn`).
+
+Do NOT improvise a different layout, do NOT invent a new brand icon, and do NOT modify gameplay systems or non-home screens. Follow the exact approved design, file plan, and verification gates below.
+
+---
+
+## 1. AUTHORITATIVE REFERENCES (READ & INSPECT FIRST)
+
+Read these files before making any edits:
+1. **Detailed Plan:** `docs/plan/HOME-SCREEN-REDESIGN-PLAN-2026-12-27.md`
+2. **Locked Interactive HTML Reference (Painted Game Icons):** `docs/plan/references/home-screen-redesign-20261227/selected-home-prototype.html`
+3. **Visual Composition Target:** `docs/plan/references/home-screen-redesign-20261227/selected-home-reference.jpg`
+4. **Exact 3D Brand Crest Source Cutout (Transparent RGBA):** `docs/plan/references/home-screen-redesign-20261227/brand-crest-source.png`
+
+---
+
+## 2. REQUIRED VISUAL & UX OUTCOMES
+
+1. **Eliminate the opaque left sidebar box:** Remove the solid dark left column and right border on `#gate`. Let the full-bleed castle & golden sunrise backdrop (`30-supporting-title.png` at native `1376×768` scale + `coverCamera`) shine across the whole viewport, using only a soft left atmospheric gradient vignette:
+   `linear-gradient(90deg, rgba(7, 10, 16, 0.78) 0%, rgba(7, 10, 16, 0.44) 30%, rgba(7, 10, 16, 0.06) 54%, rgba(7, 10, 16, 0) 70%)`.
+2. **Use the exact 3D forged-gold & dark-obsidian brand crest:**
+   - Convert `docs/plan/references/home-screen-redesign-20261227/brand-crest-source.png` into `assets/derivatives/game-ui-icons-20261209/brand-crest.webp` (preserve crisp RGBA transparency; optionally cleanly upscale 2× with Lanczos if helpful for HiDPI, without changing the artwork).
+   - Register `'brand-crest': 'assets/derivatives/game-ui-icons-20261209/brand-crest.webp'` inside `GAME_UI_ICON_FILES` in `src/client/game-icons.js` so `scripts/asset-dependencies.mjs` automatically includes it in 100% build/APK closure.
+   - Render it in `#gate-crest` (`112×112px` desktop, `68–72px` compact landscape) instead of the old `34px` flat yellow shield SVG.
+3. **Stylized, animated game title lockup (`#gate-title`):**
+   - Two-tier metallic gold serif (`"Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Georgia, serif`):
+     - Top row: flanking hairline gold gradients + `AGES OF` (`11–13px`, uppercase, `0.28em` tracking).
+     - Main word: `DOMINION` (`clamp(24px, 3.3vw, 44px)`, uppercase, `0.08em` tracking) with metallic gold gradient fill (`#fff9e5 -> #f5d484 -> #cf9533 -> #8f5c14 -> #e6bc61`), crisp restrained dark drop shadow, and a periodic diagonal specular light sheen sweep overlay.
+     - Bottom accent: delicate gold ornamental filigree curl SVG divider (`128–156px × 12px`).
+4. **Eliminate copy clutter & remove World Preview:**
+   - Remove `#gate-kicker` ("Campaign I: The Shattered Kingdom"), `#gate-tagline` ("Forge a kingdom across eight ages..."), and the verbose save reassurance paragraph in normal saved/empty states.
+   - Keep `#gate-line` hidden by default (`hidden`) and show it ONLY as a compact warning pill when `initial.status === 'DAMAGED'` or `initial.status === 'UNAVAILABLE'`.
+   - Remove the `World preview` (`open-world-preview`) button from `#gate-actions` on the home screen (keep the underlying `campaignMapSelect` view function in `main.js` untouched so unrelated tests stay green).
+   - Simplify `#gate-version` to `v0.1.0` placed subtly in the bottom-right corner (`rgba(232, 217, 184, 0.6)`, `11px`, `pointer-events: none`).
+5. **Proportional Painted Game Icons + refined action hierarchy (`#gate-actions` bottom-left):**
+   - Use the existing hand-painted icons from `src/client/game-icons.js` with subtle warm drop-shadow glow (`.gate-icon-glow`) and hover scale `1.08`:
+     - **Saved state (`data-campaign-state="saved"`):**
+       1. **Primary Chamfered Hexagonal Banner (`data-choice="continue"`):** Obsidian fill with 1.5px metallic gold beveled border (`clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%)`), `28px` `'ui-play'` painted icon, bold `CONTINUE` heading, and compact 1-line metadata subtext `${data.AGES[state.age].n} · Day ${state.day}` (e.g., `Stone Age · Day 1`).
+       2. **Secondary Borderless Link (`data-choice="new-campaign"`):** Transparent floating text button (no dark box) with `24px` `'nav-war'` painted icon (`NEW CAMPAIGN`), hover slide `+6px`, and glowing gold diamond indicator (`::before`).
+       3. **Secondary Borderless Link (`data-choice="open-load"`):** Transparent floating text button with `24px` `'ui-story'` painted icon (`LOAD GAME`), opening the right-hand Save/Load/Import/Export panel (`setPanel(true); render();`).
+     - **Empty state (`data-campaign-state="empty"`):**
+       1. Primary Chamfered Banner (`data-choice="new-campaign"`): `'nav-war'` (`28px`), `NEW CAMPAIGN`, subtext `Begin Your Reign`.
+       2. Secondary Borderless Link (`data-choice="open-load"`): `'ui-story'` (`24px`), `LOAD GAME`.
+6. **Top-right circular glass utility medallions (`#gate-utilities`):**
+   - Three circular frosted-obsidian medallions with gold rims (`44px` desktop, `48px` on compact mobile landscape):
+     1. **Settings** (`data-choice="open-settings"`, `aria-label="Settings"`, `'ui-settings'` painted icon) → `openSettings('home')`.
+     2. **Audio Mute/Unmute** (`data-choice="toggle-audio"`, `aria-label="Toggle audio"`, `aria-pressed`, warm brushed-gold beveled speaker SVG matching `selected-home-prototype.html` with a clear muted slash state) → when `state` exists, toggles `music`/`sfx` between `0` and previously saved non-zero levels (defaulting to `0.6`) via `act('SETTINGS', ...)`; handles `!state` cleanly without errors.
+     3. **Away-Time Report** (`<details id="gate-report" hidden>`):
+        - MUST keep `<details id="gate-report" hidden>` containing `#gate-report-copy` and `#gate-report-dismiss` so `tests/e2e/tier5-adversarial-hardening.test.mjs` L146 stays 100% compatible.
+        - Style `<summary role="status" aria-label="Away-time report">` as the 3rd circular medallion with `'ui-quests'` painted scroll icon + a pulsing amber alert dot (`.gate-report-dot`), hiding the native disclosure triangle.
+        - Anchor the expanded popover cleanly below-right in frosted obsidian glass with `#gate-report-copy` and `#gate-report-dismiss`. Close `report.open = false` on dismiss.
+7. **Smooth GPU-composited animations & strict reduced-motion support:**
+   - Slow Ken Burns ambient drift (`26s ease-in-out infinite`, subtle `scale(1.02..1.075)`) on the home backdrop wrapper (preserving native `1376×768` `<image>` attributes and `coverCamera` math).
+   - Staggered entrance reveal on `#gate-crest` (`750ms`), `#gate-title` (`850ms`, `170ms` delay), and `#gate-actions` (`650ms`, `340ms` delay).
+   - Gentle idle crest breathing glow + `2.5px` float (`4.8s`), periodic title sheen sweep (`5.2s`), pulsing amber report dot (`2.2s`).
+   - Lightweight 28-particle sunlit dust motes `<canvas id="gate-motes" aria-hidden="true"></canvas>` with pre-allocated particle objects (zero per-frame allocations, DPR capped at `2`). MUST stop/cancel its `requestAnimationFrame` loop immediately when `view !== 'home'`, `document.hidden`, or reduced motion is enabled.
+   - Respect BOTH `@media (prefers-reduced-motion: reduce)` AND `state?.settings?.reducedMotion` (sync `#app.dataset.reducedMotion = state?.settings?.reducedMotion ? '1' : '0'` in `render()`).
+
+---
+
+## 3. CRITICAL CODEBASE WATCHOUTS
+
+1. **`src/client/polish.css` overrides `src/client/game.css`!**
+   - `polish.css` lines **76–79** (`#gate-report`) and lines **1194–1228** (`#gate`, `#gate-actions` 2-column grid, `@media (max-height: 500px)`) load AFTER `game.css` and will break the new design if left in place. Remove/replace those legacy `#gate` blocks in `polish.css` cleanly.
+2. **Preserve all save/recovery & navigation contracts:**
+   - Keep `TITLE_BACKDROP` native `1376×768` SVG attributes and `coverCamera([1376, 768], worldWidth, height)`.
+   - Keep `RESUMABLE_SCREENS` and `resumeDestination()` intact.
+   - Keep damaged-save recovery (`Restore valid backup`, `Export damaged save`, `Import campaign`, Save/Load slots 1–3) working inside the Save/Load panel (`#panel`).
+   - Ensure `#panel` sits above `#gate-utilities` when open so `#panel-close` is never covered.
+3. **Responsive mobile landscape (`825×375` and `933×424`, `@media (max-height: 500px)`):**
+   - Scale crest to `68–72px`, title to `24–28px`, keep all home buttons & utility medallions `>=48px` tap height, respect `env(safe-area-inset-*)`, and ensure the left floating UI never overlaps the castle keep on the right half.
+4. **Update legacy home-layout tests (do not delete unrelated assertions):**
+   - `tests/visual-responsive-20261018.test.mjs` (lines 40–43, 76, 202–203, 220–223): update the regexes that tested the old sidebar/2-column grid/accordion to assert the new owner-approved home contract (top-right `#gate-report` medallion/popover, metallic title, `>=48px` compact mobile targets, chamfered primary CTA + borderless secondary actions, no `World preview`).
+   - `tests/workstream5-polish-20261213.test.mjs` (lines 114–119): update `#gate-tagline` check to verify the redesigned `#gate-crest`, `#gate-title`, `#gate-version`, and clean clutter-free gate.
+
+---
+
+## 4. REQUIRED VERIFICATION BEFORE REPORTING DONE
+
+Run and confirm ALL of the following with real command outputs and screenshots:
+1. `node scripts/asset-dependencies.mjs` — confirm `missing` is empty and `assets/derivatives/game-ui-icons-20261209/brand-crest.webp` is listed.
+2. `npm test` — confirm 100% pass with zero regressions.
+3. Headless browser visual & functional verification (Playwright / Chromium) with **zero console errors and zero page errors**, capturing screenshots at:
+   - Desktop `1280×720` — Saved campaign (default + Away-time report popover open)
+   - Desktop `1280×720` — Empty campaign
+   - Desktop `1280×720` — Damaged save recovery banner visible
+   - Mobile landscape `825×375` and `933×424` — Saved campaign (verify `>=48px` touch targets, zero clipping, castle unobstructed)
+   - Reduced-motion check — confirm CSS animations paused and `#gate-motes` RAF stops cleanly on leaving `home`.

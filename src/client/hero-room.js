@@ -1,17 +1,29 @@
-// Hero equipment room. Draws the realistic standing class body (hero-bodies-20261011), six slot
-// cards with gear icons, class choice cards and the stat strip into the 1376x768 world.
-// The backdrop is native SVG (no interior painting exists); it is labelled as such in data-backdrop.
+// Hero Hall renderer. Draws the reviewed era-specific full-body plate, six equipment sockets,
+// class choices and stat strip into the shared 1376x768 stage.
 import heroBodies from '../data/hero-bodies-20261011.json' with { type: 'json' };
 import gearIcons from '../data/gear-icons-20261007.json' with { type: 'json' };
 import { HERO_SLOT_COLUMNS, heroStage } from './presentation.js';
 import { visibleBox } from './visible-size.js';
-import { computeBootOverlayRects, isWearLayerSupported, paintWornSlots, WORN_ANCHORS } from './actor.js';
+import { WORN_ANCHORS } from './actor.js';
 import { gearBonus } from '../core/rules.js';
 import kitEras from '../data/hero-kit-eras-20261017.json' with { type: 'json' };
+import heroHalls from '../data/hero-halls-20261228.json' with { type: 'json' };
 
 // Four kit eras across eight ages (MASTER-PLAN): ancient, medieval, powder, mech.
 export function kitEra(age) {
   return ['ancient', 'ancient', 'ancient', 'medieval', 'powder', 'powder', 'mech', 'mech'][age] || 'ancient';
+}
+
+export function heroHallBackdrop(age) {
+  const era = kitEra(age);
+  return {
+    era,
+    ...heroHalls.eras[era],
+    daisCenter: heroHalls.daisCenter,
+    backgroundOffsetY: heroHalls.eras[era].backgroundOffsetY || 0,
+    panelOffsetX: heroHalls.panelOffsetX,
+    inventoryOffsetX: heroHalls.inventoryOffsetX,
+  };
 }
 
 // Without an age, this is the reviewed base plate. With an age, it is that age's kit era
@@ -30,6 +42,8 @@ export function heroBody(classId, age = null) {
     width: variant.width,
     height: variant.height,
     foot: variant.foot,
+    propPixelsBelowBoots: variant.propPixelsBelowBoots,
+    staffExtendedBelowBoots: variant.staffExtendedBelowBoots,
     id: variant.id || `${classId}-${era}`,
     depictedKitEra: era,
     depictedKitEvidence: variant.depictedKitEvidence || body.depictedKitEvidence || '',
@@ -395,22 +409,57 @@ export function fitBody(body, footX, footY, height, cssScale) {
   return { x, y, width: fitted.width, height: fitted.height, cssHeight: fitted.cssHeight };
 }
 
-function paintBackdrop(world, element, stage, shadow = null) {
+function paintBackdrop(world, element, hall, hallX) {
   const defs = element('defs', {});
-  const wall = element('linearGradient', { id: 'hero-wall', x1: 0, y1: 0, x2: 0, y2: 1 });
-  wall.append(element('stop', { offset: '0', 'stop-color': '#1d1a17' }), element('stop', { offset: '0.55', 'stop-color': '#2c2622' }), element('stop', { offset: '1', 'stop-color': '#3a302a' }));
-  const glow = element('radialGradient', { id: 'hero-glow', cx: '0.5', cy: '0.45', r: '0.55' });
-  glow.append(element('stop', { offset: '0', 'stop-color': '#c9a35b', 'stop-opacity': '0.28' }), element('stop', { offset: '1', 'stop-color': '#c9a35b', 'stop-opacity': '0' }));
-  defs.append(wall, glow);
+  const ambient = element('radialGradient', { id: 'hero-v5-ambient', cx: '0.5', cy: '0.28', r: '0.82' });
+  ambient.append(element('stop', { offset: '0', 'stop-color': '#17253a', 'stop-opacity': '0' }), element('stop', { offset: '1', 'stop-color': '#07101e', 'stop-opacity': '0.30' }));
+  defs.append(ambient);
+  if (hallX < 0) {
+    const seamX = 1376 + hallX;
+    const seamFade = element('linearGradient', { id: 'hero-v5-right-seam', x1: '0', y1: '0', x2: '1', y2: '0' });
+    seamFade.append(
+      element('stop', { offset: '0', 'stop-color': '#0a1018', 'stop-opacity': '0' }),
+      element('stop', { offset: '0.45', 'stop-color': '#0a1018', 'stop-opacity': '0.68' }),
+      element('stop', { offset: '1', 'stop-color': '#0a1018', 'stop-opacity': '0.94' }),
+    );
+    defs.append(seamFade);
+  }
   world.append(defs);
-  world.append(element('rect', { x: -260, y: -40, width: 1896, height: 848, fill: 'url(#hero-wall)', 'data-backdrop': 'native-svg-room' }));
-  world.append(element('image', { href: 'assets/derivatives/mock-led-20261016/chambers/chamber-armory.png', x: -260, y: -40, width: 1896, height: 848, preserveAspectRatio: 'xMidYMid slice', opacity: 0.96, 'data-chamber-art': 'chamber-armory' }));
-  world.append(element('path', { d: 'M0,0 H1376 V768 H0 Z', fill: 'url(#hero-glow)', 'pointer-events': 'none' }));
-  const sx = shadow?.cx ?? stage.figure.x;
-  const sy = shadow?.cy ?? stage.ground.y;
-  world.append(element('ellipse', { cx: sx, cy: sy, rx: 420, ry: 300, fill: 'url(#hero-glow)' }));
-  world.append(element('ellipse', { cx: sx, cy: sy + 4, rx: 168, ry: 24, fill: 'rgba(216, 177, 90, 0.16)', stroke: 'rgba(216, 177, 90, 0.52)', 'stroke-width': 2 }));
-  world.append(element('ellipse', { cx: sx, cy: sy + 2, rx: 150, ry: 18, fill: '#00000088', 'data-ground': 'shadow' }));
+  world.append(element('rect', { x: 0, y: 0, width: 1376, height: 768, fill: '#0a1018', 'data-backdrop': 'v5-sovereign-overlook' }));
+  if (hallX < 0) {
+    const seamX = 1376 + hallX;
+    const mirrorG = element('g', { transform: `translate(${seamX * 2},0) scale(-1,1)`, opacity: '0.55', 'pointer-events': 'none' });
+    mirrorG.append(element('image', {
+      href: hall.file,
+      x: hallX,
+      y: hall.backgroundOffsetY || 0,
+      width: 1376,
+      height: 768,
+      preserveAspectRatio: 'xMidYMid slice',
+    }));
+    world.append(mirrorG);
+  }
+  world.append(element('image', {
+    href: hall.file,
+    x: hallX,
+    y: hall.backgroundOffsetY || 0,
+    width: 1376,
+    height: 768,
+    preserveAspectRatio: 'xMidYMid slice',
+    'data-hall-backdrop': hall.era,
+  }));
+  if (hallX < 0) {
+    const seamX = 1376 + hallX;
+    world.append(element('rect', {
+      x: Math.max(0, seamX - 180),
+      y: 0,
+      width: Math.min(1376, 1376 - Math.max(0, seamX - 180)),
+      height: 768,
+      fill: 'url(#hero-v5-right-seam)',
+      'pointer-events': 'none',
+    }));
+  }
+  world.append(element('path', { d: 'M0,0 H1376 V768 H0 Z', fill: 'url(#hero-v5-ambient)', 'pointer-events': 'none' }));
 }
 
 function paintPortrait(world, element, ctx, stage, classId, portrait, reason) {
@@ -433,12 +482,9 @@ function paintPortrait(world, element, ctx, stage, classId, portrait, reason) {
 
 // Equipped items only. A Compare selection stays in the bag and is not a worn mark.
 export function wornMarks(state) {
-  const body = heroBody(state?.hero?.class, state?.age);
-  const joints = bodyJoints(body, state?.hero?.class);
   const items = wornPayload(state).items;
   return Object.keys(WORN_ANCHORS).map(slot => {
     const item = items[slot] || null;
-    const attached = isWearLayerSupported(slot, item?.wearLayer);
     return {
       slot,
       worn: Boolean(item),
@@ -446,9 +492,9 @@ export function wornMarks(state) {
       bonus: item?.bonus || '',
       socketIcon: item?.icon || '',
       iconId: item?.iconId || '',
-      appearance: attached ? 'attached-asset' : item ? 'socket-only' : 'empty',
-      appearanceFile: attached ? item.wearLayer.file : '',
-      anchor: attached ? (item.wearLayer.anchor || joints[slot] || WORN_ANCHORS[slot]) : null,
+      appearance: item ? 'socket-only' : 'empty',
+      appearanceFile: '',
+      anchor: null,
     };
   });
 }
@@ -457,13 +503,9 @@ export function heroKitCaption(state) {
   const body = heroBody(state?.hero?.class, state?.age);
   const era = kitEra(state?.age);
   const worn = wornMarks(state).filter(mark => mark.worn);
-  const attached = worn.filter(mark => mark.appearance === 'attached-asset');
   const socketOnly = worn.filter(mark => mark.appearance === 'socket-only');
-  const wornLine = attached.length || socketOnly.length
-    ? [
-      attached.length ? 'Attached ' + attached.map(mark => mark.slot).join(', ') + '.' : '',
-      socketOnly.length ? 'Equipped ' + socketOnly.map(mark => mark.slot).join(', ') + ' remain represented in their slots.' : '',
-    ].filter(Boolean).join(' ')
+  const wornLine = socketOnly.length
+    ? `Equipped ${socketOnly.map(mark => mark.slot).join(', ')} remain represented in their slots.`
     : 'Empty slots stay empty.';
   if (!body) return 'No standing body exists for this class. The portrait card stands in.';
   if (bodyMatchesKit(body, state?.age)) return `Standing plate is the ${era} kit. ${wornLine}`;
@@ -515,181 +557,32 @@ export function wornPayload(state) {
   return { items };
 }
 
-function paintEquippedSockets(group, element, state, fitted, body) {
-  const anchors = bodyJoints(body, state?.hero?.class);
-  const footY = fitted.y + fitted.height * (body?.foot?.[1] ?? 1);
-  paintWornSlots(group, element, wornPayload(state), fitted, { anchors, footY });
-}
-
-function appendMaskShapes(mask, shapes, fitted, element) {
-  for (const shape of shapes) {
-    if (Array.isArray(shape)) {
-      const [rx, ry, rw, rh] = shape;
-      mask.append(element('rect', {
-        x: fitted.x + fitted.width * rx,
-        y: fitted.y + fitted.height * ry,
-        width: fitted.width * rw,
-        height: fitted.height * rh + (ry + rh >= 0.99 ? 4 : 0),
-        fill: '#000000',
-      }));
-    } else if (Array.isArray(shape?.points)) {
-      const pts = shape.points
-        .map(([px, py]) => `${fitted.x + fitted.width * px},${fitted.y + fitted.height * py}`)
-        .join(' ');
-      mask.append(element('polygon', { points: pts, fill: '#000000' }));
-    } else if (typeof shape?.d === 'string') {
-      mask.append(element('path', {
-        d: shape.d,
-        transform: `translate(${fitted.x} ${fitted.y}) scale(${fitted.width} ${fitted.height})`,
-        fill: '#000000',
-      }));
-    }
-  }
-}
-
 // Slot cards, class cards and copy live in the CSS overlay. The world keeps the figure and the room.
 export function drawHeroRoom(world, element, ctx) {
   const stage = heroStage();
-  if (ctx.inventoryMode) {
-    stage.figure.x = 420;
-    stage.card.x = 180;
-  } else if (ctx.panelOpen) {
-    stage.figure.x = 470;
-    stage.card.x = 230;
-  }
   const state = ctx.state;
   world.setAttribute('data-screen', 'hero-room');
+  const hall = heroHallBackdrop(state.age);
+  const hallX = ctx.inventoryMode ? hall.inventoryOffsetX : (ctx.panelOpen ? hall.panelOffsetX : 0);
+  const footX = hall.daisCenter[0] + hallX;
+  stage.figure.x = footX;
+  stage.figure.y = hall.daisCenter[1];
+  stage.ground.y = hall.daisCenter[1];
+  if (ctx.inventoryMode) stage.card.x = 180;
+  else if (ctx.panelOpen) stage.card.x = 230;
   const classId = state.hero.class;
   const body = heroBody(classId, state.age);
   const portrait = ctx.portraitCard(classId, state.age) || ctx.pendingPortrait(classId, state.age);
   const kitMatches = body && bodyMatchesKit(body, state.age);
-  const compactHeadroom = !ctx.classOpen && (ctx.cssScale || 1) < 0.65;
-  const groundY = compactHeadroom ? stage.ground.y + 16 : stage.ground.y;
-  const maxBodyH = compactHeadroom ? stage.card.height - 64 : stage.card.height;
-  const fitted = body ? fitBody(body, stage.figure.x, groundY, maxBodyH, ctx.cssScale) : null;
-  const meta = body?.id ? BODY_META[body.id] : null;
-  const shadow = fitted && meta?.bootFeet?.left && meta?.bootFeet?.right
-    ? {
-        cx: fitted.x + fitted.width * ((meta.bootFeet.left[0] + meta.bootFeet.right[0]) / 2),
-        cy: fitted.y + fitted.height * Math.min(1, Math.max(meta.bootFeet.left[1], meta.bootFeet.right[1])),
-      }
-    : { cx: stage.figure.x, cy: groundY };
-  paintBackdrop(world, element, stage, shadow);
+  const fitted = body ? fitBody(body, footX, hall.daisCenter[1], 472, ctx.cssScale) : null;
+  paintBackdrop(world, element, hall, hallX);
   if (body) {
     const matchStatus = kitMatches ? '1' : body.depictedKitEra ? 'mismatch' : 'unverified';
     const reason = kitMatches ? '' : body.depictedKitEra ? 'kit-era-mismatch' : 'unverified';
     const props = (body.assembly?.classFocusProps || []).join(',');
-    const worn = wornPayload(state);
-    const hasWornWeapon = isWearLayerSupported('weapon', worn.items?.weapon?.wearLayer);
-    const hasWornOffhand = isWearLayerSupported('offhand', worn.items?.offhand?.wearLayer);
-    const hasWornBoots = isWearLayerSupported('boots', worn.items?.boots?.wearLayer);
-    const useWeaponReplacedFile = hasWornWeapon && Boolean(meta?.weaponReplacedFile);
-    const useOffhandReplacedFile = hasWornOffhand && Boolean(meta?.offhandReplacedFile);
-    const activeBodyFile = useOffhandReplacedFile
-      ? meta.offhandReplacedFile
-      : useWeaponReplacedFile
-        ? meta.weaponReplacedFile
-        : (meta?.cleanBodyFile || body.file);
-    const activeBodySha = useOffhandReplacedFile
-      ? (meta.offhandReplacedSha256 || body.sha256)
-      : useWeaponReplacedFile
-        ? (meta.weaponReplacedSha256 || body.sha256)
-        : (meta?.cleanBodySha256 || body.sha256);
-    const weaponMaskShapes = hasWornWeapon && !useWeaponReplacedFile && meta?.weaponMask?.length ? meta.weaponMask : null;
-    const offhandMaskShapes = hasWornOffhand && !useOffhandReplacedFile && meta?.offhandMask?.length ? meta.offhandMask : null;
-    const maskBoots = hasWornBoots && meta?.bootFeet?.left && meta?.bootFeet?.right;
-    const replacedProps = [
-      (weaponMaskShapes || useWeaponReplacedFile) ? 'weapon' : '',
-      (offhandMaskShapes || useOffhandReplacedFile) ? 'offhand' : '',
-    ].filter(Boolean);
-    const groupAttrs = { 'data-actor': classId, 'data-clip': 'idle', 'data-presentation': 'standing-body', 'data-articulation': 'static-standing', 'data-kit-match': matchStatus, 'data-body-reason': reason, 'data-class-focus': props, 'data-card-box': `${stage.card.x},${stage.card.y},${stage.card.width},${stage.card.height}` };
-    if (replacedProps.length) groupAttrs['data-prop-replaced'] = replacedProps.join(',');
+    const groupAttrs = { 'data-actor': classId, 'data-clip': 'idle', 'data-presentation': 'standing-body', 'data-articulation': 'static-standing', 'data-kit-match': matchStatus, 'data-body-reason': reason, 'data-class-focus': props, 'data-card-box': `${stage.card.x},${stage.card.y},${stage.card.width},${stage.card.height}`, 'data-hall-era': hall.era };
     const group = element('g', groupAttrs);
-    const bodyImgAttrs = { href: activeBodyFile, x: fitted.x, y: fitted.y, width: fitted.width, height: fitted.height, 'data-body': body.id, 'data-body-sha256': activeBodySha, 'data-depicted-kit': body.depictedKitEra || 'unverified', 'data-visible-css-height': String(Math.round(fitted.cssHeight)) };
-    if (weaponMaskShapes || offhandMaskShapes || maskBoots) {
-      const maskId = 'hero-active-body-mask';
-      const defs = element('defs', {});
-      const mask = element('mask', { id: maskId });
-      mask.append(
-        element('rect', { x: fitted.x - 4, y: fitted.y - 4, width: fitted.width + 8, height: fitted.height + 8, fill: '#ffffff' }),
-      );
-      if (weaponMaskShapes) appendMaskShapes(mask, weaponMaskShapes, fitted, element);
-      if (offhandMaskShapes) appendMaskShapes(mask, offhandMaskShapes, fitted, element);
-      if (maskBoots) {
-        const legFeet = meta.shinFeet || meta.bootFeet;
-        const [lx] = legFeet.left;
-        const [rx] = legFeet.right;
-        const midX = fitted.x + fitted.width * ((lx + rx) / 2);
-        const halfGap = Math.max(1, fitted.width * 0.006);
-        const bodyId = String(body?.id || '');
-        const isPowderOrMech = /-(powder|mech)/.test(bodyId);
-        const widthFactor = isPowderOrMech ? 1.48 : 1.24;
-        const maxWidthFrac = isPowderOrMech ? 0.42 : 0.32;
-        const footY = fitted.y + fitted.height * (body?.foot?.[1] ?? 1);
-        const bootRects = computeBootOverlayRects(worn.items?.boots?.wearLayer, fitted, bodyJoints(body, classId), footY);
-        const bottomY = fitted.y + fitted.height * 1.02 + 4;
-        for (const rect of bootRects) {
-          // Preserve original leg pixels all the way down into the boot cuff.
-          // Narrow upper mask tucks inside the cuff; lower mask covers original shoes to the sole.
-          const cuffFrac = Number.isFinite(worn.items?.boots?.wearLayer?.cuffTopFrac)
-            ? worn.items.boots.wearLayer.cuffTopFrac
-            : 0.08;
-          const rawCuffTop = rect.y + rect.height * cuffFrac;
-          const cuffTop = bodyId === 'class-necromancer-mech'
-            ? Math.max(rawCuffTop, fitted.y + fitted.height * 0.892)
-            : rawCuffTop;
-          const ankleY = rect.y + rect.height * Math.max(0.36, cuffFrac + 0.08);
-          const rawShoeW = Math.max(rect.width * 1.04, fitted.width * Math.min(maxWidthFrac, rect.footFw * widthFactor));
-          let sx0 = rect.cx - rawShoeW / 2;
-          let sx1 = rect.cx + rawShoeW / 2;
-          if (rect.side === 'left') {
-            sx0 = Math.min(sx0, fitted.x - 4);
-            sx1 = Math.min(sx1, midX - halfGap);
-          } else {
-            sx0 = Math.max(sx0, midX + halfGap);
-            sx1 = Math.max(sx1, fitted.x + fitted.width + 4);
-          }
-          const cuffW = Math.max(rect.width * 0.80, rawShoeW * 0.90);
-          let cx0 = rect.cx - cuffW / 2;
-          let cx1 = rect.cx + cuffW / 2;
-          if (rect.side === 'left') cx1 = Math.min(cx1, midX - halfGap);
-          else cx0 = Math.max(cx0, midX + halfGap);
-          const pts = [
-            `${cx0.toFixed(2)},${cuffTop.toFixed(2)}`,
-            `${cx1.toFixed(2)},${cuffTop.toFixed(2)}`,
-            `${sx1.toFixed(2)},${ankleY.toFixed(2)}`,
-            `${sx1.toFixed(2)},${bottomY.toFixed(2)}`,
-            `${sx0.toFixed(2)},${bottomY.toFixed(2)}`,
-            `${sx0.toFixed(2)},${ankleY.toFixed(2)}`,
-          ].join(' ');
-          mask.append(element('polygon', {
-            points: pts,
-            fill: '#000000',
-            'data-boot-mask': rect.side,
-            'data-boot-mask-cuff-y': String(Math.round(cuffTop)),
-          }));
-        }
-        if (meta?.lowerStrapMask?.length) {
-          appendMaskShapes(mask, meta.lowerStrapMask, fitted, element);
-        }
-        if (bodyId === 'class-necromancer-mech') {
-          // Occlude the lower boot shaft remnants cleanly below the coat hem (y >= 0.892)
-          // while leaving the full coat hem crisp and horizontal.
-          mask.append(element('rect', {
-            x: fitted.x + fitted.width * 0.25,
-            y: fitted.y + fitted.height * 0.892,
-            width: fitted.width * 0.72,
-            height: fitted.height * 0.130,
-            fill: '#000000',
-          }));
-        }
-      }
-      defs.append(mask);
-      group.append(defs);
-      bodyImgAttrs.mask = `url(#${maskId})`;
-    }
-    group.append(element('image', bodyImgAttrs));
-    paintEquippedSockets(group, element, state, fitted, body);
+    group.append(element('image', { href: body.file, x: fitted.x, y: fitted.y, width: fitted.width, height: fitted.height, 'data-body': body.id, 'data-body-sha256': body.sha256, 'data-depicted-kit': body.depictedKitEra || 'unverified', 'data-kit-match': kitMatches ? '1' : '0', 'data-visible-css-height': String(Math.round(fitted.cssHeight)) }));
     world.append(group);
   } else {
     paintPortrait(world, element, ctx, stage, classId, portrait, 'no-standing-body');

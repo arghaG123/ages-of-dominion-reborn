@@ -17,26 +17,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
-# Raw provider payloads and new bulky QA captures stay local.
+# Local QA outputs and raw provider payloads stay local.
+/qa/
 design-preview/generated/**/provider-output/
-qa/**/*.png
-qa/**/*.jpg
-qa/**/*.jpeg
-qa/**/*.webp
-qa/**/*.mp4
-qa/**/*.zip
-qa/**/*.apk
-qa/**/*.gif
-qa/**/*.bmp
-qa/**/*.ico
-qa/**/*.avif
-qa/**/*.webm
-qa/**/*.pdf
-qa/**/*.wav
-qa/**/*.mp3
-# Two essential exact Kingdom composition guides (52050 / 33988 bytes) stay portable.
-!qa/recovery-executor-20261003/guides/kingdom-stone-day1-composition-v4-guide.png
-!qa/recovery-executor-20261003/guides/kingdom-stone-day1-composition-v5-guide.png
 
 # Local browser sessions contain caches, databases, and account state.
 chrome-profile/
@@ -81,25 +64,10 @@ service_account*.json
 !.env.example
 !.env.sample
 !.env.template
-# Raw Vertex payloads embed bulky image data; back up separately with assets.
-# Keep receipts, hashes, write-ahead records, and budget evidence in Git.
-/qa/image-vertex-repair-*/**/vertex-coordinator/attempts/**/request_body.json
-/qa/image-vertex-repair-*/**/vertex-coordinator/attempts/**/response.json
-
 # Portable device-transfer payloads stay local; their manifests belong in Git.
 /assets.zip
 /output/device-transfer-20261009/
-/qa/planner-device-handoff-20261009/static-package/
-/qa/planner-device-handoff-20261009/restore-safety-fixture/
-/qa/image-unified-reserve-*/**/vertex-coordinator/**/request_body.json
-/qa/image-unified-reserve-*/**/vertex-coordinator/**/response.json
 
 # Owner-requested today's asset delta and retained APK deliveries stay local.
 /output/device-transfer-20261011/
 /delivery/
-
-# Raw image-generation wires stay local with their source assets and receipts.
-/qa/**/request_body.json
-/qa/**/prepared-wire.json
-/qa/**/response.json
-/qa/**/responses/*.json

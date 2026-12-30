@@ -1,70 +1,356 @@
 {
-  "version": "portrait-cards-v1",
-  "status": "CARD_REVIEW_NOT_WORLD_CUTOUT",
-  "note": "RGB bust cards. Not travel cutouts. The ancient knight file is a pending review crop. The mounted medieval master is rejected for Stone.",
-  "pending": {
-    "knight": {
-      "file": "assets/consumers/code-20261004/portrait-ancient-knight-pending.png",
-      "sha256": "ceb56f2c77c577bee849562cf34091d965adf3dae018382dcf60f6b2a992c7a3",
-      "width": 700,
-      "height": 700,
-      "era": "ancient",
-      "status": "PENDING_CARD_REVIEW",
-      "sourceSHA256": "eb03424f0a599894dfa5bdcc9124a84221c2959787c3c8fdc18d24636180acf8"
-    }
-  },
+  "version": "portrait-cards-v5-20261228",
+  "status": "ERA_SYNCED_1B_PORTRAITS",
+  "note": "32 V5 square portraits are cropped from their corresponding full-body plates by the portable pipeline. Every class resolves from Age 0.",
+  "pending": {},
   "rejected": {
     "knight-mounted-master": "assets/derivatives/portraits/knight-mounted-master.png is a medieval mounted reference and is not a Stone actor",
     "rig-knight-part-01": "assets/derivatives/rigs/rig-source-parts-knight_part_01.png still contains many greaves on one slice"
   },
   "cards": {
+    "knight": {
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-knight-ancient.webp",
+      "sha256": "d74ff21ce2031481ffa6baa5106a47ddbbd074bdd814df8775de51bfcae3f5ab",
+      "width": 320,
+      "height": 320,
+      "era": "ancient",
+      "minAge": 0
+    },
     "ranger": {
-      "file": "assets/derivatives/portraits/portrait-ancient-ranger.png",
-      "sha256": "0b99fee70ff75d5aeff08c4987d76f85018d3d7a964cfd5476cd4297ee10600f",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-ranger-ancient.webp",
+      "sha256": "29bed0c7f2f68cfd9889b1948f81b0b7c0154e945b98c487e089a1920631db28",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
     },
     "warlock": {
-      "file": "assets/derivatives/portraits/portrait-ancient-warlock.png",
-      "sha256": "94cdb819928db0e5cd1b9c81498ece3468fd378757b77d4122536f65975fec7b",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-warlock-ancient.webp",
+      "sha256": "121610450a795653b92389777e59b17858a6f7d03dd7cb96cfc82fe89ba8df62",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
     },
     "mage": {
-      "file": "assets/derivatives/portraits/portrait-ancient-mage.png",
-      "sha256": "a416d86e78779c7bbcc4de57412b666be5c75f6ff146f188dc94522591f12ff7",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-mage-ancient.webp",
+      "sha256": "cf7bbf6d33fe98a66d0019e284e811538b1f37b0597ad9c0e368dea9485f325e",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
     },
     "paladin": {
-      "file": "assets/derivatives/portraits/portrait-ancient-paladin.png",
-      "sha256": "b5e984c60bb560b38cd7890dde9818ef6e7aff1fc770d1334da7b4cde83f57f6",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-paladin-ancient.webp",
+      "sha256": "664c81296150a5c4eb35ab8b1db64445ead097d523599358cfdd8fd11f4a4fc6",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
     },
     "barbarian": {
-      "file": "assets/derivatives/portraits/portrait-ancient-barbarian.png",
-      "sha256": "711b1a60584d7d8a2ae4267dc7bb4d02cbc2233aa18f91eda1a7c24fb26d2422",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-barbarian-ancient.webp",
+      "sha256": "814ca7172e935daa5db602d607ae6a341a552e3fb112c627979b2210d0b91539",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
     },
     "necromancer": {
-      "file": "assets/derivatives/portraits/portrait-ancient-necromancer.png",
-      "sha256": "e216add67533eb851e114e5459a54f16bddfb75d6c15992ca43b8b0b8d2fe973",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-necromancer-ancient.webp",
+      "sha256": "0a3fa51e9ebc2e3e154a5b25c41fc70cb13c232ad847017154f8cee9eae4842f",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
     },
     "healer": {
-      "file": "assets/derivatives/portraits/portrait-ancient-healer.png",
-      "sha256": "74e280b4d051aa50ee483b2aa42de2956b069a7326faba34b275df2c7cfdfc55",
+      "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-healer-ancient.webp",
+      "sha256": "c4ba96433bf713d79053931286c47ad5e225f4635551281998b3dcac9e0f353e",
+      "width": 320,
+      "height": 320,
       "era": "ancient",
       "minAge": 0
-    },
+    }
+  },
+  "eras": {
     "knight": {
-      "file": "assets/derivatives/portraits/portrait-medieval-knight.png",
-      "sha256": "01a0f05babba1128380d621de1fe7740b179391ac1f2bc664543e82b04d61535",
-      "era": "medieval",
-      "minAge": 3
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-knight-ancient.webp",
+        "sha256": "d74ff21ce2031481ffa6baa5106a47ddbbd074bdd814df8775de51bfcae3f5ab",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-knight-medieval.webp",
+        "sha256": "970948141927646c328620d5da31c58a20501a39f37f1ac9e27beb2c5924f889",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-knight-powder.webp",
+        "sha256": "87c143caae78b5373320d7e1178510eca61f4411bc7d83888adb7bb1748ab7cf",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-knight-mech.webp",
+        "sha256": "604add9e0e026b2467d4074c758573b294a42d7de8c4d72a125034bcba898d7a",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0
+      }
+    },
+    "ranger": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-ranger-ancient.webp",
+        "sha256": "29bed0c7f2f68cfd9889b1948f81b0b7c0154e945b98c487e089a1920631db28",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-ranger-medieval.webp",
+        "sha256": "2e1cf33424898b50fed018833a7e9ceae0007c449a5555a70ae71ec742f4773e",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-ranger-powder.webp",
+        "sha256": "12b31ca6377e1c6bb2c9f73d4dc103c2857ceca78bb3290061d2b2b2195e19da",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0,
+        "bytes": 25582
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-ranger-mech.webp",
+        "sha256": "0a40cbc1a98a0469df89cf3647223660e7977e68d0499a99c50a155ebfd09bc5",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0,
+        "bytes": 34308
+      }
+    },
+    "warlock": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-warlock-ancient.webp",
+        "sha256": "121610450a795653b92389777e59b17858a6f7d03dd7cb96cfc82fe89ba8df62",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-warlock-medieval.webp",
+        "sha256": "31032b75bedaf3732ff5f9bc6e1d3b9673beeae7b23fa7729812efb9a3c8481e",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-warlock-powder.webp",
+        "sha256": "4d117ba58e08ec9eb183eadd6140de4f562a0f266c75c9c8cac7d4440c1592cc",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-warlock-mech.webp",
+        "sha256": "1d40f720d7f26e2334e2441dc18a29f052a7179f4e5fda68fd607e4c9b862286",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0,
+        "bytes": 28308
+      }
+    },
+    "mage": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-mage-ancient.webp",
+        "sha256": "cf7bbf6d33fe98a66d0019e284e811538b1f37b0597ad9c0e368dea9485f325e",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-mage-medieval.webp",
+        "sha256": "7918a51d98febae3b14dc0d1357c61fb782d82d3c31778e9cec35638dacf250e",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-mage-powder.webp",
+        "sha256": "f2ba1df3f3712357db270e10ea30d9baaff2630136fd4994b51de906a4965409",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-mage-mech.webp",
+        "sha256": "0a137349abf270d58fd054a87ed451cb2458dff41fdab00096e5419d8c883cd0",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0
+      }
+    },
+    "paladin": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-paladin-ancient.webp",
+        "sha256": "664c81296150a5c4eb35ab8b1db64445ead097d523599358cfdd8fd11f4a4fc6",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-paladin-medieval.webp",
+        "sha256": "0ff4160d899494893d00e0be459212c576414765ae83b9555130e7fa9ac9b9dc",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-paladin-powder.webp",
+        "sha256": "5ed5b1db4732870d7147522ba024626506a00dcd033ff8aff1f8732d7567449e",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-paladin-mech.webp",
+        "sha256": "14774e99cfe2d5061397c5457b0eeb2e92f0c30c894a91eb1ae395bedb4b7ecb",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0
+      }
+    },
+    "barbarian": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-barbarian-ancient.webp",
+        "sha256": "d4d763f139e26a99b99426d9e149b6760145b382c9e892395716e45339193223",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0,
+        "bytes": 35104
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-barbarian-medieval.webp",
+        "sha256": "461e58b8ee16c9503793125cfbe90db885cad117074aa1305d349038bc319cb8",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-barbarian-powder.webp",
+        "sha256": "4f6f666e572343319807e089e7740c62e4eb21ce50c7b8a392ccfb748fafb4d6",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-barbarian-mech.webp",
+        "sha256": "4c4044ea2c9ca6a1e649e54826981e518548f8aa615dc3473f44f64b909c49da",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0
+      }
+    },
+    "necromancer": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-necromancer-ancient.webp",
+        "sha256": "0a3fa51e9ebc2e3e154a5b25c41fc70cb13c232ad847017154f8cee9eae4842f",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-necromancer-medieval.webp",
+        "sha256": "371dbd773d8343d632583e33d1bf6fa048701684dcd7eb212d35629d6a76aeb0",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-necromancer-powder.webp",
+        "sha256": "1044c2f1a398f542a6df64a1412072c51a0ccb87ca0cfd1a2bf49cf31c9f1ab8",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-necromancer-mech.webp",
+        "sha256": "6778b059b67ce91c2e027c03b12200875b3be5ed0a579edb5cfba983bf53524f",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0,
+        "bytes": 24460
+      }
+    },
+    "healer": {
+      "ancient": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-healer-ancient.webp",
+        "sha256": "c4ba96433bf713d79053931286c47ad5e225f4635551281998b3dcac9e0f353e",
+        "width": 320,
+        "height": 320,
+        "era": "ancient",
+        "minAge": 0
+      },
+      "medieval": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-healer-medieval.webp",
+        "sha256": "5ed8b59ca75c022275c4a9ab1815ae1a61b57e248f1d92c3755492b48a7c360d",
+        "width": 320,
+        "height": 320,
+        "era": "medieval",
+        "minAge": 0
+      },
+      "powder": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-healer-powder.webp",
+        "sha256": "7d50a39435e4581617ad1b8f4b6969c6609a3dd174ce3b9a135095b4c589d0e1",
+        "width": 320,
+        "height": 320,
+        "era": "powder",
+        "minAge": 0
+      },
+      "mech": {
+        "file": "assets/derivatives/hero-hall-v5-20261228/portraits/port-healer-mech.webp",
+        "sha256": "5272971e4d65b8a78c4f8b02566dad9fb5b8d527f267bb5bda421ec1027b5a50",
+        "width": 320,
+        "height": 320,
+        "era": "mech",
+        "minAge": 0,
+        "bytes": 23334
+      }
     }
   }
 }

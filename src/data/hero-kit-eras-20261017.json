@@ -1,475 +1,533 @@
 {
-  "version": "hero-kit-eras-20261017",
-  "note": "Standing body used at an age is that age's kit era. Existing same-kind plates were reviewed first. Costume edits reuse those plates. No paid Vertex call.",
+  "version": "hero-kit-eras-v5-20261228",
+  "note": "Eight classes synchronized across four painted kit eras. All plates are complete static figures grounded to the same V5 hall dais.",
   "classes": {
     "knight": {
-      "medieval": {
-        "id": "class-knight-medieval-unarmed-v1",
-        "file": "assets/derivatives/visual-repair-20261020/hero-bodies/class-knight-medieval-unarmed-v1.png",
-        "sha256": "a6d16d1f8b86a6bb755dc3c1ae50e560531d5d9462f31e51d266e599cf951c9a",
-        "bytes": 1782115,
-        "width": 822,
-        "height": 1914,
-        "foot": [
-          0.29015,
-          0.99321
-        ],
-        "depictedKitEvidence": "Silver plate, mail and heraldic surcoat with relaxed empty gauntlets. No weapon is baked into this body plate.",
-        "source": "imagegen-transparent-unarmed-body-repair-20261020",
-        "repairOf": "assets/derivatives/mock-led-20261016/bodies/class-knight-standing-body.png"
-      },
       "ancient": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-knight-ancient.png",
-        "sha256": "add37e3364726f7e52438051c6844e3881b7d6833b946143928a22c8437f6601",
-        "bytes": 1079391,
-        "width": 578,
-        "height": 1472,
+        "id": "class-knight-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-ancient.png",
+        "sha256": "bd016bd68ddeaf95f67b65f06cdc23108c02286261b08f3e3cf836c0d2764054",
+        "bytes": 465391,
+        "width": 546,
+        "height": 816,
         "foot": [
-          0.56723,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-knight-ancient",
-        "depictedKitEvidence": "Hide, linen and a leather cap. The reviewed steel plate is the medieval kit.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Bronze-riveted lamellar cuirass, wool tunic, bronze broadsword, and Crown-Compass cape and tabard.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
+      },
+      "medieval": {
+        "id": "class-knight-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-medieval.png",
+        "sha256": "db7e38415810c89ab3a66853d76feafd26b815c43edd2c68e4f81bcb7c4b3552",
+        "bytes": 470557,
+        "width": 586,
+        "height": 816,
+        "foot": [
+          0.5,
+          0.931373
+        ],
+        "depictedKitEvidence": "Locked V5 burnished silver-steel and gold plate, royal greatsword, and Crown-Compass cape and surcoat.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-knight-powder.png",
-        "sha256": "c9c59df86005f5f759ba921da900eac0db18a6a7a8bea981997d0a63dd260096",
-        "bytes": 856564,
-        "width": 646,
-        "height": 1517,
+        "id": "class-knight-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-powder.png",
+        "sha256": "83b04766c998ce9366970a55beb5ff567b13acc391c645fba1d7e009e2da6b69",
+        "bytes": 450054,
+        "width": 604,
+        "height": 816,
         "foot": [
-          0.30805,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-knight-powder",
-        "depictedKitEvidence": "Wool coat, breastplate, tall boots and a tricorn.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Steel cavalry cuirass over navy-gold officer coat, brass-hilted greatsaber angled downward, Crown-Compass cape and chest emblem.",
+        "source": "hero-hall-v5-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/visual-repair-20261020/hero-bodies/class-knight-mech-unarmed-v1.png",
-        "sha256": "8c27e9afae3bc577eae14c127f2e4f986f98c8ad7f13420575aff6d6044a8d1c",
-        "bytes": 1719032,
-        "width": 767,
-        "height": 2051,
+        "id": "class-knight-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-mech.png",
+        "sha256": "ef439a877a1c8a70652ad98136d343e5797b064066161b5cb242dacf849a9b0d",
+        "bytes": 505926,
+        "width": 606,
+        "height": 816,
         "foot": [
-          0.276,
-          0.994
+          0.5,
+          0.931373
         ],
-        "id": "class-knight-mech-unarmed-v1",
-        "depictedKitEvidence": "Closed visor helmet, segmented composite plate and empty hands. No weapon is baked into this body plate.",
-        "source": "imagegen-transparent-unarmed-body-repair-20261020",
-        "repairOf": "assets/derivatives/mock-led-20261016/bodies/eras/class-knight-mech.png"
+        "depictedKitEvidence": "Ivory-ceramic and titanium royal cyber-knight armor, flowing royal sapphire blue cape, energy-edged royal greatsword, and Crown-Compass chest crest.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "ranger": {
-      "medieval": {
-        "id": "class-ranger-medieval",
-        "file": "assets/derivatives/mock-led-20261016/bodies/class-ranger-standing-body.png",
-        "sha256": "ba651f83e03b84497a1ef511769cdfea25d17ab4d8a887692c6e69479894d53d",
-        "bytes": 1329089,
-        "width": 1061,
-        "height": 1400,
-        "foot": [
-          0.537229,
-          1
-        ],
-        "depictedKitEvidence": "Viewed plate is a leather cloak, boots and a bow.",
-        "source": "reviewed-standing-plate"
-      },
       "ancient": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-ranger-ancient-v2.png",
-        "sha256": "ed8e5b0cc564aa0a4854b71ed32b4d9ce2cd20ec7adf6c3458d30f5645f02b59",
-        "bytes": 1290514,
-        "width": 1100,
-        "height": 1429,
+        "id": "class-ranger-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-ancient.png",
+        "sha256": "4d81873cbdfd7b06f198ad147e723a90ed5af7265cb4ba789f93d23d697992db",
+        "bytes": 512267,
+        "width": 566,
+        "height": 816,
         "foot": [
-          0.683957,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-ranger-ancient-v2",
-        "depictedKitEvidence": "Fur vest, linen and a wooden bow. The reviewed leather cloak is the medieval kit.",
-        "source": "imagegen-background-extraction"
+        "depictedKitEvidence": "Emerald-moss hunter cloak, hide brigandine, bone-arrow quiver, sinew recurve bow, and Crown-Compass sash.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
+      },
+      "medieval": {
+        "id": "class-ranger-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-medieval.png",
+        "sha256": "bcfda1cf978a7a5e6d18650f5dad20de22535e8f6c8618766ec707980545b080",
+        "bytes": 472556,
+        "width": 594,
+        "height": 816,
+        "foot": [
+          0.5,
+          0.931373
+        ],
+        "depictedKitEvidence": "Locked V5 forest-emerald hooded cloak, leather brigandine, quiver, yew longbow, and Crown-Compass tabard.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-ranger-powder.png",
-        "sha256": "e6530a449d9055d30e264814da46e5800750d8c34e8c872292fba4b7128e7039",
-        "bytes": 655459,
-        "width": 674,
-        "height": 1075,
+        "id": "class-ranger-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-powder.png",
+        "sha256": "bb1aa592e3eecc6ab49c56b9c6bcb189e35c5f7b35b72ec9020091b6240d987a",
+        "bytes": 352740,
+        "width": 444,
+        "height": 816,
         "foot": [
-          0.768546,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-ranger-powder",
-        "depictedKitEvidence": "Wool hunter coat, felt hat and a long rifle.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Forest-emerald frontier greatcoat, bandolier, powder horn, rifled hunter musket, and Crown-Compass field tabard.",
+        "source": "imagegen-v5-powder-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-ranger-mech-v2.png",
-        "sha256": "42bb0ca8567de8f66af77349b7d7ec9267d063cafbbd6b93864e6bdc95f0bcf6",
-        "bytes": 1957189,
-        "width": 1024,
-        "height": 1536,
+        "id": "class-ranger-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-mech.png",
+        "sha256": "99bfdaa0c73988ebac6ec6e615b94d73c1d0196c8e5c0b6fb61d60664b42706d",
+        "bytes": 610860,
+        "width": 672,
+        "height": 816,
         "foot": [
-          0.808844,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-ranger-mech-v2",
-        "depictedKitEvidence": "Olive hooded cloak, composite vest and a scoped rifle. Boots sit at the bottom of the frame.",
-        "source": "imagegen-background-extraction"
+        "depictedKitEvidence": "Forest-emerald stealth cloak over carbon-leather recon armor, optic quiver, compound plasma-recurve bow, and Crown-Compass tabard.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "warlock": {
-      "medieval": {
-        "id": "class-warlock-medieval",
-        "file": "assets/derivatives/mock-led-20261016/bodies/class-warlock-standing-body.png",
-        "sha256": "4229174740dc3d4917b12cd5d950faefe88cc328a5f6c5a0763a45b7c8b9201c",
-        "bytes": 1394447,
-        "width": 669,
-        "height": 1400,
-        "foot": [
-          0.7571,
-          1
-        ],
-        "depictedKitEvidence": "Viewed plate is an embroidered robe and a staff.",
-        "source": "reviewed-standing-plate"
-      },
       "ancient": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-warlock-ancient.png",
-        "sha256": "5328a0bcc55f1a1c03e1a93320633f6cd55e0c3dfa7045cae27da7502e5575d4",
-        "bytes": 830811,
-        "width": 563,
-        "height": 1354,
+        "id": "class-warlock-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-ancient.png",
+        "sha256": "2b0c385b32a344903b1e2eecdbbc3a1e9bb57ca156fe5cf6baa5a3cb4ea131e5",
+        "bytes": 494810,
+        "width": 518,
+        "height": 816,
         "foot": [
-          0.829485,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-warlock-ancient",
-        "depictedKitEvidence": "Rough dark hide and a plain staff that ends at the boots.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Dark obsidian shamanic robes, rune tablets, bronze and amethyst occult staff, and Crown-Compass stole.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
+      },
+      "medieval": {
+        "id": "class-warlock-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-medieval.png",
+        "sha256": "627a78b0c641e100a22ee60b0962b808fed113386db3494397d233a2a5bfe128",
+        "bytes": 403387,
+        "width": 604,
+        "height": 816,
+        "foot": [
+          0.5,
+          0.931373
+        ],
+        "depictedKitEvidence": "Locked V5 charcoal and plum occult robes, chained grimoire, obsidian-brass amethyst staff, and Crown-Compass stole.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-warlock-powder.png",
-        "sha256": "c6417b2ca95b29654ce1576dc566fbccaceae11c82824880d255cba03b3874ec",
-        "bytes": 568674,
-        "width": 515,
-        "height": 1372,
+        "id": "class-warlock-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-powder.png",
+        "sha256": "d04dc838ae297fc00e421dfe380952ed8bb1a805c567bbcad201430758e9a4ef",
+        "bytes": 402992,
+        "width": 596,
+        "height": 816,
         "foot": [
-          0.837864,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-warlock-powder",
-        "depictedKitEvidence": "Black high-collar coat and a cane that ends at the boots.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Tailored dark indigo-plum frock coat with gold filigree, full-length brass amethyst lantern-staff, leather grimoire, and Crown-Compass chest emblem.",
+        "source": "hero-hall-v5-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-warlock-mech-v2.png",
-        "sha256": "08f0926ab2f2179876085994a669ab30cca8b0cdbd79f432ec90de4d592937e9",
-        "bytes": 1686532,
-        "width": 805,
-        "height": 1954,
+        "id": "class-warlock-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-mech.png",
+        "sha256": "4e832488061177e821bb45d0f254c8e182856d5e6736722feba610c93638c1bc",
+        "bytes": 655771,
+        "width": 712,
+        "height": 816,
         "foot": [
-          0.578,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-warlock-mech-v2",
-        "depictedKitEvidence": "Long dark composite coat and a short rod that ends at the boot soles; opaque white floor matte removed in the live room.",
-        "source": "imagegen-transparent-matte-repair-20261020",
-        "repairOf": "assets/derivatives/mock-led-20261016/bodies/eras/class-warlock-mech.png"
+        "depictedKitEvidence": "Obsidian-plum cyber-occult coat, chained rune-datapad grimoire, alloy amethyst resonance staff, and Crown-Compass stole.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "mage": {
       "ancient": {
-        "id": "class-mage-ancient",
-        "file": "assets/derivatives/visual-repair-20261221/bodies/class-mage-ancient-cleanboots.png",
-        "sha256": "9e4a49d55627850cd95db0f6435517603dde9332cd1d83197fabf7e0154f7767",
-        "bytes": 1207920,
-        "width": 607,
-        "height": 1400,
+        "id": "class-mage-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-ancient.png",
+        "sha256": "62ae349f005ac7dd8f945fb9bf8565e7faa4900dc784a2d6bb8113006fb60ae0",
+        "bytes": 564239,
+        "width": 582,
+        "height": 816,
         "foot": [
-          0.796437,
-          1
+          0.5,
+          0.931373
         ],
-        "depictedKitEvidence": "Viewed plate is a plain wool robe and a wooden staff.",
-        "source": "reviewed-standing-plate"
+        "depictedKitEvidence": "Cream and lapis scholar robes, papyrus scrolls, bronze sunburst sapphire staff, and Crown-Compass stole.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "medieval": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-mage-medieval.png",
-        "sha256": "1d0c3c2f1d806b51915114e23edbcd954fbd8fed4c8efbbeba6d06593b13ee09",
-        "bytes": 843213,
-        "width": 587,
-        "height": 1352,
+        "id": "class-mage-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-medieval.png",
+        "sha256": "e541354e6bb06637c626e684696ce786d15b1a7b37432413466c4ff94dd4717f",
+        "bytes": 496647,
+        "width": 642,
+        "height": 816,
         "foot": [
-          0.636739,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-mage-medieval",
-        "depictedKitEvidence": "Dyed wool robe and a staff that ends at the boots. The reviewed plain robe is the ancient kit.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Locked V5 ivory and celestial-azure robes, scrolls, golden astrolabe sapphire staff, and Crown-Compass tabard.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-mage-powder.png",
-        "sha256": "a453a540f4ec42c7f5f0f06b0caef1ad202529a0f29691e386ad9b4b3e86e860",
-        "bytes": 758219,
-        "width": 563,
-        "height": 1399,
+        "id": "class-mage-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-powder.png",
+        "sha256": "378b2bdb0bb6980086d89155732a8942e86a0b4a70198b265f4d2020dc7b834b",
+        "bytes": 448175,
+        "width": 540,
+        "height": 816,
         "foot": [
-          0.846359,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-mage-powder",
-        "depictedKitEvidence": "Dark wool scholar coat, satchel and a cane that ends at the boots.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Ivory and celestial-blue alchemical greatcoat, brass astrolabe and blueprints, sapphire orrery staff, and Crown-Compass tabard.",
+        "source": "imagegen-v5-powder-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-mage-mech.png",
-        "sha256": "2559cc0c241525ec4de7e9d58894373b05e75ec8376df2c007c53e3a39d1a66a",
-        "bytes": 777527,
-        "width": 596,
-        "height": 1432,
+        "id": "class-mage-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-mech.png",
+        "sha256": "01193ffeda36b318bf664441b86ce8226cfb94a7e367997a8a6850e59a916137",
+        "bytes": 536302,
+        "width": 644,
+        "height": 816,
         "foot": [
-          0.684707,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-mage-mech",
-        "depictedKitEvidence": "Dark composite scholar coat, satchel and a staff that ends at the boot soles.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Flowing ivory-ceramic and royal-blue tech-arcanist coat/robe with azure circuit filigree, orbital chrome staff, and Crown-Compass chest emblem.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "paladin": {
-      "medieval": {
-        "id": "class-paladin-medieval",
-        "file": "assets/derivatives/mock-led-20261016/bodies/class-paladin-standing-body.png",
-        "sha256": "a756d8fd92e44f2dcb2285ef3f1db977bf85ca61ac2b18fd36dbac155b4d99ed",
-        "bytes": 1118855,
-        "width": 592,
-        "height": 1400,
-        "foot": [
-          0.255912,
-          1
-        ],
-        "depictedKitEvidence": "Viewed plate is crusader plate and a pale surcoat.",
-        "source": "reviewed-standing-plate"
-      },
       "ancient": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-paladin-ancient-v2.png",
-        "sha256": "a7b66b03419e8806f69a186bfca89726aba5e6b4fb0b42d5c201df301fd3a68f",
-        "bytes": 1913232,
-        "width": 1024,
-        "height": 1536,
+        "id": "class-paladin-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-ancient.png",
+        "sha256": "f3336878034bb27a680026843c2b17e12373a657b2ef481dbcda0137c0f8ee7a",
+        "bytes": 542266,
+        "width": 542,
+        "height": 816,
         "foot": [
           0.5,
-          0.977
+          0.931373
         ],
-        "id": "class-paladin-ancient",
-        "depictedKitEvidence": "Full-length ivory linen tunic, leather bracers and belt, continuous dark trousers and complete boots; transparent edge inspection passed.",
-        "source": "generated-transparent-full-body-repair-20261019",
-        "repairOf": "assets/derivatives/mock-led-20261016/bodies/eras/class-paladin-ancient.png"
+        "depictedKitEvidence": "Ivory linen, hammered bronze-gold templar breastplate, sun reliquary, war-mace, and Crown-Compass shield.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
+      },
+      "medieval": {
+        "id": "class-paladin-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-medieval.png",
+        "sha256": "f7e29f2bfb6f03d4638dd603f1928885fb42d3e46c4cc0d0f5a245831cb9a052",
+        "bytes": 515856,
+        "width": 616,
+        "height": 816,
+        "foot": [
+          0.5,
+          0.931373
+        ],
+        "depictedKitEvidence": "Locked V5 ivory-gold templar plate, reliquary, gilded warhammer, and Crown-Compass kite shield.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-paladin-powder.png",
-        "sha256": "8fbcbb327013a6831421b7bc538cb89685e1bf92867d21661063a977d6bcfb13",
-        "bytes": 1413653,
-        "width": 626,
-        "height": 1485,
-        "foot": [
-          0.269968,
-          1
-        ],
-        "id": "class-paladin-powder",
-        "depictedKitEvidence": "White coat, breastplate with a red cross, tricorn and a pistol.",
-        "source": "costume-edit-of-reviewed-plate"
-      },
-      "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-paladin-mech-v2.png",
-        "sha256": "34da15ccfbba1c5ebd0c88a63552e0736ed605349726366443416239b82eebf4",
-        "bytes": 1703937,
-        "width": 1024,
-        "height": 1536,
+        "id": "class-paladin-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-powder.png",
+        "sha256": "a6afe9f8e83b8664f94ebab1d089c61e5b5f8f74ca3c6739c162b8ba75d908b1",
+        "bytes": 416712,
+        "width": 522,
+        "height": 816,
         "foot": [
           0.5,
-          0.99
+          0.931373
         ],
-        "id": "class-paladin-mech",
-        "depictedKitEvidence": "Full-length white powered armor with red Paladin cross and complete boots; transparent edge inspection passed.",
-        "source": "generated-transparent-full-body-repair-20261019",
-        "repairOf": "assets/derivatives/mock-led-20261016/bodies/eras/class-paladin-mech.png"
+        "depictedKitEvidence": "Ivory-enamel and brass baroque templar cuirass over a white coat, gilded warhammer, and Crown-Compass kite shield.",
+        "source": "hero-hall-v5-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
+      },
+      "mech": {
+        "id": "class-paladin-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-mech.png",
+        "sha256": "9e435261c232bc7b5bc6498ad00ed922bc96303e55ce37445b2bb02f3b2b381c",
+        "bytes": 701609,
+        "width": 712,
+        "height": 816,
+        "foot": [
+          0.5,
+          0.931373
+        ],
+        "depictedKitEvidence": "Ivory-composite and gold-filigree exo-templar armor, gold-core kinetic warhammer, and energy-rimmed Crown-Compass kite shield.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "barbarian": {
       "ancient": {
-        "id": "class-barbarian-ancient",
-        "file": "assets/derivatives/mock-led-20261016/bodies/class-barbarian-standing-body.png",
-        "sha256": "ca230f764843e8e92a47a496ddb91c1c692eeacb0edf6e90eab4b87e05c10a94",
-        "bytes": 1276569,
-        "width": 627,
-        "height": 1400,
+        "id": "class-barbarian-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-ancient.png",
+        "sha256": "283eabdccb95321d7a4da44755f4289bca0925623b66dacb5f5917fee3f4725f",
+        "bytes": 553345,
+        "width": 724,
+        "height": 816,
         "foot": [
-          0.247133,
-          1
+          0.5,
+          0.931373
         ],
-        "depictedKitEvidence": "Viewed plate is fur, hide and a club.",
-        "source": "reviewed-standing-plate"
+        "depictedKitEvidence": "Wolf/bear fur pelt over bronze lamellar cuirass, heroic two-handed bearded bronze battleaxe, royal sapphire blue gold-trimmed Crown-Compass waist tabard, laced fur-trimmed boots.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "medieval": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-barbarian-medieval.png",
-        "sha256": "1dca0ab536c40c8ad166097408fd5e5e1e220557d04ac93bf17bc4feba3881bb",
-        "bytes": 1066471,
-        "width": 639,
-        "height": 1437,
+        "id": "class-barbarian-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-medieval.png",
+        "sha256": "dbfca2f0e8477726237843ade6cd22ea78b364928b43ed29646b5c34b58e0b6b",
+        "bytes": 509967,
+        "width": 722,
+        "height": 816,
         "foot": [
-          0.255869,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-barbarian-medieval",
-        "depictedKitEvidence": "Leather jerkin, fur mantle and a club. The reviewed hide plate is the ancient kit.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Locked V5 wolf-fur mantle, studded leather harness, tartan kilt, bearded battleaxe, and Crown-Compass waist war-banner.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-barbarian-powder.png",
-        "sha256": "09bae31e45607e841138882c6b89f7ef6bc5fe8db4042695a279a9c21a9a09ab",
-        "bytes": 1167841,
-        "width": 664,
-        "height": 1498,
+        "id": "class-barbarian-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-powder.png",
+        "sha256": "83e0d485ee26397d8d95a37d3c1425c08640676769413d28281d393bac76b5f1",
+        "bytes": 523608,
+        "width": 554,
+        "height": 816,
         "foot": [
-          0.241717,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-barbarian-powder",
-        "depictedKitEvidence": "Leather coat, fur collar and a club.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Wolf-fur mantle over riveted frontier coat and iron harness, steel bearded battleaxe, and Crown-Compass war-banner.",
+        "source": "imagegen-v5-powder-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-barbarian-mech.png",
-        "sha256": "656b9daa8a73c11ddd5eb51b05a9509742854b1ec24fa639461e7e7f550f0337",
-        "bytes": 1024291,
-        "width": 660,
-        "height": 1498,
+        "id": "class-barbarian-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-mech.png",
+        "sha256": "bb0fe4b84a4b599087d3e3c284ab69c92753f38d5eca137019cd91e0f7eda444",
+        "bytes": 709693,
+        "width": 816,
+        "height": 816,
         "foot": [
-          0.249242,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-barbarian-mech",
-        "depictedKitEvidence": "Segmented composite chest plate, canvas coat and a short composite club. Boots sit at the bottom of the frame.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Wolf-fur mantle over matte gunmetal harness and highland battle-kilt, titanium-plasma bearded axe, and Crown-Compass war-banner.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "necromancer": {
-      "medieval": {
-        "id": "class-necromancer-medieval",
-        "file": "assets/derivatives/mock-led-20261016/bodies/class-necromancer-standing-body.png",
-        "sha256": "cbbf39bc8126daac14783f1d818834406a9cb0eba602002358fc5781c4d61794",
-        "bytes": 1099889,
-        "width": 583,
-        "height": 1400,
-        "foot": [
-          0.122642,
-          1
-        ],
-        "depictedKitEvidence": "Viewed plate is a black habit and a staff.",
-        "source": "reviewed-standing-plate"
-      },
       "ancient": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-necromancer-ancient.png",
-        "sha256": "a4005c9d16026066cae49a6b160d8df8369721e5da50f6d4b651b252ed749c42",
-        "bytes": 962189,
-        "width": 602,
-        "height": 1320,
+        "id": "class-necromancer-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-ancient.png",
+        "sha256": "2b7eaa76642529c99aff335b604ec5933b54f863da9edee5e507e922b150d73a",
+        "bytes": 480697,
+        "width": 528,
+        "height": 816,
         "foot": [
-          0.486815,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-necromancer-ancient",
-        "depictedKitEvidence": "Hide cloak and a plain staff that ends at the boots.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Bare-headed pale mystic, charcoal linen cloak, skull clasps, bone and jade soul-crystal staff, and Crown-Compass tabard.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
+      },
+      "medieval": {
+        "id": "class-necromancer-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-medieval.png",
+        "sha256": "754e3da070058982b143d14a7d98894cdb70b5f73d50318ac7db6995068e08d2",
+        "bytes": 431569,
+        "width": 558,
+        "height": 816,
+        "foot": [
+          0.5,
+          0.931373
+        ],
+        "depictedKitEvidence": "Locked V5 bare-headed pale sorcerer, ash-charcoal cloak, skull clasps, bone-jade staff, and Crown-Compass tabard.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-necromancer-powder.png",
-        "sha256": "2c1f93f60f7f202ef8d8c1c53e43120821a1ffd9638020d28367ff1fb256f19a",
-        "bytes": 581349,
-        "width": 541,
-        "height": 1394,
+        "id": "class-necromancer-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-powder.png",
+        "sha256": "cd87964df031012d76316c22d873d48bd14f32ca984855dfd5dfce69b20d35b6",
+        "bytes": 379950,
+        "width": 518,
+        "height": 816,
         "foot": [
-          0.879852,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-necromancer-powder",
-        "depictedKitEvidence": "Black double-breasted coat and a cane that ends at the boots.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Bare-headed pale gothic occultist, ash-black high-collar coat, silver skull clasps, wrought-iron and jade staff, and Crown-Compass tabard.",
+        "source": "imagegen-v5-powder-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-necromancer-mech.png",
-        "sha256": "0da9f09b57591d59bf55af5b1f9d78df595d1f473fd8f816bba9bc8df5cdf147",
-        "bytes": 566841,
-        "width": 572,
-        "height": 1388,
+        "id": "class-necromancer-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-mech.png",
+        "sha256": "fcc0522be2c6e5f540975544f6faa0f739f63c0d68f7530b2b6f274371b17c58",
+        "bytes": 602991,
+        "width": 632,
+        "height": 816,
         "foot": [
-          0.211614,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-necromancer-mech",
-        "depictedKitEvidence": "Black composite long coat and a cane that ends at the boot soles.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Bare-headed pale techno-necromancer, dark composite cloak, metallic skull clasps, obsidian-bone and jade conduit staff, and Crown-Compass tabard.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     },
     "healer": {
       "ancient": {
-        "id": "class-healer-ancient",
-        "file": "assets/derivatives/mock-led-20261016/bodies/class-healer-standing-body.png",
-        "sha256": "f50a1d2530492b194ab4098566a43f38f96f426a2d7e842574f996a25d15a4be",
-        "bytes": 1619580,
-        "width": 832,
-        "height": 1385,
+        "id": "class-healer-ancient-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-ancient.png",
+        "sha256": "24a4bd9ca0694fb98ad5cb7994b3e3d62a191c98aa3027a4d31197acd364f038",
+        "bytes": 517551,
+        "width": 542,
+        "height": 816,
         "foot": [
-          0.5267,
-          1
+          0.5,
+          0.931373
         ],
-        "depictedKitEvidence": "Photographic linen hood, birch staff and herb basket. The staff ends at the boot soles.",
-        "source": "reviewed-standing-plate"
+        "depictedKitEvidence": "Cream linen tunic, sage herbalist shawl, herb phials, woven satchel, botanical staff, and Crown-Compass tabard.",
+        "source": "imagegen-v5-ancient-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "medieval": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-healer-medieval-v2.png",
-        "sha256": "b4db03edcd067f19afaa9b436287fa0c4e3d284c460d52be8a348fca87364e97",
-        "bytes": 2173464,
-        "width": 966,
-        "height": 1628,
+        "id": "class-healer-medieval-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-medieval.png",
+        "sha256": "d2cbf6b461e866fa9fa4ed474adc389eed497541896045566a7631cdec183edd",
+        "bytes": 443715,
+        "width": 538,
+        "height": 816,
         "foot": [
-          0.586,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-healer-medieval-v2",
-        "depictedKitEvidence": "Hooded wool habit, herb basket and a birch staff that ends at the boot soles; gray background shard cleared in the live room.",
-        "source": "imagegen-transparent-matte-repair-20261020",
-        "repairOf": "assets/derivatives/mock-led-20261016/bodies/eras/class-healer-medieval.png"
+        "depictedKitEvidence": "Locked V5 cream sanctuary vestments, sage cloak, glass vials, apothecary satchel, sun-wreath staff, and Crown-Compass tabard.",
+        "source": "locked-medieval-v5",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "powder": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-healer-powder.png",
-        "sha256": "e498c95a1270e8547abe0856c0b92beffbf4b99277e5bb62c01cbd59347baff7",
-        "bytes": 881419,
-        "width": 772,
-        "height": 1216,
+        "id": "class-healer-powder-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-powder.png",
+        "sha256": "7a0e8c26ed505cd5c19bf69e1f8ce8a8fcc0e8576b96c56afdecd5087588549f",
+        "bytes": 424255,
+        "width": 516,
+        "height": 816,
         "foot": [
-          0.498915,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-healer-powder",
-        "depictedKitEvidence": "Field coat, medical bags and a cane that ends at the boots.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Tailored ivory physician frock coat, full-length brass botanical sun-wreath emerald staff, medical satchel, and Crown-Compass chest tabard.",
+        "source": "imagegen-v5-powder-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       },
       "mech": {
-        "file": "assets/derivatives/mock-led-20261016/bodies/eras/class-healer-mech.png",
-        "sha256": "c8feb4c3f7f342b9a85a26f0436e851b566fcb20b57eac47f5b8f8b05c865daf",
-        "bytes": 898730,
-        "width": 708,
-        "height": 1229,
+        "id": "class-healer-mech-v5",
+        "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-mech.png",
+        "sha256": "f0be4e67a3f25ba525630660881a02969a801ff8471f6e1aa650faa492bbf482",
+        "bytes": 480176,
+        "width": 544,
+        "height": 816,
         "foot": [
-          0.923729,
-          1
+          0.5,
+          0.931373
         ],
-        "id": "class-healer-mech",
-        "depictedKitEvidence": "Hooded composite medic coat, medical bags and a cane that ends at the boot soles.",
-        "source": "costume-edit-of-reviewed-plate"
+        "depictedKitEvidence": "Cream-white and sage bio-sanctuary warden coat, luminous emerald-vial bandolier, stasis satchel, emerald-orb staff, and Crown-Compass tabard.",
+        "source": "imagegen-v5-mech-20261228",
+        "propPixelsBelowBoots": 0,
+        "staffExtendedBelowBoots": 0
       }
     }
   }

@@ -57,16 +57,41 @@ export const GAME_UI_ICON_FILES = Object.freeze({
 
   // Directional Arrow
   'ui-dir-arrow': 'assets/derivatives/game-ui-icons-20261209/ui-dir-arrow.webp',
+
+  // Home Brand Crest (owner-approved 3D forged-gold & dark-obsidian compass-crown)
+  'brand-crest': 'assets/derivatives/game-ui-icons-20261209/brand-crest.webp',
+
+});
+
+// Hero Hall V5 carved-stone mastery and spell medallions
+export const HERO_MEDALLION_FILES = Object.freeze({
+  'skill-offense': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-offense.webp',
+  'skill-archery': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-archery.webp',
+  'skill-armorer': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-armorer.webp',
+  'skill-wisdom': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-wisdom.webp',
+  'skill-leadership': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-leadership.webp',
+  'skill-luck': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-luck.webp',
+  'skill-tactics': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-tactics.webp',
+  'skill-logistics': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-logistics.webp',
+  'skill-firstaid': 'assets/derivatives/hero-hall-v5-20261228/icons/skills/skill-firstaid.webp',
+  'spell-arrow': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-arrow.webp',
+  'spell-bless': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-bless.webp',
+  'spell-haste': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-haste.webp',
+  'spell-cure': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-cure.webp',
+  'spell-slow': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-slow.webp',
+  'spell-bolt': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-bolt.webp',
+  'spell-fireball': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-fireball.webp',
+  'spell-resurrect': 'assets/derivatives/hero-hall-v5-20261228/icons/spells/spell-resurrect.webp',
 });
 
 /**
  * Returns an HTML string for a painted game UI icon medallion.
- * @param {string} id - One of the keys in GAME_UI_ICON_FILES
+ * @param {string} id - A game UI or Hero medallion key
  * @param {string} [extraClass=''] - Optional additional CSS class(es)
  * @returns {string}
  */
 export function gameIcon(id, extraClass = '') {
-  const file = GAME_UI_ICON_FILES[id];
+  const file = GAME_UI_ICON_FILES[id] ?? HERO_MEDALLION_FILES[id];
   if (!file) {
     console.warn(`[gameIcon] Unknown icon id: ${id}`);
     return '';
@@ -78,12 +103,12 @@ export function gameIcon(id, extraClass = '') {
 
 /**
  * Returns an HTMLImageElement for a painted game UI icon medallion.
- * @param {string} id - One of the keys in GAME_UI_ICON_FILES
+ * @param {string} id - A game UI or Hero medallion key
  * @param {string} [extraClass=''] - Optional additional CSS class(es)
  * @returns {HTMLImageElement}
  */
 export function gameIconElement(id, extraClass = '') {
-  const file = GAME_UI_ICON_FILES[id];
+  const file = GAME_UI_ICON_FILES[id] ?? HERO_MEDALLION_FILES[id];
   const img = document.createElement('img');
   img.className = extraClass ? `game-ui-icon ${extraClass}` : 'game-ui-icon';
   img.dataset.iconId = id;

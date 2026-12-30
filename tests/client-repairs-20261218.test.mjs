@@ -11,7 +11,8 @@ import contract from '../src/data/implementation-contract.json' with { type: 'js
 import heroBodies from '../src/data/hero-bodies-20261011.json' with { type: 'json' };
 import { command, newCampaign } from '../src/core/campaign.js';
 import { SAVE_KEY, VIEW_KEY, encode } from '../src/core/save.js';
-import { drawHeroRoom, heroBody } from '../src/client/hero-room.js';
+import { drawHeroRoom, kitEra } from '../src/client/hero-room.js';
+import heroKitEras from '../src/data/hero-kit-eras-20261017.json' with { type: 'json' };
 import { deploymentRosterState } from '../src/client/tactical-ui.js';
 
 async function loadPlaywrightChromium() {
@@ -164,7 +165,7 @@ test('War Duel preview, R03 Defense prep copy, U01-U04 5-icon nav, and 5C shootR
 
   // 6. Compact 825x375 CSS fixes & >=12px essential labels
   assert.match(polish, /#scene-ui\.game-status\.battle\.defense-status\s*\{\s*top:\s*60px;\s*left:\s*72px;/);
-  assert.match(polish, /#scene-ui\.hero \.hero-inventory-panel \.hero-inventory-heading h2\s*\{[\s\S]*?position:\s*static;/);
+  assert.match(polish, /#scene-ui\.hero \.hero-inventory-heading h2\s*\{[^}]*font:\s*700\s+19px\/1\.12\s+Georgia,\s*serif;/);
   assert.doesNotMatch(polish, /hero-inventory-slots button\[data-hero-slot\]::after\s*\{[^}]*font-size:\s*7px/);
   assert.doesNotMatch(main, /'font-size':\s*(?:9|9\.5|10|11)\b/);
 });
@@ -280,7 +281,7 @@ test('Workstream 2: Army Codex & Inspector fit cleanly without clipping across d
   }
 });
 
-test('Workstream 1: Hero wearable prop masking for class-ranger-ancient-v2, class-healer-mech, and disjoint boot foot masks across all 8 classes', () => {
+test('Workstream 1: Hero Hall figures stay clean and gear remains socket-only across all classes and eras', () => {
   const makeElement = () => function element(name, attributes = {}) {
     return {
       name,
@@ -298,87 +299,25 @@ test('Workstream 1: Hero wearable prop masking for class-ranger-ancient-v2, clas
   };
   const element = makeElement();
 
-  // 1. class-ranger-ancient-v2 (Bronze Age weapon) produces weapon prop masking
-  {
-    const world = element('svg');
-    const state = {
-      age: 1,
-      hero: {
-        class: 'ranger',
-        equip: { weapon: { id: 'bronze-bow', kind: 'gear', slot: 'weapon', age: 1 } },
-      },
-    };
-    drawHeroRoom(world, element, { state, cssScale: 1, portraitCard: () => null, pendingPortrait: () => null });
-    const heroGroup = collect(world, n => n.name === 'g' && n.attributes['data-actor'] === 'ranger')[0];
-    assert.ok(heroGroup);
-    assert.equal(heroGroup.attributes['data-prop-replaced'], 'weapon');
-    const bodyImg = collect(heroGroup, n => n.name === 'image' && n.attributes['data-body'])[0];
-    assert.equal(bodyImg.attributes['data-body'], 'class-ranger-ancient-v2');
-    assert.equal(bodyImg.attributes.href, 'assets/derivatives/visual-repair-20261221/bodies/class-ranger-ancient-v2-nobow.png', 'ranger ancient swaps to clean bow-free derivative when weapon is equipped');
-  }
-
-  // 2. class-healer-mech (Future Age offhand emitter) produces offhand prop masking
-  {
-    const world = element('svg');
-    const state = {
-      age: 7,
-      hero: {
-        class: 'healer',
-        equip: { offhand: { id: 'future-emitter', kind: 'gear', slot: 'offhand', age: 7 } },
-      },
-    };
-    drawHeroRoom(world, element, { state, cssScale: 1, portraitCard: () => null, pendingPortrait: () => null });
-    const heroGroup = collect(world, n => n.name === 'g' && n.attributes['data-actor'] === 'healer')[0];
-    assert.ok(heroGroup);
-    assert.match(heroGroup.attributes['data-prop-replaced'] || '', /\boffhand\b/);
-    const bodyImg = collect(heroGroup, n => n.name === 'image' && n.attributes['data-body'])[0];
-    assert.equal(bodyImg.attributes['data-body'], 'class-healer-mech');
-    assert.equal(bodyImg.attributes.href, 'assets/derivatives/visual-repair-20261221/bodies/class-healer-mech-nooffhand.png', 'healer mech swaps to clean basket-free derivative when offhand is equipped');
-  }
-
-  // 3. Disjoint left/right data-boot-mask rects cover both foot bounds across all 8 classes
+  const ages = [0, 3, 4, 7];
+  const worn = Object.fromEntries(['weapon', 'helm', 'armor', 'offhand', 'boots', 'accessory'].map(slot => [slot, { id: `equipped-${slot}`, kind: 'gear', slot, age: 7 }]));
   for (const classId of Object.keys(heroBodies.bodies)) {
-    const world = element('svg');
-    const state = {
-      age: 0,
-      hero: {
-        class: classId,
-        equip: { boots: { id: `boots-${classId}`, kind: 'gear', slot: 'boots', age: 0 } },
-      },
-    };
-    drawHeroRoom(world, element, { state, cssScale: 1, portraitCard: () => null, pendingPortrait: () => null });
-    const heroGroup = collect(world, n => n.name === 'g' && n.attributes['data-actor'] === classId)[0];
-    const bodyImg = collect(heroGroup, n => n.name === 'image' && n.attributes['data-body'])[0];
-    const bSpec = heroBody(classId, 0);
-    const bx = Number(bodyImg.attributes.x);
-    const by = Number(bodyImg.attributes.y);
-    const bw = Number(bodyImg.attributes.width);
-    const bh = Number(bodyImg.attributes.height);
-    const footY = by + bh * bSpec.foot[1];
-    const parseBounds = (node) => {
-      if (node.name === 'polygon') {
-        const pts = String(node.attributes.points || '').trim().split(/\s+/).map(p => p.split(',').map(Number));
-        const xs = pts.map(p => p[0]);
-        const ys = pts.map(p => p[1]);
-        return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-      }
-      const x0 = Number(node.attributes.x);
-      const y0 = Number(node.attributes.y);
-      return { x0, x1: x0 + Number(node.attributes.width), y0, y1: y0 + Number(node.attributes.height) };
-    };
-    const leftMask = collect(heroGroup, n => (n.name === 'polygon' || n.name === 'rect') && n.attributes['data-boot-mask'] === 'left')[0];
-    const rightMask = collect(heroGroup, n => (n.name === 'polygon' || n.name === 'rect') && n.attributes['data-boot-mask'] === 'right')[0];
-    assert.ok(leftMask && rightMask, `${classId}: missing data-boot-mask left/right shapes`);
-    const { x0: lx0, x1: lx1, y1: ly1 } = parseBounds(leftMask);
-    const { x0: rx0, x1: rx1, y1: ry1 } = parseBounds(rightMask);
-    assert.ok(lx1 > lx0 && rx1 > rx0, `${classId}: boot masks have positive width`);
-    assert.ok(lx1 < rx0, `${classId}: left boot mask (${lx1}) must stay strictly left of right boot mask (${rx0})`);
-    assert.ok(ly1 >= footY && ry1 >= footY, `${classId}: boot masks cover foot baseline (${footY})`);
-    if (bSpec.bootFeet?.left && bSpec.bootFeet?.right) {
-      const lcx = bx + bw * bSpec.bootFeet.left[0];
-      const rcx = bx + bw * bSpec.bootFeet.right[0];
-      assert.ok(lcx >= lx0 && lcx <= lx1, `${classId}: left boot mask [${lx0},${lx1}] covers left foot center (${lcx})`);
-      assert.ok(rcx >= rx0 && rcx <= rx1, `${classId}: right boot mask [${rx0},${rx1}] covers right foot center (${rcx})`);
+    for (const age of ages) {
+      const world = element('svg');
+      const state = { age, hero: { class: classId, equip: { ...worn } } };
+      const stage = drawHeroRoom(world, element, { state, cssScale: 1, portraitCard: () => null, pendingPortrait: () => null });
+      const heroGroup = collect(world, n => n.name === 'g' && n.attributes['data-actor'] === classId)[0];
+      assert.ok(heroGroup, `${classId} Age ${age}: standing hero group exists`);
+      assert.equal(stage.figure.x, 688 + (age === 3 ? 0 : 0), `${classId} Age ${age}: normal layout keeps dais centered`);
+      const bodyImg = collect(heroGroup, n => n.name === 'image' && n.attributes['data-body'])[0];
+      assert.ok(bodyImg, `${classId} Age ${age}: full body art exists`);
+      const expectedVariant = heroKitEras.classes[classId]?.[kitEra(age)];
+      assert.equal(bodyImg.attributes.href, expectedVariant?.file || heroBodies.bodies[classId].file, `${classId} Age ${age}: the rendered body follows the reviewed era catalog`);
+      assert.match(bodyImg.attributes.href, /assets\/derivatives\/hero-hall-v5-(?:20261228|repair-20261229)\/heroes\/hero-[a-z]+-(ancient|medieval|powder|mech)\.png$/);
+      assert.doesNotMatch(bodyImg.attributes.href, /visual-repair-20261221|mock-led-20261016/);
+      assert.equal(heroGroup.attributes['data-prop-replaced'], undefined);
+      assert.equal(collect(heroGroup, n => n.name === 'mask').length, 0);
+      assert.equal(collect(heroGroup, n => Object.keys(n.attributes).some(key => /data-(?:worn-slot|boot-overlay|boot-mask|prop-mask)/.test(key))).length, 0);
     }
   }
 });

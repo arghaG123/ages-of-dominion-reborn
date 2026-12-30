@@ -122,21 +122,23 @@ test('every campaign age selects a verified native-alpha held weapon layer', () 
   assert.equal(forgeWeaponPreviewPose(8), null);
 });
 
-test('Medieval and Future Knight bodies are unarmed so each equipped weapon supplies the visible prop', () => {
+test('V5 Medieval and Mech Knight plates retain their painted weapons while equipment marks stay socket-only', () => {
   const cases = [
-    { age: 3, id: 'class-knight-medieval-unarmed-v1', width: 822, height: 1914, weapon: 'assets/derivatives/worn-gear-20261020/weapon-medieval.png' },
-    { age: 7, id: 'class-knight-mech-unarmed-v1', width: 767, height: 2051, weapon: 'assets/derivatives/worn-gear-20261020/weapon-future.png' },
+    { age: 3, era: 'medieval', weapon: 'assets/derivatives/worn-gear-20261020/weapon-medieval.png' },
+    { age: 7, era: 'mech', weapon: 'assets/derivatives/worn-gear-20261020/weapon-future.png' },
   ];
-  for (const { age, id, width, height, weapon: weaponFile } of cases) {
+  for (const { age, era, weapon: weaponFile } of cases) {
     const body = heroBody('knight', age);
-    assert.equal(body.id, id);
-    assert.equal(body.depictedKitEra, age === 3 ? 'medieval' : 'mech');
-    assert.equal(bodyHasHeldWeapon(body), false);
+    assert.equal(body.file, `assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-${era}.png`);
+    assert.equal(body.depictedKitEra, era);
+    assert.equal(body.height, 816);
+    assert.deepEqual(body.foot, [0.5, 0.931373]);
+    assert.match(body.depictedKitEvidence, /greatsword/, 'the weapon belongs to the painted full-body hero plate');
 
     const png = readFileSync(fileURLToPath(new URL(`../${body.file}`, import.meta.url)));
     assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
-    assert.equal(png.readUInt32BE(16), width);
-    assert.equal(png.readUInt32BE(20), height);
+    assert.equal(png.readUInt32BE(16), body.width);
+    assert.equal(png.readUInt32BE(20), body.height);
     assert.equal(png[25], 6, 'the base figure keeps native alpha');
 
     const marks = wornMarks({
@@ -147,12 +149,14 @@ test('Medieval and Future Knight bodies are unarmed so each equipped weapon supp
       },
     });
     const weapon = marks.find(mark => mark.slot === 'weapon');
-    assert.equal(weapon.appearance, 'attached-asset');
-    assert.equal(weapon.appearanceFile, weaponFile);
+    assert.equal(weapon.appearance, 'socket-only');
+    assert.equal(weapon.appearanceFile, '');
+    assert.ok(wornWeaponArt({ kind: 'gear', slot: 'weapon', age }, 'knight').file === weaponFile,
+      'Forge and carried-item preview art retain the age-specific workpiece');
   }
 });
 
-test('Future Knight wearable layers use native alpha and are limited to their reviewed class and age', () => {
+test('Future Knight wearable catalog layers remain valid while hero marks stay socket-only', () => {
   const cases = [
     { slot: 'helm', width: 1144, height: 1375, file: 'assets/derivatives/visual-repair-20261020/hero-gear/class-knight-future-helm-v1.png' },
     { slot: 'offhand', width: 1312, height: 1199, file: 'assets/derivatives/visual-repair-20261020/hero-gear/class-knight-future-offhand-v1.png' },
@@ -187,9 +191,15 @@ test('Future Knight wearable layers use native alpha and are limited to their re
       hero: { class: 'knight', equip: { [slot]: { id: `future-${slot}`, kind: 'gear', slot, age: 7 } } },
     });
     const mark = marks.find(item => item.slot === slot);
-    assert.equal(mark.appearance, 'attached-asset');
-    assert.equal(mark.appearanceFile, layer.file);
+    assert.equal(mark.appearance, 'socket-only');
+    assert.equal(mark.appearanceFile, '');
   }
+});
+
+test('War Defense does not call the static-figure worn-slot renderer', () => {
+  const main = readFileSync(fileURLToPath(new URL('../src/client/main.js', import.meta.url)), 'utf8');
+  assert.doesNotMatch(main, /paintWornSlots/);
+  assert.doesNotMatch(main, /data-worn-slot/);
 });
 
 test('catalogue icons stay in sockets unless an explicit native-alpha attachment layer exists', () => {

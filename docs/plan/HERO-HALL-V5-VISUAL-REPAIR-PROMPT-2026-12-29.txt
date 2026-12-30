@@ -1,0 +1,77 @@
+Finish repairing the Hero Hall V5 all-ages implementation in C:\dev\ages-of-dominion-reborn so the live game visually matches the owner-approved Master Studio V5 prototype (1B + 2A + 3C + 4A + 5A+ + 6C) across ALL 8 Campaign Ages (0 Stone through 7 Future) and ALL 4 viewports (1376x768, 1280x720, 825x375, 933x424).
+
+Read first (ground truth):
+1. docs/plan/HERO-HALL-V5-VISUAL-VERIFICATION-REPORT-2026-12-29.md (every verified P0/P1/P2 finding from fresh independent multi-age visual & DOM inspection)
+2. docs/plan/HERO-HALL-V5-ALL-AGES-IMPLEMENTATION-PLAN-2026-12-28.md
+3. docs/plan/references/hero-hall-redesign-20261228/hero-hall-v5-master-studio.html and screens/v5-*.png (v5-02a through v5-05)
+
+NON-NEGOTIABLE GUARDRAILS:
+- Keep ALL 17 locked Medieval files (hall-medieval.webp, 8 hero-*-medieval.png, 8 port-*-medieval.webp) and ALL 17 skill/spell WebPs untouched byte-for-byte.
+- Keep all 4 Era Halls at 1376x768 with unified Royal Sapphire Blue & Burnished Gold Crown-Compass banners and frozen (688, 582) dais grounding (hallX = 0 / -218 / -312).
+- Keep ZERO worn-gear stickers or SVG masks on Hero Hall AND War Defense figures; keep Forge anvil previews and actor.js combat rigs untouched.
+- Do NOT alter core campaign/combat/save rules (src/core/*), reference-data.json, Home/Kingdom/Adventure/Tactical mechanics, APKs, or Git commits. Do NOT fabricate missing historical QA fixtures (witness-c-future-age7.json / journey-ledger.mjs) or weaken existing test assertions.
+
+EXECUTE THESE REPAIRS IN EXACT PRIORITY ORDER:
+
+=== PART 1 · P0 NAVIGATION, ART CUTOUTS & CLASS-IDENTITY REPAIRS ===
+
+1. [P0-1 · Fix Hero Hall Navigation Trap]
+   - Remove the trapping `#app[data-view="hero"] #nav { display: none !important; }` behavior in src/client/polish.css (line 3806) for live Hero Hall (`!classOpen`). Keep `#nav` hidden ONLY during first-time Hero Selection (`#app[data-class-choice="1"]`).
+   - Provide a clean, unobstructed 1-tap navigation return path on Hero Hall (desktop & mobile touch) — e.g., place a compact horizontal `#nav` bar or crisp `Kingdom / Back` + screen nav pills inside the top header strip (or unobstructed left margin) so players can always leave Hero Hall for Kingdom, Adventure, Army, or War in 1 tap without overlapping the left equipment pillar or left inventory rail.
+
+2. [P0-2 & P0-3 · Fix Alpha Holes, Halo Fringe & Class/Weapon Mismatches in Powder & Mech Heroes]
+   - Repair/regenerate ONLY the affected non-Medieval heroes (NEVER touch Medieval!) using the exact 1B painted ink-contour RPG style and canonical Royal Sapphire Blue & Burnished Gold Crown-Compass crest, then process via `build_v5_all8_heroes.py` with border-only flood-fill + interior-body highlight mask protection and edge color decontamination:
+     a) `hero-mage-mech.png` + `port-mage-mech.webp`: Regenerate Mage in a distinct flowing ivory-ceramic & azure tech-arcanist COAT/ROBE silhouette (NOT bulky Knight/Paladin full exo-plate power armor!) with zero alpha holes in his coat or holographic runes.
+     b) `hero-knight-mech.png` + `port-knight-mech.webp`: Regenerate Mech Knight in a broader heroic stance with a flowing Royal Sapphire Blue Crown-Compass CAPE, prominent chest/tabard crest, energy-edged royal greatsword, matching Medieval Knight head/shoulder scale, and ZERO transparent holes in his white chest/arm/thigh armor.
+     c) `hero-paladin-mech.png` + `port-paladin-mech.webp`: Seal the transparent alpha hole on his left shoulder white armor plate (zero magenta bleed-through).
+     d) `hero-healer-mech.png` + `port-healer-mech.webp`: Cleanly remove the bright white matte halo/fringe around her pale coat lapels, hair, and glowing emerald staff orb; re-crop `port-healer-mech.webp` DEAD-CENTER on her face/shoulders/chest crest (fixing the current right-shifted crop with the staff orb floating on the far left).
+     e) `hero-knight-powder.png` + `port-knight-powder.webp`: Repose/regenerate in a heroic stance with an angled cavalry greatsaber (NOT pointing straight up to y=0 which shrinks his body/head scale by ~10%), seal the transparent alpha hole on his silver upper-left breastplate and saber edge, and re-crop `port-knight-powder.webp` tightly dead-center with zero saber blade cutting up the left rim.
+     f) `hero-warlock-powder.png` + `port-warlock-powder.webp`: Give Powder Warlock a full-length brass & amethyst lantern-STAFF resting cleanly at or above boot soles (NOT a short waist-high torch/scepter!) and a clear chest/stole Crown-Compass emblem.
+     g) `hero-healer-powder.png` + `port-healer-powder.webp`: Give Powder Healer a full-length brass botanical sun-wreath STAFF resting cleanly at or above boot soles (NOT a tiny elbow-height wand/mirror!).
+     h) `hero-ranger-powder.png` + `port-ranger-powder.webp`: Slightly tone down the overly saturated kelly-green cloak to match the grounded forest-moss emerald of Ancient/Medieval/Mech Ranger.
+     i) [P0-4 Portrait Crops]: Re-crop `port-paladin-powder.webp` tightly to match the other 31 portraits' head-to-circle scale; tighten `port-ranger-mech.webp`, `port-warlock-mech.webp`, `port-necromancer-mech.webp`, and `port-warlock-powder.webp` so floating weapon tips/drones/skulls don't intrude at the circle rim.
+   - Verify EVERY non-Medieval hero plate against a solid `#b423a0` magenta background (`0` interior armor/body alpha holes, `0` white halo fringes, `0` colored prop pixels below `y = 760`, `foot = [0.5, 0.931373]`). Update hashes/bytes/dimensions in `src/data/hero-kit-eras-20261017.json` and `src/data/portrait-cards.json`, and keep `node scripts/asset-dependencies.mjs` at 0 missing and 85/85 canonical V5 files.
+
+=== PART 2 · P0/P1 LIVE UI FIDELITY REPAIRS TO MATCH APPROVED V5 STUDIO ===
+
+3. [P0-5 & P1-1 · Fix 6C Grand 3-Path Skill Tree & Live 8-Spell Grimoire]
+   - Fix the 3 CSS specificity collisions causing broken layouts:
+     * `src/client/polish.css:3087` (`#choices button .game-ui-icon { width: 22px; height: 22px; }`) crushes all Spellbook medallions to tiny 22px dots. Scope `#choices.hero-v5-codex .hero-spellbook-pane .hero-spell-grid button.sigil .game-ui-icon` to `width: 52px; height: 52px;` (desktop) / `36px` (compact).
+     * `src/client/game.css:1271` (`#choices button { text-align: left; }`) overrides Spellbook card centering. Scope `#choices.hero-v5-codex .hero-spellbook-pane .hero-spell-grid button.sigil` to centered vertical medallion cards matching `v5-05-skills-6c-final.png`: top-right blue `MP` pill, big centered carved-stone medallion, centered serif spell name (`line-height >= 1.18` preserved for round6 test), subtle `Lv X` / `Req Wis X` status (dashed muted frame for Wisdom-locked spells, glowing gold highlight on selected spell), and `Wisdom X · Tiers 1–Y Unlocked` header on the right of `HERO SPELLBOOK (8 SPELLS)`.
+     * `src/client/game.css:1300` (`button.sigil { grid-template-columns: 30px minmax(0, 1fr) auto; }`) breaks `.hero-skill-choice`. Rebuild skill cards in `#choices.hero-v5-codex` as V5's compact unified horizontal cards (`[38px icon] | [Skill Name / Short green/cyan effect / 3 visual pips + rank] | [top-right gold OFFER pill]`), removing the redundant stacked bottom effect box so ALL 3 paths (`9` skills) + `LEVEL-UP OFFER` strip fit 100% cleanly at BOTH `1376x768` AND `1280x720` with ZERO clipping!
+   - Fix `#panel-close` (`X`) overlap: reserve right padding in `.hero-codex-ribbon` (or integrate `X` cleanly outside the stat row) so it NEVER overlaps `Mana / Wisdom Tier`, and show the explicit `N ATTRIBUTE PTS` badge when `state.hero.points > 0`.
+   - Restore subtly dimmed/blurred Era Hall backdrop behind `6C` (`#stage-field.hero-codex-context #world { opacity: 0.28; filter: blur(5px); }` instead of `opacity: 0`), preserving the Adventure valley terrain when `hero-spellbook-context` is active.
+   - Fix `825x375` & `933x424` compact `6C` layout (currently only ~25px of Skill Tree shows at `825x375`!): compact the ribbon to a single slim bar (`<=44px`) and show ONLY the active tab pane full-width (`data-codex-tab="skills"` -> full-width Skill Tree; `data-codex-tab="spells"` -> full-width 4x2 Spellbook) so players see complete actionable skill rows and unclipped spell cards immediately without hunting in a 25px slit!
+
+4. [P1-2 & P1-6 · Match 4A Flanking Equipment Pillars & Slot Sheet to V5]
+   - Match `v5-03-hall-3c-equip-4a.png`: refined dark obsidian-gold outer card border, while the **inner `66x66px` icon socket** carries the glowing rarity frame (`empty` dashed, `0` slate, `1` emerald, `2` sapphire-violet, `3`/artifact forged gold) + crisp golden rarity stars (`★`..`★★★★`).
+   - Display persistent uppercase SLOT NAME (`HELM`, `WEAPON`, `OFFHAND`, `ARMOR`, `BOOTS`, `ACCESSORY`) as the top micro-heading on every card, clean item title without redundant quality suffix (`Great Helm`, not `Great Helm · Fine`), and inline colored **Rarity Pill + Bold Uppercase Stat** (`[RELIC] +12 ATK`, `[MASTER] +8 DEF`, `[FINE] +4 KNO`, or `[OPEN] + Equip`).
+   - Add age-synced presentation display names for `offhand` gear across Ages 0..7 in `itemTitle()` (`src/client/main.js`, without altering `reference-data.json`) so Offhand never reads generic `"Offhand · Master"`.
+   - Increase vertical spacing between the 3 pillar cards (`gap: 18-24px` on desktop) to match V5's architectural framing, and style the clicked Slot Sheet (`live_1376_age3_slot_weapon.png`) cleanly in V5 obsidian-gold without dumping an unformatted text wall of all stats at the bottom.
+
+5. [P1-3 · Refine Bottom Commander Dock to Match V5 Sleek Pill Bar]
+   - Replace the clunky 1020x77px 2-row rectangle with V5's compact centered single-row floating obsidian-gold bar (`~58px` tall, `~860-920px` wide desktop): compact identity + slim green/gold XP bar + inline `ATK / DEF / PWR / KNO / MP` on the left, and rounded mode pills (`Equipment`, `Inventory` with live carried-count badge, `Skills` with gold `N PTS` / `OFFER` badge when active, `Spellbook`, plus `Details` when in Codex) with warm gold active pill styling. Prevent 2-line identity wrapping on `Industrial Age` / `Modern Age`.
+
+6. [P1-4 & P1-7 · Upgrade 5A+ Armory Drawer, Comparison Deck, Left Rail & Backdrop Seam]
+   - Eliminate the abrupt vertical black backdrop cutoff seam at `x = 1064px` (Inventory `hallX = -312`) and `x = 1158px` (Slot sheet `hallX = -218`) in `src/client/hero-room.js` by blending a soft right-edge gradient bleed / mirrored edge extension behind the right drawer.
+   - House the left 6-slot compact rail in one unified obsidian vertical pill frame with per-slot rarity borders and clean non-clipped labels; integrate `Back` cleanly without jamming above `HELM`.
+   - In the Armory Drawer (`v5-04-inv-5a-plus-compare.png`):
+     * Style filter tabs as compact horizontal pills with live counts (`All (10)`, `Weapon (2)`, etc.).
+     * Add inset rarity-framed icon boxes, rarity pills, and upgrade/downgrade markers (`▲`/`▼`) to bag grid cards.
+     * Place the **Side-by-Side Comparison Deck ABOVE the Action Bar** with a header (`SIDE-BY-SIDE COMPARISON · {SLOT}` + status badge), **rarity-framed icon boxes** for Equipped & Selected items, bold **before -> after stat values + signed delta pills (`ATK 22 -> 24 · +2 ATK ▲`)**, and a prominent **forged-gold `EQUIP {SLOT}` primary button** on the right alongside secondary `Forge` and `Unequip` buttons.
+   - At `825x375`, compact filter/action vertical height so at least 2 full bag rows + readable comparison deck are visible, and widen/shorten the mobile tutorial pill so it doesn't truncate to `"Build a L..."`.
+
+7. [P1-5 & P2-1 · Refine 2A Hero Selection & Header Polish]
+   - Constrain `.hero-selection-nameplate` to a compact centered dais pill (`~400-440px` desktop, not `880px` wide!).
+   - Match left roster card & right codex card heights symmetrically; enlarge desktop circular portrait medallions (`86-92px`, `42-46px` on `825x375`) with flanking gold divider lines on `— CHOOSE YOUR HERO —`.
+   - In `src/client/main.js` (`.class-growth-row`), normalize growth bar widths cleanly against `0.50` (not `Math.max(1, ...)`!) and color-code all 4 stat bars (`ATK` gold, `DEF` emerald, `PWR` violet, `KNO` sky blue) matching `v5-02a-selection-knight.png`.
+   - Uppercase gold serif class heading (`KNIGHT`), add `SPECIALTY SPELL` label + larger `42px` spell icon, style `Original Spell Learning` as a sleek inline toggle row above the wide gold `ENTER THE VALLEY →` button, and keep `ATK/DEF/PWR/KNO` + `Spell` + `Army` cleanly reachable on `825x375`.
+   - Add `brand-crest.webp` beside uppercase serif `AGES OF DOMINION` in the header and comma-format 4-digit resource numbers (`1,480`) while preserving large-number abbreviations and full-integer `aria-label`/`title`.
+
+=== PART 3 · VERIFICATION GATES (MANDATORY BEFORE REPORTING DONE) ===
+
+Run and attach fresh evidence for ALL of the following:
+1. Magenta-background cutout audit proving `0` interior alpha holes, `0` white halo edges, and `0` colored pixels below row `760` across all 32 hero plates, plus a 4x8 circular portrait sheet proving all 32 portraits are dead-centered at matching head scale.
+2. `node scripts/asset-dependencies.mjs` -> exit 0, `missing: []`, `unresolvedTemplates: []`, all 85 canonical V5 files present.
+3. `node --test tests/e2e/*.test.mjs` -> 106/106 PASS; `npm test` -> 0 Hero/V5/UI/Asset failures (report the 2 pre-existing missing historical fixtures separately if still absent).
+4. Fresh Playwright captures at `1376x768`, `1280x720`, `825x375`, and `933x424` with 0 console/page/HTTP errors, including direct 1376x768 side-by-side visual comparisons against `v5-02a`, `v5-03`, `v5-04`, and `v5-05`, all 8 Ages (`0..7`), Hero Hall 1-tap navigation back to Kingdom/Adventure, and `825x375` Skills + Spellbook proving complete actionable rows are immediately visible without clipping.

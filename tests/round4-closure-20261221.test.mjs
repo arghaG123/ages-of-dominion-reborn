@@ -8,7 +8,7 @@ import { newCampaign, command, previewRegionSiteEvent, validate } from '../src/c
 import { adventureGeometryForWorld } from '../src/core/navigation.js';
 import { encode, decode } from '../src/core/save.js';
 import { AGE_POWER } from '../src/core/mechanics.js';
-import { drawHeroRoom } from '../src/client/hero-room.js';
+import { drawHeroRoom, heroHallBackdrop, kitEra } from '../src/client/hero-room.js';
 import { makeAssertion, evaluateJourneyLedger } from '../qa/pro-repair-20261221-1647/journey-ledger.mjs';
 
 let seq = 0;
@@ -127,28 +127,42 @@ test('Round 4 R06: START_ADVENTURE_DEFENSE supports 3-wave ambush and 5-wave bos
   assert.equal(validate(garrison, data), true);
 });
 
-test('Round 4 Hero Room: ground shadow aligns to bootFeet center rather than skewed plate foot[0]', () => {
+test('Round 4 Hero Room: every era hall and body pin all three compass-dais shifts', () => {
   const el = makeFakeElement();
-  const state = fresh(4444);
-  state.hero.class = 'healer';
-  state.age = 7;
-  const world = el('svg', {});
-  drawHeroRoom(world, el, {
-    state, data,
-    slotName: { helm: 'Helm', weapon: 'Weapon', offhand: 'Offhand', armor: 'Armor', boots: 'Boots', accessory: 'Accessory' },
-    cssScale: 0.9375,
-    portraitCard: () => null,
-    pendingPortrait: () => null,
-    inventoryMode: false,
-    panelOpen: false,
-    classOpen: false,
-  });
-  const shadow = findNodes(world, n => n.attributes?.['data-ground'] === 'shadow')[0];
-  const bodyImg = findNodes(world, n => n.tag === 'image' && n.attributes?.['data-body'])[0];
-  assert.ok(shadow && bodyImg);
-  // class-healer-mech bootFeet left=0.417, right=0.775 -> avg=0.596 (NOT skewed foot[0]=0.924!)
-  const expectedCx = Number(bodyImg.attributes.x) + Number(bodyImg.attributes.width) * ((0.417 + 0.775) / 2);
-  assert.ok(Math.abs(Number(shadow.attributes.cx) - expectedCx) < 2, `shadow cx ${shadow.attributes.cx} must match boot center ${expectedCx}`);
+  const modes = [
+    { name: 'normal', hallX: 0, panelOpen: false, inventoryMode: false, daisX: 688 },
+    { name: 'panel', hallX: -218, panelOpen: true, inventoryMode: false, daisX: 470 },
+    { name: 'inventory', hallX: -312, panelOpen: false, inventoryMode: true, daisX: 376 },
+  ];
+  for (const age of [0, 3, 4, 7]) {
+    const hall = heroHallBackdrop(age);
+    assert.equal(hall.era, kitEra(age));
+    assert.deepEqual(hall.daisCenter, [688, 582]);
+    for (const mode of modes) {
+      const state = fresh(4444);
+      state.hero.class = 'healer';
+      state.age = age;
+      const world = el('svg', {});
+      const stage = drawHeroRoom(world, el, {
+        state, data,
+        cssScale: 0.9375,
+        portraitCard: () => null,
+        pendingPortrait: () => null,
+        inventoryMode: mode.inventoryMode,
+        panelOpen: mode.panelOpen,
+      });
+      const hallImage = findNodes(world, n => n.tag === 'image' && n.attributes?.['data-hall-backdrop'])[0];
+      const bodyImg = findNodes(world, n => n.tag === 'image' && n.attributes?.['data-body'])[0];
+      assert.ok(hallImage && bodyImg);
+      assert.equal(hallImage.attributes['data-hall-backdrop'], kitEra(age));
+      assert.equal(Number(hallImage.attributes.x), mode.hallX);
+      const footX = Number(bodyImg.attributes.x) + Number(bodyImg.attributes.width) * 0.5;
+      const footY = Number(bodyImg.attributes.y) + Number(bodyImg.attributes.height) * 0.931373;
+      assert.ok(Math.abs(footX - mode.daisX) < 0.001, `${mode.name} age ${age} foot X=${footX}`);
+      assert.ok(Math.abs(footY - 582) < 0.001, `${mode.name} age ${age} foot Y=${footY}`);
+      assert.equal(stage.figure.x, 688 + mode.hallX);
+    }
+  }
 });
 
 test('Round 4 Balance audit: AGE_POWER remains pinned to source equation values', () => {

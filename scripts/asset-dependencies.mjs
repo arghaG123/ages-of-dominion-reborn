@@ -48,6 +48,22 @@ export async function collectAssetDependencies(root, { includeProvenance = false
     }
   }
   await walk(path.join(root,'src'));
+  const manifest = 'assets/derivatives/adventure-map-objects-20261025/manifest.json';
+  const objects = JSON.parse(await fs.readFile(path.join(root, manifest), 'utf8'));
+  const adventure = await import('../src/client/adventure-presentation.js');
+  const painter = 'src/client/adventure-presentation.js';
+  add(adventure.GRASSLANDS_SHRINE_COVER, painter);
+  for (const row of objects) {
+    if (row?.status === 'READY' && row.matteCheck === 'PASS') add(row.file, manifest);
+    add(adventure.dioramaShrineOverride(row.id)?.file, painter);
+  }
+  const worlds = JSON.parse(await fs.readFile(path.join(root, 'src/data/adventure-worlds.json'), 'utf8'));
+  const mounts = new Set((worlds.worlds ?? worlds).map(world => adventure.mountForAdventureWorld(world)));
+  for (const id of [null, ...mounts]) {
+    const traveler = adventure.adventureTravelerFile(id, id === null);
+    add(traveler.front, painter);
+    add(traveler.back, painter);
+  }
   // Expand every matching template member, rather than accepting one matching file as closure.
   async function mediaUnder(directory) {
     const result = [];

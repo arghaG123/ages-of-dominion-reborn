@@ -1,0 +1,43 @@
+# IMPLEMENTATION ASSIGNMENT: Ages of Dominion — Hero Hall V5 Redesign & All-Ages Sync
+
+Implement the owner-approved **Master Studio V5** redesign (`1B + 2A + 3C + 4A + 5A+ + 6C`) across **ALL 8 Campaign Ages (`0..7` → 4 Kit Eras: `ancient`, `medieval`, `powder`, `mech`)** in `c:\dev\ages-of-dominion-reborn`.
+
+Do NOT invent a new style, do NOT keep photorealistic heroes or pasted worn-gear overlays, and do NOT modify core campaign/combat/save rules or non-hero screens.
+
+## 1. Read First (Authoritative Single Source of Truth)
+1. **Detailed Plan (execute Tasks 1–9 in order):** `docs/plan/HERO-HALL-V5-ALL-AGES-IMPLEMENTATION-PLAN-2026-12-28.md`
+2. **Approved Playable Reference Studio:** `docs/plan/references/hero-hall-redesign-20261228/hero-hall-v5-master-studio.html`
+3. **Locked V5 Art & Target Screens (`Medieval` Era = Ready to Install Verbatim):**
+   - Hall `3C`: `docs/plan/references/hero-hall-redesign-20261228/hall_3c_unified_banner.jpg` (`1376×768`)
+   - Canonical Kingdom Crest: `docs/plan/references/hero-hall-redesign-20261228/kingdom_banner_canonical.png`
+   - 8 Grounded `1B` Heroes + 8 Portraits: `docs/plan/references/hero-hall-redesign-20261228/{heroes,portraits}/`
+   - 9 Target HD Screens: `docs/plan/references/hero-hall-redesign-20261228/screens/v5-*.png`
+   - Exact Cutout/Grounding/Banner Scripts: `docs/plan/references/hero-hall-redesign-20261228/scripts/{build_v5_all8_heroes.py,unify_hall3c_banners.py}`
+
+## 2. Non-Negotiable Visual & All-Ages Requirements
+1. **All 8 Ages Synced (`kitEra(age)`):**
+   - `ancient` (Ages 0–2: Stone/Bronze/Iron), `medieval` (Age 3 — **install approved V5 assets verbatim, do NOT regenerate**), `powder` (Ages 4–5: Gunpowder/Industrial), `mech` (Ages 6–7: Modern/Future).
+   - **4 Era Sovereign Overlook Halls** (`assets/derivatives/hero-hall-v5-20261228/halls/hall-{ancient,medieval,powder,mech}.webp`, `1376×768`, compass dais locked at **`(688, 582)`** with exact 3-mode shift `footX === 688 + hallX`: Normal `0 → 688`, Side Panel Open `-218 → 470`, Inventory `-312 → 376`) — every Hall's 4 pillar banners MUST carry the sharp **Royal Sapphire Blue & Burnished Gold Crown-Compass Shield Crest** (use portable CLI `unify_hall3c_banners.py`).
+   - **32 Grounded `1B` Full-Body Heroes + 32 1:1 Portraits (`8 classes × 4 eras`):** Keep each class's bare-headed noble champion identity, `1B` painted RPG brushwork, era-authentic class costume & signature weapon (zero swords/plate on archers/casters/barbarian/healer; zero staffs below boot soles), and unified Crown-Compass crest. Process all 24 newly generated figures (`ancient`, `powder`, `mech`) through portable CLI `build_v5_all8_heroes.py --input-dir ... --output-dir assets/derivatives/hero-hall-v5-20261228 --era ...` (`W × 816` RGBA, `foot = [0.50, 0.931373]`, `320×320` 1:1 portraits, `propPixelsBelowBoots === 0`).
+   - Make `portraitCard(classId, age)` era-aware across all 4 eras and fix Knight's legacy `minAge: 3` gap so **all 8 classes resolve immediately at Age 0** across Hero Selection, Adventure HUD, and Tactical Battle Plaque.
+2. **Zero Worn-Gear Stickers on Hero Figures (Hero Hall & War Defense):**
+   - Remove `paintEquippedSockets()` / `paintWornSlots()` and body/weapon/boot SVG masks from `drawHeroRoom()`, AND remove `paintWornSlots(...)` at `src/client/main.js` lines 9976–9979 (`paintDefenseEntities()`). Keep `wornMarks()` truthful as `appearance: 'socket-only'`.
+   - **Preserve** Forge workpiece previews (`forgeWeaponPreviewArt`, `forgeWeaponPreviewPose`) and `actor.js` combat rigs untouched.
+3. **Implement Exact Locked V5 Screens & State Machine:**
+   - **Preserve Hero Mode Gating:** Keep `let heroDetailTab = 'skills'` compatible (`Hero` nav / `panelOpen === false` opens **`3C + 4A`** Equipment Hall; `heroDetailTab === 'inventory'` opens **`5A+`** Armory Drawer; `!selectedHeroSlot && panelOpen && (heroDetailTab === 'skills' || heroDetailTab === 'spells')` opens **`6C`** Skill Tree & Spellbook, returning to `3C + 4A` on Close/Back/Escape).
+   - **Modern Resource Bar:** Live painted `Food, Wood, Stone, Gold` icons in sleek obsidian-gold capsules visible in Hero Selection and campaign HUD (remove `#app[data-class-choice="1"] #resources` from `display: none` in `polish.css` and update `visual-responsive-20261018.test.mjs` L458).
+   - **`2A` Hero Selection:** Full-length centered `CHOOSE YOUR HERO` (zero `"8 unified"`), 8 bounded circular carved-stone medallions (dead-centered, zero neon glow), full-body grounded era hero on dais, canonical stats/growth/spell/age-synced starting army codex, `Original spell learning` toggle, and `Enter the Valley` CTA.
+   - **`3C + 4A` Hero Hall & Equipment:** Hero centered on dais `(688, 582)` flanked by 6 large glowing rarity-bordered sockets (age-synced gear icons + deterministic `artifactIconId()` icons for all 10 `ARTIFACTS` across both `offhand` [`aegis,codex,orb,banner`] and `accessory` slots, always-readable labels, `>=48px` compact mobile targets).
+   - **`5A+` Armory Inventory:** Shifted Era Hall dais `(376, 582)`, compact 6-slot left rail, right Armory Drawer with slot filters, scrollable real-art bag grid, and live **3-column Visual Side-by-Side Comparison Deck** (`Currently Equipped` | `Stat Impact` `+N/-N` deltas including gear-vs-artifact swaps | `Selected in Bag`) with 1-click Equip/Unequip/Compare in Forge.
+   - **`6C` Grand 3-Path Skill Tree & Live Spellbook:** Copy the 9 `skill-*.webp` and 8 `spell-*.webp` carved-stone medallions from `design-preview/art/` into `assets/derivatives/hero-hall-v5-20261228/icons/` and register them in `src/client/game-icons.js`. Render all 9 skills in 3 strategic paths (`Warfare Mastery`, `Command & Mobility`, `Arcane & Fortune`) with `+1` attribute buttons, `OFFER`/`LEARN`/`Decline`, all 8 spells with live Wisdom tier unlock states & `Original spell learning` compatibility (keep `.hero-spell-grid button.sigil .sigil-name` `line-height >= 1.18` for `round6-repairs-20261222.test.mjs` L354), plus Commander Name & `HERO_BANNERS` footer.
+4. **Watchouts:**
+   - `src/client/polish.css` loads AFTER `src/client/game.css` — clean out/replace conflicting legacy `#scene-ui.hero`, `.hero-inventory-*`, and `.hero-spell-grid` overrides.
+   - Register all 85 new files under `assets/derivatives/hero-hall-v5-20261228/` as static paths in `src/data/*.json` / `src/client/game-icons.js` for 100% Web + APK closure.
+   - Update ONLY the legacy Hero/Portrait/Worn/CSS tests enumerated with exact line numbers in Task 9 of the plan (including `client-repairs-20261218.test.mjs` L155/L273–384 and `four-repairs-20261017.test.mjs` L409–426); never weaken gameplay or non-hero tests.
+
+## 3. Required Verification Before Reporting Done
+1. `node scripts/asset-dependencies.mjs` → `"missing": []`, `"unresolvedTemplates": []`, all 85 new V5 assets included.
+2. `npm test` → 100% PASS, 0 failures.
+3. Playwright / Chromium visual & interactive QA (0 console/page errors) with screenshots proving:
+   - Desktop `1280×720`: All 8 classes in Age 0 Hero Selection (`2A`), Hero Hall (`3C+4A`) across **Ages 0, 3, 4, 7** (verifying Hall + Hero + Portrait era sync & zero worn stickers), `5A+` Inventory Side-by-Side Comparison, `6C` Skills & Spellbook, plus Adventure HUD portrait, Tactical Plaque portrait, and War Defense 50px era hero sync.
+   - Mobile Landscape `825×375` & `933×424`: `2A`, `3C+4A`, `5A+`, `6C` with zero clipping, unobstructed hero on dais, and `>=48px` tap targets.

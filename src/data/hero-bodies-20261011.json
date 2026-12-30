@@ -1,682 +1,747 @@
 {
-  "version": "hero-bodies-20261011",
-  "status": "STATIC_STANDING_BODIES_NOT_RIGS",
-  "note": "Eight realistic standing class bodies, matte-cleaned from the 9 October natives for the Hero equipment room and class choice. All 8 classes now have standing bodies. These are single front poses, not articulated rigs; animation eligibility is separate. Contract revision 2026-10-12: cropROI is half-open XYXY; the 600 CSS cap is the Hero-room figure only.",
+  "version": "hero-bodies-v5-20261228",
+  "status": "STATIC_V5_STANDING_BODIES_NOT_RIGS",
+  "note": "Approved V5 Medieval plates anchor the base body catalog. All eight static full-body plates are 816 pixels high and use the common compass-dais foot anchor.",
   "maxVisibleCssPx": 600,
   "bodies": {
     "knight": {
-      "id": "class-knight-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-knight-standing-body.png",
-      "sha256": "e0919ba5c1400231b287a957cd9d6fbfd289341ecccc67be12c8ed1e87e98f21",
-      "bytes": 983700,
-      "width": 601,
-      "height": 1400,
-      "source": "assets/derivatives/image-unified-reserve-20261009/actors/bodies/class-knight-standing-body.png",
-      "sourceSHA256": "ca23b40528428d2df348e1b170c3aa5d1a84233b01859ad3decf9ce371f160e7",
-      "native": "assets/derivatives/image-unified-reserve-20261009/actors/natives/class-knight-standing-body.png",
-      "nativeSHA256": "4ff6581d4b16fd6733383276b69a06b603a09018743e33f993c814660da05b45",
+      "id": "class-knight-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-medieval.png",
+      "sha256": "db7e38415810c89ab3a66853d76feafd26b815c43edd2c68e4f81bcb7c4b3552",
+      "bytes": 470557,
+      "width": 586,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-medieval.png",
+      "sourceSHA256": "db7e38415810c89ab3a66853d76feafd26b815c43edd2c68e4f81bcb7c4b3552",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-medieval.png",
+      "nativeSHA256": "db7e38415810c89ab3a66853d76feafd26b815c43edd2c68e4f81bcb7c4b3552",
       "cropROI": [
-        597,
-        87,
-        1407,
-        1973
+        0,
+        0,
+        586,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7423117709437964,
+        1,
         0,
         0,
-        0.7423117709437964,
-        -443.16012725344643,
-        -64.58112407211028
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          138,
-          229
+          258,
+          328
         ]
       },
       "foot": [
-        0.305324459234609,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.49, 0.068],
-        "hand": [0.85, 0.52],
-        "offhand": [0.17, 0.50],
-        "torso": [0.52, 0.35],
-        "boots": [0.56, 0.92],
-        "accessory": [0.51, 0.19]
+        "head": [
+          0.49,
+          0.068
+        ],
+        "hand": [
+          0.85,
+          0.52
+        ],
+        "offhand": [
+          0.17,
+          0.5
+        ],
+        "torso": [
+          0.52,
+          0.35
+        ],
+        "boots": [
+          0.56,
+          0.92
+        ],
+        "accessory": [
+          0.51,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
       "depictedKitEra": "medieval",
-      "depictedKitEvidence": "Viewed plate is full steel armour and a longsword. It is not a Stone outfit and must not stand in for empty slots or a Flint Club.",
+      "depictedKitEvidence": "Locked V5 burnished silver-steel and gold plate, royal greatsword, and Crown-Compass cape and surcoat.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 8,
-        "droppedComponentPixels": 10,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "paperWhiteBackdropCleared": 17568
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-knight-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "greatsword",
+          "cape",
+          "tabard"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "ranger": {
-      "id": "class-ranger-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-ranger-standing-body.png",
-      "sha256": "ba651f83e03b84497a1ef511769cdfea25d17ab4d8a887692c6e69479894d53d",
-      "bytes": 1329089,
-      "width": 1061,
-      "height": 1400,
-      "source": "assets/derivatives/image-unified-reserve-20261009/actors/bodies/class-ranger-standing-body.png",
-      "sourceSHA256": "485c125818bb853f427a1f2d32cbff600c8d52855796c497315aa0f81a8a4013",
-      "native": "assets/derivatives/image-unified-reserve-20261009/actors/natives/class-ranger-standing-body.png",
-      "nativeSHA256": "ef533515d6ed7aac80071098e70ce9fb304cc7634937147d7edfa1826dc405f2",
+      "id": "class-ranger-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-medieval.png",
+      "sha256": "bcfda1cf978a7a5e6d18650f5dad20de22535e8f6c8618766ec707980545b080",
+      "bytes": 472556,
+      "width": 594,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-medieval.png",
+      "sourceSHA256": "bcfda1cf978a7a5e6d18650f5dad20de22535e8f6c8618766ec707980545b080",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-medieval.png",
+      "nativeSHA256": "bcfda1cf978a7a5e6d18650f5dad20de22535e8f6c8618766ec707980545b080",
       "cropROI": [
-        560,
-        204,
-        1898,
-        1970
+        0,
+        0,
+        594,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7927519818799547,
+        1,
         0,
         0,
-        0.7927519818799547,
-        -443.9411098527746,
-        -161.72140430351075
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          529,
-          605
+          261,
+          333
         ]
       },
       "foot": [
-        0.53440150801131,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.41, 0.068],
-        "hand": [0.16, 0.53],
-        "offhand": [0.58, 0.52],
-        "torso": [0.38, 0.35],
-        "boots": [0.38, 0.92],
-        "accessory": [0.40, 0.19]
+        "head": [
+          0.41,
+          0.068
+        ],
+        "hand": [
+          0.16,
+          0.53
+        ],
+        "offhand": [
+          0.58,
+          0.52
+        ],
+        "torso": [
+          0.38,
+          0.35
+        ],
+        "boots": [
+          0.38,
+          0.92
+        ],
+        "accessory": [
+          0.4,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 forest-emerald hooded cloak, leather brigandine, quiver, yew longbow, and Crown-Compass tabard.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 388,
-        "droppedComponentPixels": 788,
-        "droppedGroundPixels": 78639,
-        "groundShadowRuleApplied": true,
-        "paperWhiteBackdropCleared": 19544
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-ranger-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "bow",
+          "quiver",
+          "cloak"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "warlock": {
-      "id": "class-warlock-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-warlock-standing-body.png",
-      "sha256": "4229174740dc3d4917b12cd5d950faefe88cc328a5f6c5a0763a45b7c8b9201c",
-      "bytes": 1394447,
-      "width": 669,
-      "height": 1400,
-      "source": "assets/derivatives/image-unified-reserve-20261009/actors/bodies/class-warlock-standing-body.png",
-      "sourceSHA256": "bdb92e4ecb3064c3df8c95a99ad29555b0065489e6a651430c4faab52b81b383",
-      "native": "assets/derivatives/image-unified-reserve-20261009/actors/natives/class-warlock-standing-body.png",
-      "nativeSHA256": "375134c7bf0fee3df35718862ea974436987ec82e9f4949fbeca8caee642d41f",
+      "id": "class-warlock-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-medieval.png",
+      "sha256": "627a78b0c641e100a22ee60b0962b808fed113386db3494397d233a2a5bfe128",
+      "bytes": 403387,
+      "width": 604,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-medieval.png",
+      "sourceSHA256": "627a78b0c641e100a22ee60b0962b808fed113386db3494397d233a2a5bfe128",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-medieval.png",
+      "nativeSHA256": "627a78b0c641e100a22ee60b0962b808fed113386db3494397d233a2a5bfe128",
       "cropROI": [
-        577,
-        113,
-        1479,
-        2000
+        0,
+        0,
+        604,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7419183889772125,
+        1,
         0,
         0,
-        0.7419183889772125,
-        -428.08691043985164,
-        -83.83677795442502
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          460,
-          541
+          266,
+          338
         ]
       },
       "foot": [
-        0.7481315396113603,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.47, 0.065],
-        "hand": [0.85, 0.52],
-        "offhand": [0.14, 0.44],
-        "torso": [0.51, 0.35],
-        "boots": [0.55, 0.92],
-        "accessory": [0.50, 0.19]
+        "head": [
+          0.47,
+          0.065
+        ],
+        "hand": [
+          0.85,
+          0.52
+        ],
+        "offhand": [
+          0.14,
+          0.44
+        ],
+        "torso": [
+          0.51,
+          0.35
+        ],
+        "boots": [
+          0.55,
+          0.92
+        ],
+        "accessory": [
+          0.5,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 charcoal and plum occult robes, chained grimoire, obsidian-brass amethyst staff, and Crown-Compass stole.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 2018,
-        "droppedComponentPixels": 3287,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "paperWhiteBackdropCleared": 7681
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-warlock-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "staff",
+          "grimoire"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "mage": {
-      "id": "class-mage-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-mage-standing-body.png",
-      "sha256": "4cc5ce5218f8a6f52ffaf52ec600e6a7a8b32684a82506ce98739550137a2a49",
-      "bytes": 1208970,
-      "width": 607,
-      "height": 1400,
-      "source": "assets/derivatives/mock-led-20261016/bodies/natives/class-mage-standing-body.png",
-      "sourceSHA256": "3750cf018c025d56ec4ce5927c4d1330bbff59872fcc49bcf5a9d682226f5e5f",
-      "native": "assets/derivatives/mock-led-20261016/bodies/natives/class-mage-standing-body.png",
-      "nativeSHA256": "3750cf018c025d56ec4ce5927c4d1330bbff59872fcc49bcf5a9d682226f5e5f",
+      "id": "class-mage-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-medieval.png",
+      "sha256": "e541354e6bb06637c626e684696ce786d15b1a7b37432413466c4ff94dd4717f",
+      "bytes": 496647,
+      "width": 642,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-medieval.png",
+      "sourceSHA256": "e541354e6bb06637c626e684696ce786d15b1a7b37432413466c4ff94dd4717f",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-medieval.png",
+      "nativeSHA256": "e541354e6bb06637c626e684696ce786d15b1a7b37432413466c4ff94dd4717f",
       "cropROI": [
-        611,
-        117,
-        1419,
-        1980
+        0,
+        0,
+        642,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7514761137949544,
+        1,
         0,
         0,
-        0.7514761137949544,
-        -459.1519055287171,
-        -87.92270531400966
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          466,
-          500
+          282,
+          360
         ]
       },
       "foot": [
-        0.7957166392092258,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.52, 0.062],
-        "hand": [0.06, 0.40],
-        "offhand": [0.85, 0.52],
-        "torso": [0.495, 0.35],
-        "boots": [0.50, 0.92],
-        "accessory": [0.51, 0.19]
+        "head": [
+          0.52,
+          0.062
+        ],
+        "hand": [
+          0.06,
+          0.4
+        ],
+        "offhand": [
+          0.85,
+          0.52
+        ],
+        "torso": [
+          0.495,
+          0.35
+        ],
+        "boots": [
+          0.5,
+          0.92
+        ],
+        "accessory": [
+          0.51,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 ivory and celestial-azure robes, scrolls, golden astrolabe sapphire staff, and Crown-Compass tabard.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 4,
-        "droppedComponentPixels": 8,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "paperWhiteBackdropCleared": 1982,
-        "styleRepair": "2026-10-16 photographic studio body. Wooden staff is the class-focus prop, not a worn weapon slot."
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-mage-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "staff",
+          "scrolls"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "paladin": {
-      "id": "class-paladin-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-paladin-standing-body.png",
-      "sha256": "a756d8fd92e44f2dcb2285ef3f1db977bf85ca61ac2b18fd36dbac155b4d99ed",
-      "bytes": 1118855,
-      "width": 592,
-      "height": 1400,
-      "source": "assets/derivatives/mock-led-20261016/bodies/natives/class-paladin-standing-body.png",
-      "sourceSHA256": "c9fbb53e52b44fff266ec99828e5d903280da737b2c551730eae883939099d2e",
-      "native": "assets/derivatives/mock-led-20261016/bodies/natives/class-paladin-standing-body.png",
-      "nativeSHA256": "c9fbb53e52b44fff266ec99828e5d903280da737b2c551730eae883939099d2e",
+      "id": "class-paladin-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-medieval.png",
+      "sha256": "f7e29f2bfb6f03d4638dd603f1928885fb42d3e46c4cc0d0f5a245831cb9a052",
+      "bytes": 515856,
+      "width": 616,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-medieval.png",
+      "sourceSHA256": "f7e29f2bfb6f03d4638dd603f1928885fb42d3e46c4cc0d0f5a245831cb9a052",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-medieval.png",
+      "nativeSHA256": "f7e29f2bfb6f03d4638dd603f1928885fb42d3e46c4cc0d0f5a245831cb9a052",
       "cropROI": [
-        643,
-        168,
-        1407,
-        1974
+        0,
+        0,
+        616,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7751937984496124,
+        1,
         0,
         0,
-        0.7751937984496124,
-        -498.4496124031008,
-        -130.2325581395349
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          106,
-          564
+          271,
+          345
         ]
       },
       "foot": [
-        0.5658783783783784,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.51, 0.065],
-        "hand": [0.85, 0.53],
-        "offhand": [0.16, 0.53],
-        "torso": [0.50, 0.35],
-        "boots": [0.54, 0.92],
-        "accessory": [0.50, 0.19]
+        "head": [
+          0.51,
+          0.065
+        ],
+        "hand": [
+          0.85,
+          0.53
+        ],
+        "offhand": [
+          0.16,
+          0.53
+        ],
+        "torso": [
+          0.5,
+          0.35
+        ],
+        "boots": [
+          0.54,
+          0.92
+        ],
+        "accessory": [
+          0.5,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 ivory-gold templar plate, reliquary, gilded warhammer, and Crown-Compass kite shield.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 0,
-        "droppedComponentPixels": 0,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "paperWhiteBackdropCleared": 3460777,
-        "styleRepair": "2026-10-16 photographic studio body."
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-paladin-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "warhammer",
+          "shield"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "barbarian": {
-      "id": "class-barbarian-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-barbarian-standing-body.png",
-      "sha256": "ca230f764843e8e92a47a496ddb91c1c692eeacb0edf6e90eab4b87e05c10a94",
-      "bytes": 1276569,
-      "width": 627,
-      "height": 1400,
-      "source": "assets/derivatives/mock-led-20261016/bodies/natives/class-barbarian-standing-body.png",
-      "sourceSHA256": "fe691aa0a7e49b4c246fcb9c8d9525c2e21f10c6387252b5d6b8ef173e0bdbfd",
-      "native": "assets/derivatives/mock-led-20261016/bodies/natives/class-barbarian-standing-body.png",
-      "nativeSHA256": "fe691aa0a7e49b4c246fcb9c8d9525c2e21f10c6387252b5d6b8ef173e0bdbfd",
+      "id": "class-barbarian-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-medieval.png",
+      "sha256": "dbfca2f0e8477726237843ade6cd22ea78b364928b43ed29646b5c34b58e0b6b",
+      "bytes": 509967,
+      "width": 722,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-medieval.png",
+      "sourceSHA256": "dbfca2f0e8477726237843ade6cd22ea78b364928b43ed29646b5c34b58e0b6b",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-medieval.png",
+      "nativeSHA256": "dbfca2f0e8477726237843ade6cd22ea78b364928b43ed29646b5c34b58e0b6b",
       "cropROI": [
-        582,
-        98,
-        1429,
-        1988
+        0,
+        0,
+        722,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7407407407407407,
+        1,
         0,
         0,
-        0.7407407407407407,
-        -431.1111111111111,
-        -72.5925925925926
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          115,
-          594
+          318,
+          404
         ]
       },
       "foot": [
-        0.5653907496012759,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.54, 0.065],
-        "hand": [0.88, 0.52],
-        "offhand": [0.15, 0.52],
-        "torso": [0.54, 0.35],
-        "boots": [0.56, 0.92],
-        "accessory": [0.54, 0.19]
+        "head": [
+          0.54,
+          0.065
+        ],
+        "hand": [
+          0.88,
+          0.52
+        ],
+        "offhand": [
+          0.15,
+          0.52
+        ],
+        "torso": [
+          0.54,
+          0.35
+        ],
+        "boots": [
+          0.56,
+          0.92
+        ],
+        "accessory": [
+          0.54,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 wolf-fur mantle, studded leather harness, tartan kilt, bearded battleaxe, and Crown-Compass waist war-banner.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 15,
-        "droppedComponentPixels": 35,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "paperWhiteBackdropCleared": 3185269,
-        "styleRepair": "2026-10-16 photographic studio body. Wooden club is the class-focus prop, not a worn weapon slot."
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-barbarian-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "battleaxe",
+          "war-banner"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "necromancer": {
-      "id": "class-necromancer-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-necromancer-standing-body.png",
-      "sha256": "cbbf39bc8126daac14783f1d818834406a9cb0eba602002358fc5781c4d61794",
-      "bytes": 1099889,
-      "width": 583,
-      "height": 1400,
-      "source": "assets/derivatives/mock-led-20261016/bodies/natives/class-necromancer-standing-body.png",
-      "sourceSHA256": "6a2523615c7b9ad74db752ab9c1e6791594492e5110aa66619e6e5587e471680",
-      "native": "assets/derivatives/mock-led-20261016/bodies/natives/class-necromancer-standing-body.png",
-      "nativeSHA256": "6a2523615c7b9ad74db752ab9c1e6791594492e5110aa66619e6e5587e471680",
+      "id": "class-necromancer-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-medieval.png",
+      "sha256": "754e3da070058982b143d14a7d98894cdb70b5f73d50318ac7db6995068e08d2",
+      "bytes": 431569,
+      "width": 558,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-medieval.png",
+      "sourceSHA256": "754e3da070058982b143d14a7d98894cdb70b5f73d50318ac7db6995068e08d2",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-medieval.png",
+      "nativeSHA256": "754e3da070058982b143d14a7d98894cdb70b5f73d50318ac7db6995068e08d2",
       "cropROI": [
-        635,
-        140,
-        1401,
-        1980
+        0,
+        0,
+        558,
+        816
       ],
+      "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7608695652173914,
+        1,
         0,
         0,
-        0.7608695652173914,
-        -483.1521739130435,
-        -106.5217391304348
+        1,
+        0,
+        0
       ],
       "groundContact": {
-        "y": 1399,
+        "y": 760,
         "x": [
-          57,
-          513
+          246,
+          312
         ]
       },
       "foot": [
-        0.4888507718696398,
-        0.9992857142857143
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.50, 0.065],
-        "hand": [0.86, 0.52],
-        "offhand": [0.13, 0.43],
-        "torso": [0.49, 0.35],
-        "boots": [0.51, 0.92],
-        "accessory": [0.50, 0.19]
+        "head": [
+          0.5,
+          0.065
+        ],
+        "hand": [
+          0.86,
+          0.52
+        ],
+        "offhand": [
+          0.13,
+          0.43
+        ],
+        "torso": [
+          0.49,
+          0.35
+        ],
+        "boots": [
+          0.51,
+          0.92
+        ],
+        "accessory": [
+          0.5,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 bare-headed pale sorcerer, ash-charcoal cloak, skull clasps, bone-jade staff, and Crown-Compass tabard.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 5,
-        "droppedComponentPixels": 8,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "paperWhiteBackdropCleared": 3273108,
-        "styleRepair": "2026-10-16 photographic studio body. Dark staff is the class-focus prop, not a worn weapon slot."
-      },
-      "status": "PARTIAL",
+      "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "cropROIConvention": "half-open-xyxy",
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "static-painted-v5-plate",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-necromancer-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "staff",
+          "cloak"
+        ]
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
       "rigEligibility": "NOT_APPLICABLE"
     },
     "healer": {
-      "id": "class-healer-standing-body",
-      "file": "assets/derivatives/mock-led-20261016/bodies/class-healer-standing-body.png",
-      "sha256": "f50a1d2530492b194ab4098566a43f38f96f426a2d7e842574f996a25d15a4be",
-      "bytes": 1619580,
-      "width": 832,
-      "height": 1385,
-      "source": "assets/derivatives/mock-led-20261016/bodies/natives/class-healer-standing-body.png",
-      "sourceSHA256": "3d57bb92b460bf48845ed878d3460dc256a7d46b0f5eba3ed7d97ab29fd1d96d",
-      "native": "assets/derivatives/mock-led-20261016/bodies/natives/class-healer-standing-body.png",
-      "nativeSHA256": "3d57bb92b460bf48845ed878d3460dc256a7d46b0f5eba3ed7d97ab29fd1d96d",
+      "id": "class-healer-medieval-v5",
+      "file": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-medieval.png",
+      "sha256": "d2cbf6b461e866fa9fa4ed474adc389eed497541896045566a7631cdec183edd",
+      "bytes": 443715,
+      "width": 538,
+      "height": 816,
+      "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-medieval.png",
+      "sourceSHA256": "d2cbf6b461e866fa9fa4ed474adc389eed497541896045566a7631cdec183edd",
+      "native": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-medieval.png",
+      "nativeSHA256": "d2cbf6b461e866fa9fa4ed474adc389eed497541896045566a7631cdec183edd",
       "cropROI": [
-        430,
-        105,
-        1549,
-        1988
+        0,
+        0,
+        538,
+        816
       ],
       "cropROIConvention": "half-open-xyxy",
       "sourceToOutput": [
-        0.7434944237918215,
+        1,
         0,
         0,
-        0.7434944237918215,
-        -319.70260223048325,
-        -78.06691449814126
+        1,
+        0,
+        0
       ],
-      "assembly": {
-        "method": "complete-body-extraction",
-        "source": "assets/derivatives/mock-led-20261016/bodies/natives/class-healer-standing-body.png",
-        "matte": "paper-white-backdrop-cleared",
-        "classFocusProps": [
-          "staff",
-          "basket"
-        ],
-        "classFocusNote": "Staff and basket are the class identity props. They are not helm, weapon, offhand, armor, boots or accessory items."
-      },
       "groundContact": {
-        "y": 1384,
+        "y": 760,
         "x": [
-          303,
-          367
+          237,
+          301
         ]
       },
       "foot": [
-        0.4026442307692308,
-        0.9992779783393501
+        0.5,
+        0.931373
       ],
       "joints": {
-        "head": [0.60, 0.065],
-        "hand": [0.22, 0.54],
-        "offhand": [0.88, 0.44],
-        "torso": [0.58, 0.35],
-        "boots": [0.60, 0.92],
-        "accessory": [0.59, 0.19]
+        "head": [
+          0.6,
+          0.065
+        ],
+        "hand": [
+          0.22,
+          0.54
+        ],
+        "offhand": [
+          0.88,
+          0.44
+        ],
+        "torso": [
+          0.58,
+          0.35
+        ],
+        "boots": [
+          0.6,
+          0.92
+        ],
+        "accessory": [
+          0.59,
+          0.19
+        ]
       },
       "side": "FRONT",
       "intendedUse": "HERO_ROOM_STANDING",
-      "depictedKitEra": "ancient",
-      "depictedKitEvidence": "Photographic bearded herbalist, linen hood, birch staff and herb basket.",
+      "depictedKitEra": "medieval",
+      "depictedKitEvidence": "Locked V5 cream sanctuary vestments, sage cloak, glass vials, apothecary satchel, sun-wreath staff, and Crown-Compass tabard.",
       "maxVisibleCssPx": 600,
-      "matteRepair": {
-        "droppedComponents": 0,
-        "droppedComponentPixels": 1649,
-        "droppedGroundPixels": 0,
-        "groundShadowRuleApplied": false,
-        "magentaNeckStripeRemoved": true,
-        "paperWhiteBackdropCleared": 3104815,
-        "styleRepair": "2026-10-16 photographic studio body.",
-        "staffExtendedBelowBoots": 0,
-        "staffEndsAtBootSoles": true,
-        "paperWhiteBackdropClearedRemnantsRemoved": true,
-        "whiteRemnantBelowStaffCleaned": true
-      },
       "status": "COMPLETE_BODY_CANDIDATE",
       "notRig": true,
-      "frames": {
-        "source": "NATIVE",
-        "intermediate": "SOURCE_BODY",
-        "part": "STANDING",
-        "canvas": "OUTPUT",
-        "trim": "half-open-xyxy"
+      "assembly": {
+        "method": "complete-body-extraction",
+        "source": "assets/derivatives/hero-hall-v5-20261228/heroes/hero-healer-medieval.png",
+        "matte": "V5-alpha-cutout",
+        "classFocusProps": [
+          "staff",
+          "apothecary satchel"
+        ],
+        "classFocusNote": "Staff and apothecary satchel are identity props in the complete painted figure, not worn equipment sockets."
+      },
+      "matteRepair": {
+        "staffExtendedBelowBoots": 0,
+        "propPixelsBelowBoots": 0
       },
       "articulation": "NOT_APPLICABLE",
       "staticApplicability": "HERO_ROOM_STANDING",
       "displayCap": {
         "cssPx": 600,
         "basis": "HEIGHT",
-        "purpose": "HERO_ROOM_STANDING full figure. Ordinary plates stay 130. Gear, mounts and effects stay 64. This cap is not a Forge or world-actor permission."
+        "purpose": "V5 full standing hero only"
       },
-      "rigEligibility": "RIG_AVAILABLE",
-      "rigFile": "assets/derivatives/rig-limbs-20261013/rigs/healer.png",
-      "compositionMethod": "coherent neck despill, detached island cleared, source parts provenance recorded",
-      "rejectedAssembly": {
-        "method": "five-part-composite",
-        "canvas": [
-          1000,
-          1600
-        ],
-        "cropROI": [
-          260,
-          35,
-          742,
-          1295
-        ],
-        "parts": [
-          {
-            "part": "skirt",
-            "source": "assets/derivatives/rigs/v6/healer/skirt.png",
-            "offset": [
-              313,
-              646
-            ]
-          },
-          {
-            "part": "boot_left",
-            "source": "assets/derivatives/rigs/v7/healer/boot.png",
-            "offset": [
-              398,
-              1164
-            ]
-          },
-          {
-            "part": "boot_right",
-            "source": "assets/derivatives/rigs/v7/healer/boot.png",
-            "offset": [
-              523,
-              1164
-            ],
-            "flipX": true
-          },
-          {
-            "part": "torso",
-            "source": "assets/derivatives/rigs/v6/healer/torso.png",
-            "offset": [
-              260,
-              350
-            ]
-          },
-          {
-            "part": "head",
-            "source": "assets/derivatives/rigs/v9/healer/healer-head-front-bust.png",
-            "offset": [
-              381,
-              35
-            ]
-          },
-          {
-            "part": "staff_arms",
-            "source": "assets/derivatives/rigs/v6/healer/staff_arms_group.png",
-            "offset": [
-              262,
-              230
-            ]
-          }
-        ]
-      }
+      "rigEligibility": "NOT_APPLICABLE"
     }
   },
   "missing": {},

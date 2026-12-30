@@ -1,8 +1,10 @@
 import cards from '../data/portrait-cards.json' with { type: 'json' };
+import { kitEra } from './hero-room.js';
 
 export function portraitCard(classId, age) {
-  const card = cards.cards[classId];
-  if (!card || age < card.minAge) return null;
+  const era = kitEra(age);
+  const card = cards.eras?.[classId]?.[era] || cards.cards?.[classId] || null;
+  if (!card || age < (card.minAge ?? 0)) return null;
   return card;
 }
 

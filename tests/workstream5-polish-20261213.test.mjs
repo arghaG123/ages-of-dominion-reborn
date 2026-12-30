@@ -98,24 +98,35 @@ test('Workstream 5.3: Class preview + gold CTA, Hero sockets/XP/Skills/Accessory
   };
   const closedLayout = drawHeroRoom(stubWorld, stubEl, { ...baseCtx, panelOpen: false });
   const openLayout = drawHeroRoom(stubWorld, stubEl, { ...baseCtx, panelOpen: true });
+  const inventoryLayout = drawHeroRoom(stubWorld, stubEl, { ...baseCtx, inventoryMode: true, panelOpen: true });
+  assert.equal(closedLayout.figure.x, 688, 'normal Hero Hall figure pins to the center dais');
+  assert.equal(openLayout.figure.x, 470, 'equipment panel shifts the hero by -218px');
+  assert.equal(inventoryLayout.figure.x, 376, 'Armory shifts the hero by -312px');
   assert.ok(openLayout.figure.x < closedLayout.figure.x, 'Hero figure shifts left when inspector panel is open');
 
-  assert.match(polishCss, /#stage-field\.panel-open #scene-ui\.hero \.equipment-left\s*\{\s*left:\s*84px;/);
-  assert.match(polishCss, /#stage-field\.panel-open #scene-ui\.hero \.equipment-right\s*\{\s*right:\s*14px;/);
+  assert.match(polishCss, /\.hero-equipment-pillar/);
+  assert.match(polishCss, /\.hero-inventory-panel/);
+  assert.match(polishCss, /\.hero-codex-workspace/);
   assert.match(polishCss, /#app\[data-view="hero"\] #message\s*\{[\s\S]*?overflow-wrap:\s*anywhere/);
 
+  assert.match(main, /let heroDetailTab = 'skills';/);
+  assert.match(main, /const inventoryMode = heroDetailTab === 'inventory' && !classOpen;/);
+  assert.match(main, /const codexMode = panelOpen && !selectedHeroSlot && \(heroDetailTab === 'skills' \|\| heroDetailTab === 'spells'\) && !classOpen;/);
+  assert.match(main, /\['skills', 'Skills', \(\) => \{ heroDetailTab = 'skills'; selectedHeroSlot = null; setPanel\(true\); render\(\); \}\]/);
   assert.match(main, /class-preview-card/);
   assert.match(main, /class-enter-cta/);
   assert.match(main, /hero-xp-meter/);
-  assert.match(main, /hero-inspector-xp/);
+  assert.match(main, /hero-dock-progress/);
   assert.match(main, /if \(choiceId === 'inspect:hero'\) return gameIconElement\('ui-story'\)/);
   assert.match(main, /dock-skills-action/);
 
   assert.match(html, /id="gate-crest"/);
-  assert.match(html, /id="gate-tagline"/);
-  assert.match(html, /id="gate-version"/);
+  assert.match(html, /id="gate-title"/);
+  assert.match(html, /id="gate-version">v0\.1\.0</);
+  assert.doesNotMatch(html, /id="gate-kicker"/);
+  assert.doesNotMatch(html, /id="gate-tagline"/);
   assert.match(gameCss, /#gate-crest\s*\{/);
-  assert.match(gameCss, /#gate-tagline\s*\{/);
+  assert.match(gameCss, /#gate-title\s*\{/);
   assert.match(gameCss, /#gate-version\s*\{/);
   assert.doesNotMatch(main, /No campaign is stored on this device\./);
 });

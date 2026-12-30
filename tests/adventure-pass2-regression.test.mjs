@@ -112,10 +112,10 @@ test('destination site cards are deferred while travelMotion is active and rende
 test('polished shrine assets and exit label styling are wired cleanly', () => {
   const polish = read('src/client/polish.css');
   assert.match(polish, /#app\[data-view="adventure"\]\s+#labels\s+span[\s\S]*?max-width:\s*min\(280px,\s*42vw\)/);
-  assert.equal(GRASSLANDS_SHRINE_COVER.endsWith('grasslands-shrine-ground-v2.webp'), true);
+  assert.equal(GRASSLANDS_SHRINE_COVER.endsWith('grasslands-shrine-ground.webp'), true);
   const h03 = dioramaShrineOverride('H03-haunted-marsh-kno');
   assert.ok(h03 && h03.file.endsWith('H03-haunted-marsh-kno.webp'));
-  for (const name of ['grasslands-shrine-ground-v2.webp', 'H03-haunted-marsh-kno.webp', 'H12-sunken-jungle-spell.webp']) {
+  for (const name of ['grasslands-shrine-ground.webp', 'H03-haunted-marsh-kno.webp', 'H12-sunken-jungle-spell.webp']) {
     const file = path.join(root, 'assets/derivatives/adventure-diorama-20261208', name);
     assert.equal(fs.existsSync(file), true, name);
     assert.ok(fs.statSync(file).size > 0 && fs.statSync(file).size <= 200 * 1024, name);

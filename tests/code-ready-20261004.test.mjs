@@ -66,16 +66,11 @@ test('the v4 horse is a single-pose review and the floored v3 horse stays withhe
   assert.equal(reviewMount.file.includes('/v4/'), true);
 });
 
-test('the ancient knight crop stays pending and the medieval card stays gated', () => {
-  assert.equal(portraitCard('knight', 0), null);
+test('the ancient Knight card is available immediately and the medieval card follows its own era', () => {
+  assert.equal(portraitCard('knight', 0).era, 'ancient');
   assert.equal(portraitCard('knight', 3).era, 'medieval');
-  const pending = pendingPortrait('knight', 0);
-  assert.equal(pending.status, 'PENDING_CARD_REVIEW');
-  assert.equal(pending.era, 'ancient');
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(pending.file)).digest('hex');
-  assert.equal(hash, pending.sha256);
+  assert.equal(pendingPortrait('knight', 0), null);
   assert.equal(pendingPortrait('knight', 3), null);
-  assert.equal(pending.file.includes('mounted'), false);
 });
 
 test('reviewed substitution plates keep their measured hashes and roles', () => {
